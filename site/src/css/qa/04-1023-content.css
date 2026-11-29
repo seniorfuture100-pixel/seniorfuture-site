@@ -12,10 +12,11 @@
 :root .sf-pv-ownbody video,
 :root .sf-pv-ownbody iframe { max-width:100% !important; height:auto; border-radius:12px; }
 :root .sf-pv-ownbody iframe { aspect-ratio:16/9; width:100%; }
-:root .sf-pv-ownbody .sf-pv-fullwidth-row { width:100%; max-width:100%; margin:0; padding:0; }
-:root .sf-pv-ownbody img.sf-pv-fullwidth {
+:root .sf-pv .sf-pv-fullwidth-row { width:100%; max-width:100%; margin:0; padding:0; }
+:root .sf-pv img.sf-pv-fullwidth {
   display:block;
   width:100% !important;
+  max-width:100% !important;
   height:auto !important;
   margin:0;
   border-radius:0;

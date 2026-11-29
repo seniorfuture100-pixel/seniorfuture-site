@@ -544,6 +544,7 @@ SFUI.register('productView', SFUI.__pv = function() {
         var rf1 = null; // 환불 규정이 없을 때 남겨 둘 첫 번째 안내 상자
         var hideRf = function() {
           ie.style.display = "";
+          [].forEach.call(ie.querySelectorAll(".shop_view_body, #prod_detail_body"), (function(el) { sizeBodyImages(el, false); }));
           [].forEach.call(ie.querySelectorAll("p,div"), (function(x) {
             // (10/29) 하단 공통 [운영 정책]·[환불 규정] 제목 줄(휴대폰용 사본 포함)부터도 숨겨요 — 그 내용은 '더 알아보기'에 있어요
             if (x.querySelector("p,div") || !(/^\s*[<＜〈]\s*(교환|반품|환불)/.test(x.textContent || "") || CF.length && /^\s*[\[【]\s*(운영|학습|이용|수강)?\s?(정책|규정|안내)\s*[\]】]\s*$|^\s*[\[【]\s*환불\s?규정\s*[\]】]\s*$/.test(x.textContent || ""))) return;
@@ -558,14 +559,12 @@ SFUI.register('productView', SFUI.__pv = function() {
         };
         hideRf(), setTimeout(hideRf, 1200), setTimeout(hideRf, 3500);
       }
-      function body(list) {
-        var t = pe("div", "sf-pv-ownbody shop_view_body fr-view");
-        list.forEach((function(e) {
-          t.appendChild(e);
-        })), [].forEach.call(t.querySelectorAll("img"), (function(e) {
+      function sizeBodyImages(t, restoreSrc) {
+        [].forEach.call(t.querySelectorAll("img"), (function(e) {
           var s = e.getAttribute("data-src") || e.getAttribute("data-original");
           var block = e.parentElement;
-          if (block === t || (block.parentElement === t && /^(P|DIV)$/.test(block.tagName) && block.children.length === 1 && !block.textContent.trim())) {
+          if ((block === t || (block.parentElement === t && /^(P|DIV)$/.test(block.tagName) && block.children.length === 1 && !block.textContent.trim()))
+              && SFUI.once(e, "PvFullWidth")) {
             var fullWidth = function() {
               if (e.naturalWidth !== 390 && e.getAttribute("width") !== "390" && e.style.width !== "390px") return;
               e.classList.add("sf-pv-fullwidth");
@@ -574,8 +573,15 @@ SFUI.register('productView', SFUI.__pv = function() {
             fullWidth();
             if (!e.complete || s) e.addEventListener("load", fullWidth, { once: true });
           }
-          s && !e.getAttribute("src") && (e.src = s);
+          restoreSrc && s && !e.getAttribute("src") && (e.src = s);
         }));
+      }
+      function body(list) {
+        var t = pe("div", "sf-pv-ownbody shop_view_body fr-view");
+        list.forEach((function(e) {
+          t.appendChild(e);
+        }));
+        sizeBodyImages(t, true);
         return t;
       }
       // (10/27 v2) [프로그램] 글 → 회차 목록(모두 펼친 상태로 시작)
