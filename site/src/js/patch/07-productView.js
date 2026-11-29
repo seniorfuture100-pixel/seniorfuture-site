@@ -200,6 +200,7 @@ SFUI.meetParse = function(W) {
     if (m) return void (sec = m[1].replace(/\s+/g, ""));
     if (!tx || !/^(모임|행사|이벤트|라이브)(안내|정보)$/.test(sec)) return;
     o.sec = /^라이브/.test(sec) ? "live" : "meet"; // (10/30) [라이브 안내] = 무료 라이브 일시·마감·방식(상품명 [ ] 대신 본문에)
+    if (o.sec === "live" && x.hasAttribute("data-sf-hide-live-guide")) o.hideGuide = true;
     var kv = /^([^:：]{1,10}?)\s*[:：]\s*(.+)$/.exec(tx);
     if (!kv) return;
     var key = kv[1].replace(/\s+/g, ""), v = kv[2].trim();
@@ -424,7 +425,13 @@ SFUI.register('productView', SFUI.__pv = function() {
       // (10/26) 아임웹이 상세 글을 <template id="prodDetailPC"> 에 두고 늦게 꺼내요 → 비어 있으면 여기서 먼저 꺼내 읽어요
       (function() {
         var w0 = document.getElementById("prod_detail_body"), tp = document.getElementById("prodDetailPC") || document.getElementById("prodDetailMobile");
-        w0 && tp && tp.content && !w0.textContent.trim() && w0.appendChild(tp.content.cloneNode(!0));
+        if (!w0) return;
+        var content = tp && tp.content && !w0.textContent.trim() ? tp.content.cloneNode(!0) : null;
+        // 에디터가 loading 속성을 지워도 3× 상세 이미지 묶음의 첫 장만 먼저 불러와요.
+        [].forEach.call((content || w0).querySelectorAll('img[width="1170"]'), (function(img, index) {
+          if (index) img.setAttribute("loading", "lazy");
+        }));
+        if (content) w0.appendChild(content);
       })();
       // (10/27) 교육·무료 라이브·커뮤니티 상세를 같은 흐름으로: 소개 → 프로그램 → 강사(라이브 '연사'·커뮤니티 '호스트') → 후기 (탭은 이 4개만)
       //   후기 아래 '자주 묻는 질문'(펼침): 상세 설명 [자주 묻는 질문]의 Q/A + 교환·환불 안내 + 상품 문의(아임웹 문의 게시판)
@@ -480,7 +487,7 @@ SFUI.register('productView', SFUI.__pv = function() {
           else OG[k].push({ t: "intro" === k && !/^(소개|.{0,6}\s?소개)$/.test(e.t) ? e.t : "", n: e.n });
         }));
         FQ = MP.concat(MR, MQ);
-        (p || o && MI && MI.sec) && (ee += meetInfo(o ? "라이브 안내" : "모임 안내"));
+        (p || o && MI && MI.sec && !MI.hideGuide) && (ee += meetInfo(o ? "라이브 안내" : "모임 안내"));
         OG.intro.length && (Y.push([ "sf-pv-intro", "소개" ]), ee += sec("sf-pv-intro", "소개", "", "intro"));
         OG.program.length && (Y.push([ "sf-pv-program", "프로그램" ]), ee += sec("sf-pv-program", "프로그램", "", "program"));
         OG.teacher.length && (Y.push([ "sf-pv-teacher", TL ]), ee += sec("sf-pv-teacher", TH, "", "teacher"));
