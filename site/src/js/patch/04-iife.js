@@ -315,6 +315,7 @@
                 a.replay && t.setAttribute("data-link-replay", a.replay);
                 if (n) {
                   var livePromo = (tg || []).indexOf("new") >= 0 ? ["new"] : ht;
+                  if (livePromo && livePromo[0] === "new") t.setAttribute("data-sf-live-featured", "");
                   n.innerHTML = '<span class="sf-tags"><span data-sf-live-badge class="sf-badge"></span>' + SFUI.tagHtml(livePromo) + "</span>";
                 }
                 var c = document.createElement("a");

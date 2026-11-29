@@ -55,6 +55,9 @@ html.sf-pv-on body [hidden].goods_wrapper {
 :root .sf-shop--live .iw-shop-product-badges {
   margin-top:8px;
 }
+:root .sf-shop--live .iw-shop-card[data-sf-live-featured]:not([data-past]):not([data-status="ended"]) .iw-shop-product-badges {
+  display:block!important;
+}
 html.sf-nl-on body .li_board .icons,
 html.sf-nl-on body .li_board .li_header,
 html.sf-nl-on body .li_board li.count,
