@@ -198,6 +198,8 @@
     hot: [ "hot", "인기급상승" ],
     early: [ "early", "얼리버드" ],
     first: [ "first", "선착순" ],
+    practical: [ "first", "실무 교육" ],
+    study: [ "first", "4주 스터디" ],
     closing: [ "closing", "마감임박" ]
   }, a = [];
   // (10/26) 모임/이벤트 탭: 세미나·포럼·웨비나·강연·북토크·워크숍·콘서트·아이디어톤 등은 이벤트, 커피챗·네트워킹·현장 탐방은 모임
@@ -215,9 +217,9 @@
   // (10/23 2차) 아임웹 상품 편집 '상품 강조 설정 → 상품 배지' 체크칸 → 꼬리표
   //   베스트→BEST · 주문폭주→인기급상승 · 오늘출발→얼리버드 · MD추천→선착순 한정
   //   (요약 설명 #꼬리표 방식은 요약 설명이 광고 문구로도 나가서 뺐어요. 대표 이미지 좌상단·하단 배지는 지금 목록 화면에 실려 오지 않아 못 써요)
-  //   (10/23) NEW 는 쓰지 않아요 — 새 목록 위젯이 '신상품' 체크를 내보내지 않아 새 상품에 붙일 수 없어서, 예전 상품 표에서도 뺐어요
+  //   목록에서 신상품 체크가 전달되지 않는 경우 상품 요약의 #NEW를 사용해요.
   //   체크칸이 하나도 없으면 위 표(t)의 tags 를 그대로 써요. 목록에서 읽은 값은 상세 화면도 쓰도록 sessionStorage 에 남겨요
-  var BADGE = { best: "best", hot: "hot", "today-shipping": "early", md: "limited" };
+  var BADGE = { best: "best", new: "new", hot: "hot", "today-shipping": "early", md: "limited" };
   e.limited = [ "first", "선착순 한정" ];
   SFUI.__baseItems = t;
   SFUI.__hash = SFUI.__hash || {};
@@ -255,6 +257,8 @@
       if (m = /^주목([1-8])$/.exec(k)) o.focus = +m[1];
       else if (m = /^best([1-5])$/i.exec(k)) o.best = +m[1];
       else if (/^(new|신상품|신규)$/i.test(k)) o.tags.indexOf("new") < 0 && o.tags.push("new");
+      else if (k === "실무교육" && o.tags.indexOf("practical") < 0) o.tags.push("practical");
+      else if (k === "4주스터디" && o.tags.indexOf("study") < 0) o.tags.push("study");
       else CT[k] && o.cats.indexOf(CT[k]) < 0 && o.cats.push(CT[k]);
       return "";
     })).replace(/\s+/g, " ").trim();
@@ -308,7 +312,11 @@
                 t.setAttribute("data-sf-live", ""), t.setAttribute("data-start", a.start || ""), 
                 t.setAttribute("data-end", a.end || ""), t.setAttribute("data-deadline", a.deadline || ""), 
                 t.setAttribute("data-link-apply", o), t.setAttribute("data-link-live", a.live || "/classroom"), 
-                a.replay && t.setAttribute("data-link-replay", a.replay), n &&(n.innerHTML = '<span class="sf-tags"><span data-sf-live-badge class="sf-badge"></span></span>');
+                a.replay && t.setAttribute("data-link-replay", a.replay);
+                if (n) {
+                  var livePromo = (tg || []).indexOf("new") >= 0 ? ["new"] : ht;
+                  n.innerHTML = '<span class="sf-tags"><span data-sf-live-badge class="sf-badge"></span>' + SFUI.tagHtml(livePromo) + "</span>";
+                }
                 var c = document.createElement("a");
                 c.setAttribute("data-sf-live-btn", ""), c.className = "sf-btn sf-btn--block sf-shop-cta",
                 t.appendChild(c);
@@ -366,7 +374,7 @@
                   hs && SFUI.__shopFilter && SFUI.__shopFilter(hs);
                 }
               }
-              ht && "course" !== r && n && n.insertAdjacentHTML("beforeend", '<span class="sf-tags">' + SFUI.tagHtml(ht) + "</span>");
+              ht && "meet" === r && n && n.insertAdjacentHTML("beforeend", '<span class="sf-tags">' + SFUI.tagHtml(ht) + "</span>");
             }
           }(t, a, a.type || f);
         })), "meet" === f && function(t) {
