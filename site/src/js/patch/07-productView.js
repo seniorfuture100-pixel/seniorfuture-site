@@ -573,7 +573,9 @@ SFUI.register('productView', SFUI.__pv = function() {
           if ((block === t || (block.parentElement === t && /^(P|DIV)$/.test(block.tagName) && block.children.length === 1 && !block.textContent.trim()))
               && SFUI.once(e, "PvFullWidth")) {
             var fullWidth = function() {
-              if (e.naturalWidth !== 390 && e.getAttribute("width") !== "390" && e.style.width !== "390px") return;
+              var widthAttr = e.getAttribute("width");
+              var detail3x = widthAttr === "1170" && e.style.width === "100%";
+              if (!detail3x && e.naturalWidth !== 390 && widthAttr !== "390" && e.style.width !== "390px") return;
               e.classList.add("sf-pv-fullwidth");
               if (block !== t) block.classList.add("sf-pv-fullwidth-row");
             };
