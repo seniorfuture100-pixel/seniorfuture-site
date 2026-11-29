@@ -33,6 +33,7 @@ SFUI.progItems = function(list) {
       u && (lb = lb.replace(/\s*미리\s?보기\s*/, " ").trim() || "강의 맛보기"); // 오른쪽에 '미리보기' 표시가 따로 붙어요
       cur.d.push({ x: lb, u: u && /^(https?:\/\/|\/)/.test(u) ? u : "" });
     } else desc.push(tx);
+    if (m && cur && 1 === e.nodeType && e.hasAttribute("data-sf-part")) cur.part = true;
   }));
   return { desc: desc, items: items };
 };
@@ -181,6 +182,14 @@ SFUI.meetRange = function(v) {
   }
   return { start: st, end: en };
 };
+// 시각이 정해지지 않은 라이브는 한국 달력 날짜로만 D-day를 표시해요.
+SFUI.liveDaysUntil = function(v, now) {
+  var m = /^(\d{4})\s*[.\/\-년]\s*(\d{1,2})\s*[.\/\-월]\s*(\d{1,2})\s*일?\s*(?:\([^)]*\))?$/.exec(v || "");
+  if (!m) return null;
+  var date = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if (date.getUTCFullYear() !== +m[1] || date.getUTCMonth() !== +m[2] - 1 || date.getUTCDate() !== +m[3]) return null;
+  return date.getTime() / 864e5 - Math.floor((now + 324e5) / 864e5);
+};
 // (10/29) 모임 상세 글 [모임 안내] 칸(교육의 [수강 기간]처럼): '이름: 값' 한 줄씩
 //   구분(모임·이벤트…) · 방식(온라인·오프라인) · 장소 · 마감(신청 마감 일시) · 정원 · 일시(상품명에 없을 때만) · 그 밖의 줄은 모임 안내 상자에 그대로
 SFUI.meetParse = function(W) {
@@ -194,6 +203,7 @@ SFUI.meetParse = function(W) {
     var kv = /^([^:：]{1,10}?)\s*[:：]\s*(.+)$/.exec(tx);
     if (!kv) return;
     var key = kv[1].replace(/\s+/g, ""), v = kv[2].trim();
+    if (o.sec === "live" && key === "진행일") o.day = v;
     /^(구분|종류|유형)$/.test(key) ? o.kind = v : /^(방식|형태|진행방식)$/.test(key) ? o.mode = v : /^(장소|위치)$/.test(key) ? o.place = v
       : /^(신청)?마감$|^모집마감$/.test(key) ? o.deadline = SFUI.meetDate(v) : /^(일시|날짜|기간)$/.test(key) ? (kv = SFUI.meetRange(v), o.start = kv.start, o.end = kv.end, o.when = v)
       : /^(정원|인원|모집인원)$/.test(key) ? o.cap = v : o.rows.push([ kv[1].trim(), v ]);
@@ -372,6 +382,13 @@ SFUI.register('productView', SFUI.__pv = function() {
         K && (K.setAttribute("data-sf-countdown", ""), K.setAttribute("data-deadline", i.deadline), 
         K.setAttribute("data-ended-text", "신청이 마감되었어요"), d && U.insertBefore(K, d)), B && V && V.parentNode.insertBefore(pe("p", "sf-pv-when", h + "<span>" + le(B) + " " + fe(B) + (E ? " – " + fe(E) : "") + "</span>"), V), 
         V && V.parentNode.insertBefore(pe("button", "sf-pv-sharebtn", "공유하기"), V.nextSibling);
+        if (U && !k && !M && MI && MI.day) {
+          var days = SFUI.liveDaysUntil(MI.day, j);
+          if (days !== null && days >= 0) {
+            var dayCard = pe("div", "sf-countdown sf-pv-cd", '<span data-sf-countdown-label>라이브까지</span><span class="sf-pv-cd__t"><b>' + (days ? "D-" + days : "D-DAY") + "</b></span>");
+            U.insertBefore(dayCard, d || null);
+          }
+        }
         if (B) {
           var startDay = le(B), endDay = E && le(E);
           var startTime = liveTime(B), endTime = E && liveTime(E);
@@ -547,6 +564,16 @@ SFUI.register('productView', SFUI.__pv = function() {
           t.appendChild(e);
         })), [].forEach.call(t.querySelectorAll("img"), (function(e) {
           var s = e.getAttribute("data-src") || e.getAttribute("data-original");
+          var block = e.parentElement;
+          if (block === t || (block.parentElement === t && /^(P|DIV)$/.test(block.tagName) && block.children.length === 1 && !block.textContent.trim())) {
+            var fullWidth = function() {
+              if (e.naturalWidth !== 390 && e.getAttribute("width") !== "390" && e.style.width !== "390px") return;
+              e.classList.add("sf-pv-fullwidth");
+              if (block !== t) block.classList.add("sf-pv-fullwidth-row");
+            };
+            fullWidth();
+            if (!e.complete || s) e.addEventListener("load", fullWidth, { once: true });
+          }
           s && !e.getAttribute("src") && (e.src = s);
         }));
         return t;
@@ -562,7 +589,8 @@ SFUI.register('productView', SFUI.__pv = function() {
         if (!items.length) return null;
         // (10/29) 설명 줄을 제목 칸 안에 넣어 '수강생 후기'와 같은 간격(제목 → 설명 6px, 설명 → 목록 20px)
         var h2 = '<div class="sf-pv-sechead"><div><h2>프로그램</h2>' + (desc.length ? '<p class="sf-pv-sub sf-pv-progsub">' + desc.map(oe).join("<br>") + "</p>" : "") + '</div></div><div class="sf-pv-chapters sf-pv-chapters--own" data-sf-accordion>' + items.map((function(e, s) {
-          return '<div data-sf-acc-item class="is-open"><button type="button" data-sf-acc-trigger><b>' + (s + 1) + (e.u || "회차") + "</b><span>" + oe(e.t) + "</span>" + (e.m ? "<em>" + oe(e.m) + "</em>" : "") + "</button><div data-sf-acc-panel>" + (e.d.length ? '<ul class="sf-pv-chdet">' + e.d.map((function(d) {
+          var label = e.part ? "PART " + (s + 1) : (s + 1) + (e.u || "회차");
+          return '<div data-sf-acc-item class="is-open"><button type="button" data-sf-acc-trigger><b>' + label + "</b><span>" + oe(e.t) + "</span>" + (e.m ? "<em>" + oe(e.m) + "</em>" : "") + "</button><div data-sf-acc-panel>" + (e.d.length ? '<ul class="sf-pv-chdet">' + e.d.map((function(d) {
             return d.u ? '<li class="is-link"><a href="' + oe(d.u) + '"' + (/^https?:/.test(d.u) && d.u.indexOf(location.host) < 0 ? ' target="_blank" rel="noopener"' : "") + "><span>" + oe(d.x) + "</span><em>미리보기</em></a></li>" : "<li>" + oe(d.x) + "</li>";
           })).join("") + "</ul>" : "") + "</div></div>";
         })).join("") + "</div>";
