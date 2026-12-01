@@ -197,9 +197,14 @@ SFUI.register('homeCourses', function () {
         if (!inf) return finishLive(unavailable);
         if (!products.length) return finishLive('새로운 무료 라이브를 준비하고 있어요.');
         var now = Date.now(), rows = products.map(function (x) {
-          var f = inf[x.id] || {}, st = Date.parse(f.start || '') || 0, en = Date.parse(f.end || '') || 0;
-          return { x: x, f: f, st: st, done: !!st && SFUI.liveOver(st, en, now) };
-        }).sort(function (a, b) { return order(a, b) || b.x.id - a.x.id; }).slice(0, 4);
+          var f = inf[x.id] || {}, st = SFUI.parseDate(f.start), en = SFUI.parseDate(f.end);
+          var deadline = SFUI.parseDate(f.deadline) || st;
+          var closed = x.so || (x.sw && !(Date.parse(x.at) > now)) || (deadline && deadline <= now) || SFUI.liveOver(st, en, now);
+          return { x: x, f: f, st: st, done: !!closed, deadline: deadline || 9e15 };
+        }).sort(function (a, b) {
+          if (!a.done && !b.done) return a.deadline - b.deadline || b.x.id - a.x.id;
+          return order(a, b) || b.x.id - a.x.id;
+        }).slice(0, 4);
         ul.innerHTML = rows.map(function (r) {
           var x = r.x, f = r.f, ap = '/live/?idx=' + x.id;
           return '<li><article class="sf-lcard" data-sf-live data-start="' + esc(f.start) + '" data-end="' + esc(f.end) + '" data-deadline="' + esc(f.deadline) + '" data-link-apply="' + ap + '" data-link-live="/classroom"' +
