@@ -13,25 +13,29 @@ SFUI.register('homeCourses', function () {
   var pv = /preview_mode=1/.test(location.search) ? '?preview_mode=1' : '';
   var esc = function (s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; };
   var clean = function (s) { return String(s || '').replace(/\s+/g, ' ').trim(); };
-  // 라이브 칸 = 라이브 카드(.sf-lcard)가 든 ul.sf-cards4 (:has 를 못 쓰는 브라우저도 있어서 직접 골라요)
-  var LV = function () { return [].filter.call(document.querySelectorAll('ul.sf-cards4'), function (u) { return u.querySelector('.sf-lcard'); }); };
+  var liveGrid = document.querySelector('section[aria-labelledby="h-live"] + section.sf-sec--cards > ul.sf-cards4');
   var MT = function () { return [].slice.call(document.querySelectorAll('ul.sf-cards4--meet')); };
   // 교육 목록 받기(페이지가 열리자마자 · 페이지가 여럿이면 모두)
   // (10/30) 무료 라이브·커뮤니티도 같은 방식으로 받아서, 목록에 없는(숨김·삭제) 상품 카드는 홈에서 빼요
   var fetchList = function (path) { return fetch(path + pv, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
     var d = t && new DOMParser().parseFromString(t, 'text/html');
     // 목록 칸을 못 찾으면(받기 실패) null → 지금 카드 그대로 · 칸은 있는데 상품이 0개면 빈 목록 → 홈 칸도 비워요(숨긴 상품이 남지 않게)
-    if (!d || ![].some.call(d.querySelectorAll('template'), function (x) { return x.content.querySelector('.iw-shop-grid'); })) return null;
+    var hasGrid = function (doc) { return doc && [].some.call(doc.querySelectorAll('template'), function (x) { return x.content.querySelector('.iw-shop-grid'); }); };
+    if (!hasGrid(d)) return null;
     var cards = function (doc) { return [].concat.apply([], [].map.call(doc.querySelectorAll('template'), function (x) { return [].slice.call(x.content.querySelectorAll('li.iw-shop-card')); })); };
     var all = cards(d), n = 1;
     [].forEach.call(d.querySelectorAll('template'), function (x) {
       [].forEach.call(x.content.querySelectorAll('.iw-shop-pagination a'), function (a) { var k = parseInt(a.textContent, 10); k > n && (n = k); });
     });
-    if (!all || n < 2) return all;
+    if (n < 2) return all;
     var more = [];
     for (var i = 2; i <= n; i++) more.push(fetch(path + '?page=' + i + (pv ? '&preview_mode=1' : ''), { credentials: 'same-origin' }).then(function (r) { return r.text(); }).catch(function () { return ''; }));
     return Promise.all(more).then(function (ts) {
-      ts.forEach(function (x) { x && (all = all.concat(cards(new DOMParser().parseFromString(x, 'text/html')))); });
+      for (var j = 0; j < ts.length; j++) {
+        var page = ts[j] && new DOMParser().parseFromString(ts[j], 'text/html');
+        if (path === '/live' && !hasGrid(page)) return null;
+        if (page) all = all.concat(cards(page));
+      }
       return all;
     });
   }).then(function (all) {
@@ -49,7 +53,7 @@ SFUI.register('homeCourses', function () {
   }).catch(function () { return null; }); };
   // (10/31) 받기가 실패하면(null) 1.2초 뒤 두 번까지 다시 — 실패하면 예전 예시 카드(없는 상품)가 그대로 남았어요
   var again = function (path, n) { return fetchList(path).then(function (x) { return x || !n ? x : new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () { return again(path, n - 1); }); }); };
-  var got = again('/course', 2), gotLive = again('/live', 2), gotMeet = again('/community', 2);
+  var got = again('/course', 2), gotMeet = again('/community', 2);
 
   // 자리 채우기: key = 'focus'|'best', size = 칸 수, base = 지금 칸에 있는 상품 번호 순서
   function slots(list, key, size, base) {
@@ -145,41 +149,68 @@ SFUI.register('homeCourses', function () {
   var SVG_D = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
   var SVG_P = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
   var dLabel = function (v) { var t = Date.parse(v || ''); if (!t) return ''; var d = new Date(t); return d.getMonth() + 1 + '월 ' + d.getDate() + '일 (' + '일월화수목금토'.charAt(d.getDay()) + ')'; };
-  function infos(list, cb) {
-    var items = SFUI.shopItems ? SFUI.shopItems() : {}, out = {}, wait = 0, fin = false, going = true; // (11/2 Codex CX-patch-02) 저장본은 바로 답해서 첫 상품만 받고 끝냈어요 → 다 돌기 전엔 안 끝내요
+  function infos(list, cb, waitForAll) {
+    // 홈 라이브는 탭에 저장된 목록 일정과 상품 상세 일정을 섞지 않아요.
+    var items = !waitForAll && SFUI.shopItems ? SFUI.shopItems() : {}, out = {}, wait = 0, fin = false, going = true;
     var end = function () { fin || (fin = true, cb(out)); };
     list.forEach(function (x) {
       var it = items[x.id];
       if (it && it.start) return void (out[x.id] = { start: it.start, end: it.end || '', deadline: it.deadline || '', kind: it.kind, place: it.place, date: it.date });
-      if (!SFUI.roomInfo || wait >= 16) return;
+      if (!SFUI.roomInfo || (!waitForAll && wait >= 16)) return;
       wait++;
       SFUI.roomInfo(x.id, function (o) {
+        if (waitForAll && !o && !fin) { fin = true; cb(null); }
         var m = o && o.meet || {};
         out[x.id] = { start: m.start || o && o.start || '', end: m.end || '', deadline: m.deadline || '', kind: m.kind, place: SFUI.meetPlace ? SFUI.meetPlace(m) : m.place, replay: o && o.replay };
         --wait || going || end();
       });
     });
     going = false;
-    wait ? setTimeout(end, 2000) : end();
+    if (!wait) end();
+    else if (!waitForAll) setTimeout(end, 2000);
   }
   var order = function (a, b) { return a.done !== b.done ? (a.done ? 1 : -1) : a.done ? b.st - a.st : (a.st || 9e15) - (b.st || 9e15); };
   var nm = function (s) { return String(s || '').replace(/\s*\[[^\[\]]*\d{1,2}:\d{2}\]\s*$/, ''); };
   function buildLive(list, ul) {
-    infos(list, function (inf) {
-      var now = Date.now(), rows = list.map(function (x) {
-        var f = inf[x.id] || {}, st = Date.parse(f.start || '') || 0, en = Date.parse(f.end || '') || 0;
-        return { x: x, f: f, st: st, done: !!st && SFUI.liveOver(st, en, now) };
-      }).sort(order).slice(0, 4);
-      ul.innerHTML = rows.map(function (r) {
-        var x = r.x, f = r.f, ap = '/live/?idx=' + x.id;
-        return '<li><article class="sf-lcard" data-sf-live data-start="' + esc(f.start) + '" data-end="' + esc(f.end) + '" data-deadline="' + esc(f.deadline) + '" data-link-apply="' + ap + '" data-link-live="/classroom"' +
-          (f.replay ? ' data-link-replay="' + esc(f.replay) + '"' : '') + (x.so ? ' data-sold-out="true"' : '') + (x.sw ? ' data-sale-wait="true"' : '') + '>' + (x.at ? '<span data-at="' + esc(x.at) + '" hidden></span>' : '') +
-          '<a class="sf-ccard" href="' + ap + '"><span class="sf-ccard__thumb">' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy">' : '') + '</span><span class="sf-ccard__body"><strong>' + esc(nm(x.name)) + '</strong></span></a>' +
-          '<span class="sf-tags"><span class="sf-badge" data-sf-live-badge></span></span><a class="sf-btn" data-sf-live-btn></a></article></li>';
-      }).join('');
-      rows.length ? SFUI.init && SFUI.init(ul) : ul.appendChild(none('라이브'));
-      ul.classList.add('sf-hc-on');
-    });
+    var finished = false;
+    function status(message) {
+      ul.innerHTML = '<li class="sf-hc-live-status"><span role="status">' + esc(message) + '</span></li>';
+    }
+    function finishLive(message) {
+      finished = true;
+      clearTimeout(timer);
+      if (message) status(message);
+      ul.setAttribute('aria-busy', 'false');
+      ul.classList.add('sf-hc-on', 'sf-hc-live-ready');
+    }
+    var unavailable = '무료 라이브 일정을 불러오지 못했어요. 위의 전체 보기에서 확인해 주세요.';
+    ul.setAttribute('aria-busy', 'true');
+    status('무료 라이브 일정을 불러오는 중이에요.');
+    var timer = setTimeout(function () { finishLive(unavailable); }, 12000);
+    list.then(function (products) {
+      if (finished) return;
+      if (!products || (products.length && !SFUI.roomInfo)) return finishLive(unavailable);
+      var seen = {};
+      products = products.filter(function (x) { if (seen[x.id]) return false; seen[x.id] = true; return true; });
+      infos(products, function (inf) {
+        if (finished) return;
+        if (!inf) return finishLive(unavailable);
+        if (!products.length) return finishLive('새로운 무료 라이브를 준비하고 있어요.');
+        var now = Date.now(), rows = products.map(function (x) {
+          var f = inf[x.id] || {}, st = Date.parse(f.start || '') || 0, en = Date.parse(f.end || '') || 0;
+          return { x: x, f: f, st: st, done: !!st && SFUI.liveOver(st, en, now) };
+        }).sort(function (a, b) { return order(a, b) || b.x.id - a.x.id; }).slice(0, 4);
+        ul.innerHTML = rows.map(function (r) {
+          var x = r.x, f = r.f, ap = '/live/?idx=' + x.id;
+          return '<li><article class="sf-lcard" data-sf-live data-start="' + esc(f.start) + '" data-end="' + esc(f.end) + '" data-deadline="' + esc(f.deadline) + '" data-link-apply="' + ap + '" data-link-live="/classroom"' +
+            (f.replay ? ' data-link-replay="' + esc(f.replay) + '"' : '') + (x.so ? ' data-sold-out="true"' : '') + (x.sw ? ' data-sale-wait="true"' : '') + '>' + (x.at ? '<span data-at="' + esc(x.at) + '" hidden></span>' : '') +
+            '<a class="sf-ccard" href="' + ap + '"><span class="sf-ccard__thumb">' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy">' : '') + '</span><span class="sf-ccard__body"><strong>' + esc(nm(x.name)) + '</strong></span></a>' +
+            '<span class="sf-tags"><span class="sf-badge" data-sf-live-badge></span></span><a class="sf-btn" data-sf-live-btn></a></article></li>';
+        }).join('');
+        if (SFUI.init) SFUI.init(ul);
+        finishLive();
+      }, true);
+    }).catch(function () { if (!finished) finishLive(unavailable); });
   }
   function buildMeet(list, ul) {
     infos(list, function (inf) {
@@ -205,7 +236,7 @@ SFUI.register('homeCourses', function () {
   var hm = document.getElementById('h-meet');
   if (hm && hm.textContent !== '커뮤니티') hm.textContent = '커뮤니티';
   finish(got, [ul, ol].filter(Boolean), function (x) { paint(x, ul, ol); return true; });
-  finish(gotLive, LV(), side(buildLive, '라이브', ['sf-hc-on']));
+  if (liveGrid && !liveGrid.classList.contains('sf-hc-live-ready')) buildLive(again('/live', 2), liveGrid);
   finish(gotMeet, MT(), side(buildMeet, '모임·이벤트', ['r3-meet-ok', 'sf-hc-on']));
   function side(build, w, ok) {
     return function (x, els) {

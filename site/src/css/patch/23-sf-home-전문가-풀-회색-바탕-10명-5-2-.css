@@ -72,7 +72,6 @@
   :root .sf-sec-head .sf-sec-arrows,
   :root .sf-top5 .sf-ccard .sf-tags,
   :root .sf-top5 .sf-ccard p,
-  :root .sfw-banner .sf-peek-pager button,
   :root .sfw-banner__copy em {
     display:none;
   }
@@ -109,17 +108,33 @@
     margin-top:auto;
     border-radius:12px 12px 0 0;
   }
-  :root .sfw-banner .sf-peek-pager {
-    right:36px;
-    bottom:28px;
-    padding:4px 10px;
-    gap:6px;
+  :root body .sfw-banner.sf-carousel--peek .sf-peek-pager {
+    position:static;
+    display:flex;
+    width:max-content;
+    margin:0 16px 0 auto;
+    padding:2px 6px;
+    gap:2px;
+    background:#26272b;
   }
-  :root .sfw-banner__all {
-    display:inline;
-    color:#fff;
-    font:500 12px/1.4 var(--sf-font);
-    text-decoration:none;
+  :root body .sfw-banner .sf-peek-pager button:not([hidden]) {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:44px;
+    height:44px;
+    padding:0;
+  }
+  :root .sfw-banner .sf-peek-pager svg {
+    width:18px;
+    height:18px;
+    fill:none;
+    stroke:currentColor;
+    stroke-width:2;
+  }
+  :root .sfw-banner .sf-peek-pager [data-sf-pager] {
+    white-space:nowrap;
+    font-variant-numeric:tabular-nums;
   }
   :root .sf-home-review .sf-sec {
     padding:40px 16px;

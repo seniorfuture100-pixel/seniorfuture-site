@@ -88,9 +88,16 @@ SFUI.register('carousel', function (root) {
       });
     }
     if (ms && !reduce) {
-      timer = setInterval(function () { if (!paused && !stopped && !document.hidden) go(1); }, ms);
-      ['mouseenter', 'focusin', 'touchstart'].forEach(function (ev) { el.addEventListener(ev, function () { paused = true; }, { passive: true }); });
-      ['mouseleave', 'focusout', 'touchend'].forEach(function (ev) { el.addEventListener(ev, function () { paused = false; }, { passive: true }); });
+      // 터치 버튼을 누르면 따라오는 가상 hover/focus가 자동재생을 막지 않게 해요.
+      var touchBanner = peek && el.classList.contains('sfw-banner') && window.matchMedia && window.matchMedia('(hover: none)').matches;
+      var focusVisible = touchBanner && window.CSS && CSS.supports && CSS.supports('selector(:focus-visible)');
+      timer = setInterval(function () {
+        if (!paused && !stopped && !document.hidden && !(focusVisible && el.querySelector(':focus-visible'))) go(1);
+      }, ms);
+      var enter = touchBanner ? ['touchstart'] : ['mouseenter', 'focusin', 'touchstart'];
+      var leave = touchBanner ? ['touchend', 'touchcancel'] : ['mouseleave', 'focusout', 'touchend'];
+      enter.forEach(function (ev) { el.addEventListener(ev, function () { paused = true; }, { passive: true }); });
+      leave.forEach(function (ev) { el.addEventListener(ev, function () { paused = false; }, { passive: true }); });
     }
     update();
     // (11/2 사장님) 다른 페이지에 갔다가 '뒤로'로 돌아오면 브라우저가 페이지를 그대로 되살려(bfcache) 보던 배너(예: 5/6)에서 시작했어요 → 다시 1번째부터

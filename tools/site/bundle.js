@@ -26,11 +26,12 @@ const CSS = ['ui', 'patch', 'r2', 'r3', 'r3p', 'nav', 'qa'], JS = ['ui', 'patch'
   fs.writeFileSync(path.join(root, 'dist/sf.min.css'), css);
   fs.writeFileSync(path.join(root, 'dist/sf.min.js'), '/*! seniorfuture-site ' + ver + ' */\n' + min.code);
   fs.writeFileSync(path.join(root, 'dist/VERSION'), ver + '\n');
-  const stage = rd('blocks/stage.js'), config = rd('blocks/config.js'), early = rd('blocks/early.js');
+  const stage = rd('blocks/stage.js'), config = rd('blocks/config.js'), early = rd('blocks/early.js'), homeLive = rd('blocks/home-live.css');
   function loader(st) {
     const tag = st ? ' data-sf-stage' : '';
     return [
       st ? '' : '<script id="sf-stage">' + stage + '</script>',
+      '<style id="sf-home-live-css"' + tag + '>' + homeLive + '</style>',
       // 하단 파싱을 기다리며 첫 화면까지 막지 않고 공통 파일을 먼저 받아요.
       '<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>',
       '<link rel="preload" as="style" href="' + CDN + 'sf.min.css"' + tag + '>',

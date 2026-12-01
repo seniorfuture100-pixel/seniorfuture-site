@@ -7,7 +7,7 @@
     var mo = new MutationObserver(function (ms) {
       for (var i = 0; i < ms.length; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) {
         var n = ms[i].addedNodes[j];
-        if (n.nodeType !== 1 || !/^sf-(config|css|patch-css|js|early|expect|ui|patch|r2|r3|r3b|r3p|nav|qa)$/.test(n.id || '') || n.hasAttribute('data-sf-stage')) continue;
+        if (n.nodeType !== 1 || !/^sf-(config|css|patch-css|home-live-css|js|early|expect|ui|patch|r2|r3|r3b|r3p|nav|qa)$/.test(n.id || '') || n.hasAttribute('data-sf-stage')) continue;
         // 화면 부품(sf-drawer, sf-board-empty 등)은 새 코드가 만든 것이므로 이름을 보존해요.
         if (!/^(SCRIPT|STYLE|LINK)$/.test(n.tagName)) continue;
         if (n.tagName === 'SCRIPT') n.type = 'text/sf-off';          // 저장된 JS는 실행 안 함

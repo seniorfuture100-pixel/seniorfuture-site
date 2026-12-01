@@ -14,4 +14,8 @@ assert.strictEqual(written, '<test>');
 assert.strictEqual(items[0].type, 'text/sf-off');
 assert.strictEqual(items[1].media, 'not all');
 assert.deepStrictEqual(items.map(x => x.id), ['sf-js-off', 'sf-css-off', 'sf-js', 'sf-menu', 'sf-board-empty', 'sf-early-css', 'sf-top']);
+const oldHomeLive = node('sf-home-live-css', 'STYLE'), stagedHomeLive = node('sf-home-live-css', 'STYLE', true);
+observe([{ addedNodes: [oldHomeLive, stagedHomeLive] }]);
+assert.strictEqual(oldHomeLive.media, 'not all');
+assert.strictEqual(stagedHomeLive.media, undefined);
 console.log('PASS: original resources disabled; staged resources and dynamic UI preserved');

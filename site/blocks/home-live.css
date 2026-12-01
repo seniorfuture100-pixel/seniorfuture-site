@@ -1,0 +1,26 @@
+/* Header inline style: hide the old cards even before the bundles arrive. */
+section[aria-labelledby="h-live"] + section.sf-sec--cards > ul.sf-cards4:not(.sf-hc-live-ready) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+}
+section[aria-labelledby="h-live"] + section.sf-sec--cards > ul.sf-cards4:not(.sf-hc-live-ready) > li:not(.sf-hc-live-status) {
+  display: none !important;
+}
+section[aria-labelledby="h-live"] + section.sf-sec--cards > ul.sf-cards4:not(.sf-hc-live-ready):not([aria-busy])::before {
+  content: "무료 라이브 일정을 불러오는 중이에요.";
+}
+section[aria-labelledby="h-live"] + section.sf-sec--cards > ul.sf-cards4:not(.sf-hc-live-ready):not([aria-busy])::before,
+section[aria-labelledby="h-live"] + section.sf-sec--cards > ul.sf-cards4 > li.sf-hc-live-status {
+  flex: 0 0 100%;
+  grid-column: 1 / -1;
+  min-height: 144px;
+  display: grid;
+  place-content: center;
+  padding: 24px 16px;
+  border-radius: 12px;
+  background: #f7f8fa;
+  color: #555d6d;
+  font: 500 15px/1.5 var(--sf-font, sans-serif);
+  text-align: center;
+  list-style: none;
+}
