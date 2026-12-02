@@ -103,6 +103,11 @@
   :root .sf-why article {
     padding:20px;
   }
+  :root .sf-biz .is-dark h3:has(+ .sf-metrics) > small {
+    display:block;
+    margin-top:8px;
+    line-height:1.5;
+  }
   :root .sf-metrics {
     grid-template-columns:1fr 1fr;
     gap:10px;
