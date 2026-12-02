@@ -16,21 +16,58 @@
   function txt(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
   function clean(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
 
-  // The native buy and login handlers need the shop's document-ready initializers.
-  // Reserve the button space during setup and reveal the original controls together.
-  if (new URLSearchParams(location.search).has('idx')) {
-    var root = document.documentElement;
-    root.classList.add('sf-enroll-starting');
-    function revealPurchase() {
-      requestAnimationFrame(function () { root.classList.remove('sf-enroll-starting'); });
+  // 신청 버튼은 본문과 함께 표시한다. 아임웹 초기화 전에 누른 경우에만 같은 버튼에 한 번 넘긴다.
+  function acceptEarlyEnrollment() {
+    var pending = null, expiry = 0, productUrl = location.pathname + location.search;
+    function cancel() {
+      clearTimeout(expiry);
+      if (pending) pending.removeAttribute('data-sf-enroll-pending');
+      pending = null;
+    }
+    function available(button) {
+      return button && button.isConnected && !button.matches('.is-disabled,.disabled,[disabled],[aria-disabled="true"]') &&
+        !/마감|품절/.test(button.textContent) && button.getClientRects().length > 0;
+    }
+    function capture(event) {
+      if (!event.isTrusted) return;
+      var button = event.target.closest && event.target.closest('.buy_btns a.buy');
+      if (!button || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { cancel(); return; }
+      if (!available(button)) { cancel(); return; }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (pending === button) return;
+      cancel();
+      pending = button;
+      button.setAttribute('data-sf-enroll-pending', '');
+      SFUI.toast('신청 화면을 준비하고 있어요.');
+      expiry = setTimeout(function () {
+        cancel();
+        SFUI.toast('연결이 지연되고 있어요. 신청 버튼을 다시 눌러 주세요.');
+      }, 10000);
+    }
+    function escape(event) { if (event.key === 'Escape') cancel(); }
+    function onVisibility() { if (document.hidden) cancel(); }
+    function ready() {
+      window.removeEventListener('click', capture, true);
+      window.removeEventListener('pagehide', cancel);
+      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('keydown', escape);
+      var button = pending;
+      cancel();
+      if (productUrl === location.pathname + location.search && !document.hidden && available(button)) button.click();
     }
     function afterNativeReady() {
-      if (window.jQuery) window.jQuery(revealPurchase);
-      else revealPurchase();
+      if (window.jQuery) window.jQuery(ready);
+      else ready();
     }
+    window.addEventListener('click', capture, true);
+    window.addEventListener('pagehide', cancel);
+    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('keydown', escape);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', afterNativeReady, { once: true });
     else afterNativeReady();
   }
+  if (new URLSearchParams(location.search).has('idx')) acceptEarlyEnrollment();
 
   function dress() {
     var p = $('.sf-pv'); if (!p) return;
