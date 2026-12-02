@@ -17,6 +17,26 @@ SFUI.register('formSlot', function (root) {
     slot.classList.add('is-filled');
     if (oldSection && !oldSection.querySelector('[data-widget-type]')) oldSection.style.display = 'none';
 
+    if (slot.getAttribute('data-sf-form-slot') === 'biz-contact') {
+      var other = form.querySelector('.radio-styled input[type="radio"][value="기타 문의"]');
+      if (other) {
+        var option = other.closest('.radio-styled');
+        var group = option.parentNode;
+        var nextOption = option.nextElementSibling;
+        var mobile = window.matchMedia('(max-width: 767.98px)');
+        group.classList.add('sf-biz-contact-types');
+
+        function placeOtherOption() {
+          if (mobile.matches) group.appendChild(option);
+          else if (nextOption) group.insertBefore(option, nextOption);
+        }
+
+        placeOtherOption();
+        if (mobile.addEventListener) mobile.addEventListener('change', placeOtherOption);
+        else mobile.addListener(placeOtherOption);
+      }
+    }
+
     var hide = (slot.getAttribute('data-sf-hide') || '').split('|').filter(Boolean);
     if (hide.length) {
       form.querySelectorAll('.form-group').forEach(function (g) {

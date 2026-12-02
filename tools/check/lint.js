@@ -76,7 +76,8 @@ if (fs.existsSync(cssf)) {
 // (11/27) Profile consent buttons reuse the native checkbox and add about 0.4 KiB.
 // (11/28) Support tab layout/accessibility and handler cleanup add <1 KiB; no new SDK.
 // 홈 라이브 상태·모바일 배너 조작 변경으로 Brotli 약 0.4 KiB 증가.
-const BUDGET = { 'dist/sf.min.js': 150, 'dist/sf.min.css': 62 };
+// Mobile collaboration choices and review controls add about 0.1 KiB, crossing the rounded CSS limit.
+const BUDGET = { 'dist/sf.min.js': 150, 'dist/sf.min.css': 63 };
 Object.keys(BUDGET).forEach(f => {
   const p = path.join(root, f); if (!fs.existsSync(p)) return;
   const kb = Math.round(require('zlib').brotliCompressSync(fs.readFileSync(p)).length / 1024);

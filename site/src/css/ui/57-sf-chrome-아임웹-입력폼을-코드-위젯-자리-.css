@@ -46,6 +46,32 @@
   outline:3px solid var(--sf-primary);
   outline-offset:2px;
 }
+@media (max-width:767.98px) {
+  :root .sf-form-slot .sf-biz-contact-types {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+  }
+  :root .sf-form-slot .sf-biz-contact-types > .control-label {
+    grid-column:1 / -1;
+    margin:0;
+  }
+  :root .sf-form-slot .sf-biz-contact-types .radio-styled {
+    display:flex;
+    margin:0;
+    min-width:0;
+  }
+  :root .sf-form-slot .sf-biz-contact-types .radio-styled label,
+  :root .sf-form-slot .sf-biz-contact-types .radio-styled span {
+    width:100%;
+  }
+  :root .sf-form-slot .sf-biz-contact-types .radio-styled span {
+    justify-content:center;
+    padding:6px 8px;
+    text-align:center;
+    word-break:keep-all;
+  }
+}
 :root .sf-form-slot .privacy .form-control {
   max-height:120px;
   overflow:auto;

@@ -176,6 +176,13 @@ html.sf-rv-page body [data-widget-type=board] ._list_wrap {
 html.sf-rv-page body [data-widget-type=board] ._list_bottom {
   display:none!important;
 }
+@media (max-width:767.98px) {
+  html.sf-rv-page .sf-page--review a[href*="bmode=write"],
+  html.sf-rv-page [data-widget-type=board] .btn-write,
+  html.sf-rv-page [data-widget-type=board] .table_bottom a[href*="bmode=write"]:not([href*="idx="]) {
+    display:none!important;
+  }
+}
 /* (10/26) 사진 없는 참가자 후기: 회색 '이미지 없음' 대신 한 줄 인용 상자 */
 html.sf-rv-page body [data-widget-type=board] .sf-rv-noimg .card_wrapper {
   display:flex!important;
