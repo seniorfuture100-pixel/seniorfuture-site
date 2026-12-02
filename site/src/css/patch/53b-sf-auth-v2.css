@@ -123,6 +123,14 @@
   gap:12px;
   margin:16px 0 4px;
 }
+:root .sf-auth .sf-auth__browser-hint {
+  margin:8px 0 20px;
+  color:var(--sf-text-2);
+  font:400 14px/1.55 var(--sf-font);
+  text-align:center;
+  word-break:keep-all;
+  overflow-wrap:break-word;
+}
 :root .sf-auth a.sf-auth__round,
 :root .sf-auth button.sf-auth__round {
   display:inline-block!important;

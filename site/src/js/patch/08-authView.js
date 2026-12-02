@@ -25,7 +25,7 @@ SFUI.register('authView', function () {
     a.classList.add('sf-auth__btn', 'sf-auth__btn--' + k);
     a.innerHTML = ICON[k] + '<span>' + NAMES[k] + '로 시작하기</span>';
   }
-  function social(w) {
+  function social(w, isLogin) {
     var sns = w.querySelector('.sns_login_form');
     // 카카오는 큰 노란 버튼, 네이버·구글은 같은 크기 버튼, 그 밖(애플 등)은 동그란 아이콘 줄로
     var kakao = w.querySelector('.sns_login_form a.btn-kakao, .sns_login_form a[class*=kakao]');
@@ -57,7 +57,14 @@ SFUI.register('authView', function () {
     if (!sns) return;
     var at = sns; // 긴 버튼이 없으면(지금) 빈 목록은 넣지 않고 동그라미 줄을 카카오 바로 아래에(Codex)
     if (list.children.length) { sns.parentNode.insertBefore(list, sns.nextSibling); at = list; }
-    if (row.children.length) at.parentNode.insertBefore(row, at.nextSibling);
+    if (row.children.length) { at.parentNode.insertBefore(row, at.nextSibling); at = row; }
+    // 카카오톡 안에서는 아임웹이 다른 소셜 로그인 버튼을 보내지 않아요.
+    if (isLogin && kakao && /KAKAOTALK/i.test(navigator.userAgent)) {
+      var hint = document.createElement('p');
+      hint.className = 'sf-auth__browser-hint';
+      hint.textContent = '구글·네이버로 로그인하려면 Safari 또는 Chrome에서 시니어퓨처를 열어 주세요.';
+      at.parentNode.insertBefore(hint, at.nextSibling);
+    }
     [].forEach.call(sns.querySelectorAll('.login_lately'), function (b) { b.parentNode.removeChild(b); });
     [].forEach.call(sns.querySelectorAll('p'), function (p) {
       if (!p.children.length && !p.textContent.replace(/\s/g, '')) p.parentNode.removeChild(p);
@@ -73,7 +80,7 @@ SFUI.register('authView', function () {
       '<p class="sf-auth__promo">' + GIFT3D + '<span>지금 가입하고<br><b>무료 라이브·신규 강의 소식</b> 먼저 받아보세요</span></p>';
     var close = w.querySelector(':scope > button.close');
     w.insertBefore(head, close ? close.nextSibling : w.firstChild);
-    social(w);
+    social(w, isLogin);
     if (!isLogin) {
       // 회원가입 선택: 'ID/PW 회원가입' → '이메일로 가입하기', 아래에 로그인 안내
       var mail = w.querySelector('a[onclick*="openJoin("]');
