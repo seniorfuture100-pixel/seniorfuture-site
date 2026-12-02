@@ -16,6 +16,22 @@
   function txt(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
   function clean(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
 
+  // The native buy and login handlers need the shop's document-ready initializers.
+  // Reserve the button space during setup and reveal the original controls together.
+  if (new URLSearchParams(location.search).has('idx')) {
+    var root = document.documentElement;
+    root.classList.add('sf-enroll-starting');
+    function revealPurchase() {
+      requestAnimationFrame(function () { root.classList.remove('sf-enroll-starting'); });
+    }
+    function afterNativeReady() {
+      if (window.jQuery) window.jQuery(revealPurchase);
+      else revealPurchase();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', afterNativeReady, { once: true });
+    else afterNativeReady();
+  }
+
   function dress() {
     var p = $('.sf-pv'); if (!p) return;
     // 시트를 건너뛰는 중(r3-sheet-skip)엔 아래 바 글자를 바꾸지 않아요(잠깐 '신청 이동하기'로 바뀌어 보이지 않게)
@@ -60,6 +76,7 @@
     var H = document.documentElement;
     // (11/2) 정기구독 상품은 시트에서 1회·정기구독을 고르므로 건너뛰지 않아요(정기구독을 눌렀는데 1회 구매 버튼을 대신 누르지 않게)
     if (!b || !H.classList.contains('r3-noopt') || document.querySelector('.shop-content.use-regularly') || b.classList.contains('is-disabled') || /마감/.test(b.textContent)) return;
+    if (H.classList.contains('r3-sheet-skip')) return;
     H.classList.add('r3-sheet-skip');
     var n = 0, buy = null, txt0 = '', back = function () { H.classList.remove('r3-sheet-skip'); buy && (buy.textContent = txt0); };
     (function go() {

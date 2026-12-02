@@ -11,7 +11,84 @@
     var e = document.createElement("div");
     return e.textContent = t, e.innerHTML;
   }
-  // (10/26) 화면 전체 변화 감시는 한 프레임에 한 번만 — 주문서·마이페이지에서 글자 하나 바뀔 때마다 전체를 훑던 것
+  // Imweb paginates in groups. The arrow after the last numbered link is the next group.
+  function nextBoardPage(board, page) {
+    var links = a('.pagination a[href]', board);
+    for (var j = 0; j < links.length; j++) {
+      var link = new URL(links[j].getAttribute('href'), location.href);
+      if (link.origin === location.origin && link.pathname.replace(/\/$/, '') === location.pathname.replace(/\/$/, '') &&
+          Number(link.searchParams.get('page')) === page + 1) {
+        if (new URLSearchParams(location.search).has('preview_mode')) link.searchParams.set('preview_mode', '1');
+        return link;
+      }
+    }
+    return null;
+  }
+  function collectBoard(board, list, append, progress) {
+    var page = Number(new URLSearchParams(location.search).get('page')) || 1;
+    var firstPage = page === 1, next = nextBoardPage(board, page), seen = Object.create(null), started = false;
+    var status = document.createElement('div'), retry = document.createElement('button');
+    var pending = false, label = document.createElement('span');
+    status.className = 'sf-board-progress';
+    status.setAttribute('aria-live', 'polite');
+    retry.type = 'button'; retry.textContent = '다시 불러오기'; retry.hidden = true;
+    status.appendChild(label); status.appendChild(retry);
+    list.parentNode.insertBefore(status, list.nextSibling);
+    function cardId(card) {
+      var link = n('a.post_link_wrap[href*="idx="]', card);
+      return link && new URL(link.getAttribute('href'), location.href).searchParams.get('idx');
+    }
+    a('._card_wrap', list).forEach(function (card) { var id = cardId(card); if (id) seen[id] = true; });
+    if (firstPage && next) board.setAttribute('data-sf-continuous', '');
+    function update(failed) {
+      status.hidden = !next;
+      label.textContent = failed ? '목록을 불러오지 못했습니다. ' : next && started ? '글을 불러오는 중…' : '';
+      retry.hidden = !failed;
+      if (failed) board.removeAttribute('data-sf-continuous');
+      progress(!!next);
+    }
+    function load() {
+      if (!next || pending || !list.isConnected) return;
+      started = pending = true;
+      update(false);
+      var since = Date.now(), url = next.href;
+      fetch(url, { credentials: 'same-origin' }).then(function (response) {
+        if (!response.ok) throw Error('board ' + response.status);
+        return response.text();
+      }).then(function (html) {
+        if (!list.isConnected) return;
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var source = n('[data-widget-type="board"] .list-style', doc);
+        if (!source) throw Error('board list unavailable');
+        var sourceBoard = source.closest('[data-widget-type="board"]');
+        var active = n('.pagination .active', sourceBoard);
+        if (active && Number(active.textContent.trim()) && Number(active.textContent.trim()) !== page + 1) throw Error('wrong board page');
+        var fragment = document.createDocumentFragment();
+        a('._card_wrap', source).forEach(function (card) {
+          var id = cardId(card);
+          if (!id || seen[id] || n('.card.secret', card)) return;
+          if (/^\/review/.test(location.pathname) && (SFUI.reviewHide || {})[id]) return;
+          var copy = document.importNode(card, true);
+          copy.style.display = '';
+          a('img[data-src]', copy).forEach(function (img) {
+            img.loading = 'lazy';
+            if (!img.getAttribute('src') || /blank|^data:/.test(img.getAttribute('src'))) img.src = img.getAttribute('data-src');
+          });
+          fragment.appendChild(copy); seen[id] = true;
+        });
+        if (fragment.firstChild) append(fragment);
+        page++;
+        next = nextBoardPage(sourceBoard, page);
+        pending = false;
+        if (firstPage) board.setAttribute('data-sf-continuous', '');
+        update(false);
+        if (next) setTimeout(load, Math.max(0, 1500 - (Date.now() - since)));
+      }).catch(function () { pending = false; if (list.isConnected) update(true); });
+    }
+    retry.addEventListener('click', load);
+    update(false);
+    return function () { if (!started) load(); };
+  }
   function rafOnce(f) {
     var b = 0;
     return function() {
@@ -156,135 +233,57 @@
       clearTimeout(u), m = !1, p = s.scrollLeft;
     }
   })), SFUI.register("r3InsightAll", (function() {
-    var t = location.pathname, e = new URLSearchParams(location.search);
-    if (/^\/insight/.test(t) && !e.get("bmode")) {
-      var r = n("[data-sf-board-filter]");
-      if (r && SFUI.once(r, "R3All")) {
-        var s = null, pending = null, i = [], mio = null, gen = 0;
-        r.addEventListener("click", (function() {
-          requestAnimationFrame(l); // (10/26) 다음 그림 전에 채움 — 줄었다 커지던 것 없앰
-        }));
-        // (11/2 속도) 예전엔 열고 0.7초 뒤 모든 쪽(8쪽 × 약 300KB)을 받아 160개 글을 한꺼번에 붙여, 느린 휴대폰에서 화면이 10~20초 멈췄어요(TBT 3.7초 → 14~24초)
-        //   → 첫 쪽 마지막 글이 화면 가까이(800px) 오거나 분류를 누를 때 받아요. 감시 기능이 없으면 예전처럼
-        var last = a('[data-widget-type="board"] ._card_wrap').pop(), once = function() { once = function() {}; l(); };
-        if (last && window.IntersectionObserver) {
-          var io = new IntersectionObserver((function(es) { es.some((function(x) { return x.isIntersecting; })) && (io.disconnect(), once()); }), { rootMargin: "800px 0px" });
-          io.observe(last);
-        } else setTimeout(once, 700);
+    if (!/^\/insight\/?$/.test(location.pathname) || new URLSearchParams(location.search).has('bmode')) return;
+    var group = n('[data-sf-board-filter]'), board = n('[data-widget-type="board"]');
+    var list = board && n('.list-style', board);
+    if (!group || !list || !SFUI.once(group, 'R3All')) return;
+    var remaining, cards = [], counts = Object.create(null), empty = document.getElementById('sf-board-empty');
+    var applied = 0, lastCategory;
+    function remember(container) {
+      a('._post_item_wrap', container).forEach(function (item) {
+        var tag = n('.title em:not(.notice-block):not(.addon-badge)', item);
+        var wrapper = item.closest('._card_wrap');
+        if (!wrapper || n('.card.secret', item)) return;
+        var category = tag ? tag.textContent.trim() : '';
+        cards.push({item:item, wrapper:wrapper, category:category});
+        counts[category] = (counts[category] || 0) + 1;
+      });
+    }
+    function selected() { var tab = n('[data-cat].is-active', group); return tab ? tab.getAttribute('data-cat') : 'all'; }
+    function filter() {
+      var category = selected(), count = category === 'all' ? cards.length : counts[category] || 0;
+      if (category !== lastCategory) { applied = 0; lastCategory = category; }
+      for (; applied < cards.length; applied++) {
+        var card = cards[applied];
+        var show = category === 'all' || category === card.category;
+        card.item.classList.toggle('sf-hidden', !show);
+        card.wrapper.toggleAttribute('data-sf-filtered-out', !show);
       }
+      group.setAttribute('data-sf-total', category + ':' + count);
+      a('.r2-count').forEach(function (el) { el.textContent = count + '개의 글'; });
+      if (empty) empty.hidden = remaining || count > 0;
     }
-    function o(t) {
-      var e = t.querySelector('a[href*="idx="]'), n = e && e.getAttribute("href").match(/[?&]idx=(\d+)/);
-      return n ? n[1] : "";
-    }
-    function c() {
-      if (s) return Promise.resolve(s);
-      if (pending) return pending;
-      for (var n = function() {
-        var t = 1;
-        return a('[data-widget-type="board"] .pagination a').forEach((function(e) {
-          var n = parseInt(e.textContent, 10);
-          n > t && (t = n);
-        })), t;
-      }(), r = [], i = e.get("preview_mode") ? "&preview_mode=1" : "", o = 1; o <= n; o++) r.push(fetch(t.replace(/\/?$/, "/") + "?page=" + o + i, {
-        credentials: "same-origin"
-      }).then((function(t) {
-        return t.text();
-      })).then((function(t) {
-        // (11/3 속도) 쪽마다 받자마자 따로 읽어요 — 8쪽을 한 번에 읽으면 휴대폰에서 0.3초 넘게 멈췄어요
-        return a('[data-widget-type="board"] ._card_wrap', (new DOMParser).parseFromString(t, "text/html"));
-      })).catch((function() {
-        return [];
-      })));
-      pending = Promise.all(r).then((function(t) {
-        return s = [].concat.apply([], t);
-      }));
-      return pending;
-    }
-    function l() {
-      i.forEach((function(t) {
-        t.remove();
-      })), i = [], mio && mio.disconnect(), mio = null;
-      var g = ++gen, todo = [];
-      var t = r.querySelector("[data-cat].is-active"), e = t ? t.getAttribute("data-cat") : "all";
-      a('[data-widget-type="board"] .paging-block, [data-widget-type="board"] .pagination').forEach((function(t) {
-        t.style.display = "none"; // (10/26) 페이지 번호 없이 전체 글을 한 번에
-      }));
-      var s = function() {
-        a('[data-widget-type="board"] ._card_wrap').forEach((function(t) {
-          var e = t.querySelector("._post_item_wrap");
-          t.style.display = !e || e.classList.contains("sf-hidden") || e.querySelector(".card.secret") ? "none" : "";
-        }));
-      };
-      s(), setTimeout(s, 300), setTimeout(s, 1e3), c().then((function(t) {
-        if (g !== gen) return;
-        var s, c = (s = a('[data-widget-type="board"] ._post_row'))[s.length - 1] || n('[data-widget-type="board"] ._list_wrap .list-style');
-        if (c && ((r.querySelector("[data-cat].is-active") || {}).getAttribute ? r.querySelector("[data-cat].is-active").getAttribute("data-cat") : "all") === e) {
-          var l = {};
-          a('[data-widget-type="board"] ._post_item_wrap').forEach((function(t) {
-            t.classList.contains("sf-hidden") || (l[o(t)] = 1);
-          })), t.forEach((function(t) {
-            var n = t.querySelector("._post_item_wrap");
-            if (n && !n.querySelector(".card.secret")) {
-              var r = o(n);
-              if (r && !l[r]) {
-                var s = (n.querySelector(".title em:not(.notice-block):not(.addon-badge)") || {}).textContent;
-                if ("all" === e || s && s.trim() === e) {
-                  l[r] = 1;
-                  var u = document.importNode(t, !0);
-                  u.classList.add("r3-ins-more"), u.style.display = "", a('[style*="display"]', u).forEach((function(t) {
-                    /display:\s*none/.test(t.getAttribute("style")) && (t.style.display = "");
-                  })), a("img[data-src]", u).forEach((function(t) {
-                    t.loading = "lazy"; // (11/2 속도) 붙인 글 그림은 화면에 가까워질 때 받아요
-                    t.getAttribute("src") && !/blank|data:/.test(t.getAttribute("src")) || (t.src = t.getAttribute("data-src"));
-                  })), a(".sf-hidden", u).forEach((function(t) {
-                    t.classList.remove("sf-hidden");
-                  })), function(t) {
-                    var e = t.querySelector(".title");
-                    if (e && !e.querySelector(".r2-ttl")) {
-                      var n = e.querySelector("em:not(.notice-block):not(.addon-badge)"), a = "";
-                      if ([].slice.call(e.childNodes).forEach((function(t) {
-                        3 === t.nodeType && t.textContent.trim() && (a += t.textContent, t.remove());
-                      })), n) {
-                        var r = document.createElement("div");
-                        r.className = "r2-icat", r.textContent = n.textContent.trim(), e.parentNode.insertBefore(r, e);
-                      }
-                      var s = document.createElement("span");
-                      s.className = "r2-ttl", s.textContent = a.trim(), e.appendChild(s);
-                    }
-                  }(u.querySelector("._post_item_wrap") || u), todo.push(u);
-                }
-              }
-            }
-          }));
-          var u = a('[data-widget-type="board"] ._post_item_wrap').filter((function(t) {
-            return !t.classList.contains("sf-hidden") && !t.querySelector(".card.secret") && ("all" === e || function(t) {
-              var e = t.querySelector(".title em:not(.notice-block):not(.addon-badge)");
-              return e ? e.textContent.trim() : "";
-            }(t) === e);
-          })).length + todo.length;
-          r.setAttribute("data-sf-total", e + ":" + u); // 아직 안 붙인 글까지 센 수 — r2 분류 제목이 다시 그릴 때 이 수를 써요
-          // (11/5) 이름이 data-sf-count 이던 때 소개 페이지 '숫자 올라가기'(ui/16)가 이 탭 줄을 숫자로 알고 글자를 '0'으로 덮었어요
-          a(".r2-count").forEach((function(t) {
-            t.textContent = u + "개의 글";
-          }));
-          var f = document.getElementById("sf-board-empty");
-          f && (f.hidden = u > 0);
-          // (11/3 속도) 160개를 한 번에 붙이면 스크롤 중 휴대폰에서 1초 넘게 멈췄어요 → 12개씩, 붙인 마지막 글이 화면 1200px 안에 오면 다음 12개
-          var feed = function() {
-            if (g !== gen) return;
-            todo.splice(0, window.IntersectionObserver ? 12 : todo.length).forEach((function(u) {
-              c.appendChild(u), i.push(u), d(u);
-            }));
-            if (!todo.length) return;
-            mio = new IntersectionObserver((function(es) {
-              es.some((function(x) { return x.isIntersecting; })) && (mio.disconnect(), mio = null, requestAnimationFrame(feed));
-            }), { rootMargin: "1200px 0px" });
-            mio.observe(i[i.length - 1]);
-          };
-          feed();
-        }
-      }));
+    remember(list);
+    var restore = SFUI.boardNavigation && SFUI.boardNavigation.list(list);
+    var start = collectBoard(board, list, function (fragment) {
+      SFUI.insightTitles(fragment);
+      d(fragment);
+      remember(fragment);
+      list.appendChild(fragment);
+    }, function (more) {
+      remaining = more;
+      board.classList.toggle('sf-insight-loading', more);
+      filter();
+      if (restore) restore(!more);
+    });
+    group.addEventListener('click', function () { requestAnimationFrame(function () { filter(); start(); }); });
+    var last = a('._card_wrap', list).pop();
+    if (!last || selected() !== 'all' || (history.state && history.state.sfInsightReturn) || !window.IntersectionObserver) start();
+    else {
+      var watcher = new IntersectionObserver(function (entries) {
+        if (entries[0].isIntersecting) { watcher.disconnect(); start(); }
+      }, {rootMargin:'800px 0px'});
+      watcher.observe(last);
     }
   })), SFUI.register("r3InsightMeta", (function() {
     d(document), setTimeout((function() {
@@ -1999,81 +1998,14 @@
   SFUI.register("r3ReviewData", (function() {
     var t = n("#sf-pv-review [data-sf-track]");
     t && t.classList.add("r3-rv-ready");
-    if (/^\/review\/?$/.test(location.pathname) && !/bmode=|idx=/.test(location.search) && !window.__r3RvMore) {
-      // (10/26) 카드 하나(_card_wrap)가 아니라 목록 칸 전체에 이어 붙여요 — 안내 문구가 첫 카드 자리를 차지하고 새 후기가 첫 카드 안에 들어가던 것
-      var r = n('[data-widget-type="board"] .list-style') || (n("._card_wrap") || {}).parentElement;
-      if (r) {
-        var restoreReview = SFUI.reviewNavigation && SFUI.reviewNavigation.list(r);
-        var s = n(".pagination") || n('[class*="paging"]');
-        if (s) {
-          window.__r3RvMore = 1, s.style.display = "none";
-          var i = 1, o = !1, c = !1, l = document.createElement("div");
-          l.className = "r3-rv-more", l.setAttribute("aria-live", "polite"), r.parentNode.insertBefore(l, r.nextSibling), 
-          setTimeout(d, 0); // (10/26) 스크롤 기다리지 않고 처음부터 끝까지 차례로 불러와요
-        } else if (restoreReview) restoreReview();
-      }
-    }
-    function d() {
-      // (10/26) 2~8페이지를 한꺼번에 받아 페이지 순서대로 한 번에 붙여요 — 하나씩 붙일 때마다 높이가 바뀌어 스크롤이 끊겼어요
-      if (o || c) return;
-      o = !0;
-      var x = function(t) {
-        var e = n("a.post_link_wrap", t), a = e && (e.getAttribute("href") || "").match(/idx=(\d+)/);
-        return a ? a[1] : "";
-      }, s = a("._post_item_wrap").map(x), u = [];
-      for (var k = 2; k <= 8; k++) {
-        var t = new URL(location.href);
-        t.searchParams.set("page", k), u.push(fetch(t.toString(), {
-          credentials: "same-origin"
-        }).then((function(t) {
-          return t.text();
-        })).catch((function() {
-          return "";
-        })));
-      }
-      var lastScroll = 0;
-      function noteScroll() { lastScroll = Date.now(); }
-      window.addEventListener("scroll", noteScroll, { passive: true });
-      function finish() {
-        c = !0;
-        window.removeEventListener("scroll", noteScroll);
-        if (restoreReview) restoreReview();
-      }
-      function afterScroll(job) {
-        setTimeout(function run() {
-          var wait = 160 - (Date.now() - lastScroll);
-          if (wait > 0) setTimeout(run, wait);
-          else job();
-        }, 0);
-      }
-      Promise.all(u).then(function (pages) {
-        var fragment = document.createDocumentFragment(), page = 0;
-        function render() {
-          try {
-            if (!r.isConnected) return finish();
-            var cards = page < pages.length ? a('[data-widget-type="board"] ._card_wrap', (new DOMParser).parseFromString(pages[page++], "text/html")).filter(function (card) {
-              var id = x(card);
-              return id && !(SFUI.reviewHide || {})[id] && s.indexOf(id) < 0 && (s.push(id), !0);
-            }) : [];
-            if (cards.length) {
-              cards.forEach(function (card) {
-                var copy = document.importNode(card, !0);
-                [copy].concat(a('[style*="display"]', copy)).forEach(function (el) {
-                  if (/display:\s*none/.test(el.getAttribute("style") || "")) el.style.display = "";
-                });
-                fragment.appendChild(copy);
-              });
-              afterScroll(render);
-            } else {
-              try {
-                if (fragment.firstChild) { r.appendChild(fragment); SFUI.init(r); }
-              } finally { finish(); }
-            }
-          } catch (error) { finish(); }
-        }
-        afterScroll(render);
-      }).catch(finish);
-    }
+    if (!/^\/review\/?$/.test(location.pathname) || /bmode=|idx=/.test(location.search)) return;
+    var board = n('[data-widget-type="board"]'), list = board && n('.list-style', board);
+    if (!list || !SFUI.once(list, 'ReviewPages')) return;
+    var restore = SFUI.reviewNavigation && SFUI.reviewNavigation.list(list);
+    collectBoard(board, list, function (fragment) {
+      SFUI.styleReviewCards(fragment);
+      list.appendChild(fragment);
+      }, function (more) { if (restore) restore(!more); })();
   })), SFUI.register("r3RefOrder", (function() {
     if (/^\/shop_payment\/?$/.test(location.pathname) && !window.__r3RefOrder) {
       window.__r3RefOrder = 1;

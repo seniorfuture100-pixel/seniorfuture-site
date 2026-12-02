@@ -10,14 +10,15 @@ var PHOTO = {
   '태영님 (블루포인트파트너스 심사역)': '36', '기호님 (행복한삶 대표)': '33'
 };
 // 원래 목록 이력으로 돌아가고, 브라우저가 페이지를 다시 만들면 후기 카드 위치를 복원해요.
-SFUI.reviewNavigation = (function () {
-  var key = 'sfReviewReturn';
+SFUI.boardNavigation = SFUI.reviewNavigation = (function () {
+  function keyFor(path) { return path === '/insight' ? 'sfInsightReturn' : 'sfReviewReturn'; }
   function plainClick(event, link) {
     return !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
       && (!link.target || link.target === '_self');
   }
   return {
     list: function (list) {
+      var path = location.pathname.replace(/\/$/, ''), key = keyFor(path);
       var navigation = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
       var saved = navigation && navigation.type === 'back_forward' && history.state && history.state[key];
       var inputEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
@@ -36,7 +37,7 @@ SFUI.reviewNavigation = (function () {
         if (!link || !plainClick(event, link)) return;
         var detail = new URL(link.href);
         var id = detail.searchParams.get('idx');
-        if (!id || detail.origin !== location.origin || !/^\/review\/?$/.test(detail.pathname)) return;
+        if (!id || detail.origin !== location.origin || detail.pathname.replace(/\/$/, '') !== path) return;
         var card = link.closest('._post_item_wrap') || link;
         try {
           var state = Object.assign({}, history.state);
@@ -45,12 +46,14 @@ SFUI.reviewNavigation = (function () {
           sessionStorage.setItem(key, location.href + '#' + id);
         } catch (error) {}
       });
-      return function () {
-        if (!saved) return;
-        var link = [].filter.call(list.querySelectorAll('a.post_link_wrap'), function (item) {
-          return new URL(item.href).searchParams.get('idx') === saved.id;
-        })[0];
-        var card = link && (link.closest('._post_item_wrap') || link);
+      var restoring = false;
+      return function (complete) {
+        if (!saved || restoring) return;
+        var id = String(saved.id);
+        var link = /^\d+$/.test(id) && list.querySelector('a.post_link_wrap[href*="idx=' + id + '&"],a.post_link_wrap[href$="idx=' + id + '"]');
+        if (!link) { if (complete) stopRestore(); return; }
+        restoring = true;
+        var card = link.closest('._post_item_wrap') || link;
         function restore() {
           if (saved && card) window.scrollTo({ top: window.scrollY + card.getBoundingClientRect().top - saved.top, behavior: 'instant' });
         }
@@ -62,8 +65,9 @@ SFUI.reviewNavigation = (function () {
       };
     },
     detail: function (links) {
+      var path = location.pathname.replace(/\/$/, ''), key = keyFor(path);
       var params = new URLSearchParams(location.search);
-      var href = '/review' + (params.get('preview_mode') === '1' ? '?preview_mode=1' : '');
+      var href = path + (params.get('preview_mode') === '1' ? '?preview_mode=1' : '');
       [].forEach.call(links, function (link) {
         link.href = href;
         link.addEventListener('click', function (event) {
@@ -99,15 +103,9 @@ SFUI.rvSign = {
       }).catch(function () {});
   }
 };
-SFUI.register('reviewMeta', function (root) {
-  if (!/^\/review/.test(location.pathname)) return;
-  document.documentElement.classList.add('sf-rv-page'); // (10/26) 분류 표시 숨김(css qa/07)
-  if (/bmode=/.test(location.search)) return;
-  // (10/26) 게시판 이름: 수강평 → 참가자 후기
-  var h1 = document.querySelector('.sf-page h1'), sub = document.querySelector('.sf-page .sf-page__sub');
-  if (h1 && /^(수강평|참가자 후기)$/.test(h1.textContent.trim())) h1.textContent = '참가후기';
-  if (sub && /솔직한 후기/.test(sub.textContent)) sub.textContent = '시니어퓨처와 함께한 멤버들의 이야기예요';
-  var fetched = 0, L = {}; (SFUI.reviewData || []).forEach(function (r) { L[r[1].replace(/^“|”$/g, '')] = r[0]; });
+SFUI.styleReviewCards = function (root) {
+  var board = document.querySelector('[data-widget-type="board"]');
+  var L = {}; (SFUI.reviewData || []).forEach(function (r) { L[r[1].replace(/^“|”$/g, '')] = r[0]; });
   root.querySelectorAll('._post_item_wrap').forEach(function (it) {
     if (!SFUI.once(it, 'RvMeta')) return;
     var lk = it.querySelector('a.post_link_wrap'), id = lk && ((lk.getAttribute('href') || '').match(/idx=(\d+)/) || [])[1];
@@ -126,8 +124,8 @@ SFUI.register('reviewMeta', function (root) {
     if (wr && !lab && sp) { // (10/28) 새 후기: 본문 끝 'OO님 (소속)' → 이름 자리, 카드 글에서는 빼요
       var se = SFUI.rvSign.end.exec(sp.textContent.trim());
       if (se) { lab = SFUI.rvSign.line(se[1]); wr.textContent = lab; sp.textContent = sp.textContent.trim().slice(0, se.index).trim(); }
-      else if (id && fetched < 8) {
-        fetched++;
+      else if (id && board && (board._sfSignRequests || 0) < 8) {
+        board._sfSignRequests = (board._sfSignRequests || 0) + 1;
         (function (wr, sp) { SFUI.rvSign.fetch(id, function (s) { if (!s) return; wr.textContent = s; var t = sp.textContent.trim(), j = t.lastIndexOf(s.split(' (')[0]); if (j > 0) sp.textContent = t.slice(0, j).trim(); }); })(wr, sp);
       }
     }
@@ -146,5 +144,15 @@ SFUI.register('reviewMeta', function (root) {
     }
     else if (wr && !/님 \(|님$|^\d+기|수강생|○○/.test(wr.textContent)) { var n = wr.textContent.trim(); wr.textContent = n === '관리자' ? '수강생' : n.charAt(0) + '○○'; } // (10/26) 이미 넣은 기수·이름은 다시 가리지 않아요
   });
+};
+SFUI.register('reviewMeta', function (root) {
+  if (!/^\/review/.test(location.pathname)) return;
+  document.documentElement.classList.add('sf-rv-page'); // (10/26) 분류 표시 숨김(css qa/07)
+  if (/bmode=/.test(location.search)) return;
+  // (10/26) 게시판 이름: 수강평 → 참가자 후기
+  var h1 = document.querySelector('.sf-page h1'), sub = document.querySelector('.sf-page .sf-page__sub');
+  if (h1 && /^(수강평|참가자 후기)$/.test(h1.textContent.trim())) h1.textContent = '참가후기';
+  if (sub && /솔직한 후기/.test(sub.textContent)) sub.textContent = '시니어퓨처와 함께한 멤버들의 이야기예요';
+  SFUI.styleReviewCards(root);
   // 게시판 순서를 그대로 유지합니다. 추가 후기도 기존 카드 뒤에 이어 붙입니다.
 })

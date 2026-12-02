@@ -3,6 +3,7 @@
   var t = {
     // 신규 AI 실습 과정: 요약에 분류 태그가 없어도 AI/AX 목록에 표시합니다.
     115: { type: "course", cat: "ai" },
+    122: { type: "course", cat: "housing" },
     3: {
       type: "course",
       cat: "care",
@@ -245,6 +246,7 @@
   // (10/30) 요약 설명 꼬리표(교육) — '#'로 시작하는 말은 화면에서 모두 지우고, 아는 꼬리표만 읽어요
   //   분야: #입문 #요양돌봄 #주거 #금융보험 #커머스 #헬스케어 #여가교육일 #창업(SFUI.cats 이름도 됨) · 홈: #주목1~8 · #BEST1~5
   var CT = { 입문: "intro", 산업이해: "intro", 시니어산업이해: "intro", 요양돌봄: "care", 요양: "care", 돌봄: "care", 주거: "housing", 시니어타운: "housing", 주거시니어타운: "housing",
+    주거부동산: "housing", 부동산: "housing", 시니어하우징: "housing",
     금융보험: "finance", 금융: "finance", 보험: "finance", 커머스: "commerce", 소비: "commerce", 소비커머스: "commerce", 헬스케어: "health", 에이지테크: "health", 헬스케어에이지테크: "health",
     여가교육일: "life", 여가: "life", 일자리: "life", 창업: "startup", 사업개발: "startup", 창업사업개발: "startup",
     AI: "ai", ai: "ai", AX: "ai", ax: "ai", AIAX: "ai", aiax: "ai", 인공지능: "ai" };

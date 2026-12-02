@@ -45,12 +45,12 @@ SFUI.register('boardView', function () {
       + '<span class="sf-bv-share"><button type="button" class="sf-bv-link" data-sf-share-link aria-label="링크 복사">🔗 링크 복사</button><button type="button" class="sf-bv-kakao" data-sf-share-kakao>카카오톡 공유</button></span></div>';
   }
   if (h1) { var bt = h1.closest('.board-title') || h1; bt.parentNode.insertBefore(head, bt); bt.classList.add('sf-bv-hide'); }
-  if (isReview && SFUI.reviewNavigation) {
-    var reviewListLinks = [head.querySelector('.sf-bv-crumb a')];
+  if ((isReview || path === '/insight') && SFUI.boardNavigation) {
+    var boardListLinks = [head.querySelector('.sf-bv-crumb a')].filter(Boolean);
     [].forEach.call(v.querySelectorAll('.table_bottom a[href]'), function (link) {
-      if (link.textContent.trim() === '목록') reviewListLinks.push(link);
+      if (link.textContent.trim() === '목록') boardListLinks.push(link);
     });
-    SFUI.reviewNavigation.detail(reviewListLinks);
+    SFUI.boardNavigation.detail(boardListLinks);
   }
   if (sum) sum.classList.add('sf-bv-sum');
   // (10/27) 전문가 글 본문: 첫 사진을 맨 위 큰 사진으로, '[함께한 활동]' 같은 칸 제목 → 굵은 제목, 내용 없는 칸은 제목째 빼요

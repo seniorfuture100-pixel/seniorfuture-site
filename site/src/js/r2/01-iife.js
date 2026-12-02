@@ -8,6 +8,22 @@
   function o(e, t) {
     return [].slice.call((t || document).querySelectorAll(e));
   }
+  SFUI.insightTitles = function (root, selector) {
+    selector = selector || "._post_item_wrap .title";
+    o(selector, root).forEach((function(e) {
+      if (!e.querySelector(".r2-ttl")) {
+        var t = e.querySelector("em:not(.notice-block):not(.addon-badge)"), r = "";
+        if ([].slice.call(e.childNodes).forEach((function(e) {
+          3 === e.nodeType && e.textContent.trim() && (r += e.textContent, e.remove());
+        })), t) {
+          var a = document.createElement("div");
+          a.className = "r2-icat", a.textContent = t.textContent.trim(), e.parentNode.insertBefore(a, e);
+        }
+        var n = document.createElement("span");
+        n.className = "r2-ttl", n.textContent = r.trim(), e.appendChild(n);
+      }
+    }));
+  };
   function s(e) {
     var t = document.createElement("div");
     return t.textContent = e, t.innerHTML;
@@ -207,19 +223,7 @@
     var e = "/" === t || "" === t || /^\/index/.test(t);
     if ((e || /^\/insight/.test(t)) && !r.get("bmode") && (o('[data-widget-type="board"], [data-widget-type="newest"]').forEach((function(e) {
       e.querySelector(".type_grid") && e.classList.add("r2-bgrid");
-    })), o(".r2-bgrid ._post_item_wrap .title").forEach((function(e) {
-      if (!e.querySelector(".r2-ttl")) {
-        var t = e.querySelector("em:not(.notice-block):not(.addon-badge)"), r = "";
-        if ([].slice.call(e.childNodes).forEach((function(e) {
-          3 === e.nodeType && e.textContent.trim() && (r += e.textContent, e.remove());
-        })), t) {
-          var a = document.createElement("div");
-          a.className = "r2-icat", a.textContent = t.textContent.trim(), e.parentNode.insertBefore(a, e);
-        }
-        var n = document.createElement("span");
-        n.className = "r2-ttl", n.textContent = r.trim(), e.appendChild(n);
-      }
-    })), !e)) {
+    })), SFUI.insightTitles(document, ".r2-bgrid ._post_item_wrap .title"), !e)) {
       n.classList.add("r2-ins");
       var a = i("[data-sf-board-filter]"), c = i("#h-best");
       c = c && c.closest("section");
