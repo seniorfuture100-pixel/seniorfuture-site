@@ -31,7 +31,7 @@ SFUI.register('pageTools', function () {
   group.addEventListener('click', function (e) {
     var b = e.target.closest('[data-cat]'); if (!b) return;
     var v = b.getAttribute('data-cat'); apply(v);
-    var u = new URL(location.href); if (v === 'all') u.searchParams.delete('tab'); else u.searchParams.set('tab', v); history.replaceState(history.state, '', u);
+    var u = new URL(location.href); if (group.sfApplyCategory) { u.searchParams.delete('category'); u.searchParams.delete('page'); } if (v === 'all') u.searchParams.delete('tab'); else u.searchParams.set('tab', v); history.replaceState(history.state, '', u);
   });
   apply(new URLSearchParams(location.search).get('tab') || 'all');
 })

@@ -24,10 +24,11 @@
     }
     return null;
   }
-  function collectBoard(board, list, append, progress) {
-    var page = Number(new URLSearchParams(location.search).get('page')) || 1;
-    var firstPage = page === 1, next = nextBoardPage(board, page), seen = Object.create(null), started = false;
+  function collectBoard(board, list, append, progress, firstUrl) {
+    var page = firstUrl ? 0 : Number(new URLSearchParams(location.search).get('page')) || 1;
+    var firstPage = page <= 1, next = firstUrl || nextBoardPage(board, page), seen = Object.create(null), started = false;
     var status = document.createElement('div'), retry = document.createElement('button');
+    var stopped = false, timer, controller = window.AbortController && new AbortController();
     var pending = false, label = document.createElement('span');
     status.className = 'sf-board-progress';
     status.setAttribute('aria-live', 'polite');
@@ -38,28 +39,36 @@
       var link = n('a.post_link_wrap[href*="idx="]', card);
       return link && new URL(link.getAttribute('href'), location.href).searchParams.get('idx');
     }
-    a('._card_wrap', list).forEach(function (card) { var id = cardId(card); if (id) seen[id] = true; });
+    if (!firstUrl) a('._card_wrap', list).forEach(function (card) { var id = cardId(card); if (id) seen[id] = true; });
     if (firstPage && next) board.setAttribute('data-sf-continuous', '');
     function update(failed) {
       status.hidden = !next;
       label.textContent = failed ? '목록을 불러오지 못했습니다. ' : next && started ? '글을 불러오는 중…' : '';
       retry.hidden = !failed;
-      if (failed) board.removeAttribute('data-sf-continuous');
+      if (failed && !firstUrl) board.removeAttribute('data-sf-continuous');
       progress(!!next);
     }
     function load() {
-      if (!next || pending || !list.isConnected) return;
+      if (stopped || !next || pending || !list.isConnected) return;
       started = pending = true;
       update(false);
       var since = Date.now(), url = next.href;
-      fetch(url, { credentials: 'same-origin' }).then(function (response) {
+      fetch(url, { credentials: 'same-origin', signal: controller ? controller.signal : undefined }).then(function (response) {
         if (!response.ok) throw Error('board ' + response.status);
         return response.text();
       }).then(function (html) {
-        if (!list.isConnected) return;
+        if (stopped || !list.isConnected) return;
         var doc = new DOMParser().parseFromString(html, 'text/html');
         var source = n('[data-widget-type="board"] .list-style', doc);
-        if (!source) throw Error('board list unavailable');
+        if (!source) {
+          // An empty Imweb grid can omit its list container.
+          var emptyBoard = n('[data-widget-type="board"]', doc);
+          if (page === 0 && emptyBoard && /^0$/.test((n('.board-head header em', emptyBoard) || {}).textContent || '')) {
+            append(document.createDocumentFragment(), true);
+            next = null; pending = false; update(false); return;
+          }
+          throw Error('board list unavailable');
+        }
         var sourceBoard = source.closest('[data-widget-type="board"]');
         var active = n('.pagination .active', sourceBoard);
         if (active && Number(active.textContent.trim()) && Number(active.textContent.trim()) !== page + 1) throw Error('wrong board page');
@@ -76,18 +85,25 @@
           });
           fragment.appendChild(copy); seen[id] = true;
         });
-        if (fragment.firstChild) append(fragment);
+        if (fragment.firstChild || page === 0) append(fragment, page === 0);
         page++;
         next = nextBoardPage(sourceBoard, page);
         pending = false;
         if (firstPage) board.setAttribute('data-sf-continuous', '');
         update(false);
-        if (next) setTimeout(load, Math.max(0, 1500 - (Date.now() - since)));
-      }).catch(function () { pending = false; if (list.isConnected) update(true); });
+        if (next) timer = setTimeout(load, Math.max(0, 1500 - (Date.now() - since)));
+      }).catch(function () { pending = false; if (!stopped && list.isConnected) update(true); });
     }
     retry.addEventListener('click', load);
     update(false);
-    return function () { if (!started) load(); };
+    function start() { if (!started) load(); }
+    start.stop = function () {
+      stopped = true;
+      clearTimeout(timer);
+      if (controller) controller.abort();
+      status.remove();
+    };
+    return start;
   }
   function rafOnce(f) {
     var b = 0;
@@ -237,61 +253,79 @@
     var group = n('[data-sf-board-filter]'), board = n('[data-widget-type="board"]');
     var list = board && n('.list-style', board);
     if (!group || !list || !SFUI.once(group, 'R3All')) return;
-    var remaining, cards = [], counts = Object.create(null), empty = document.getElementById('sf-board-empty');
-    var applied = 0, lastCategory;
-    function remember(container) {
+    // These are Imweb board category IDs. Its filtered page 1 is the source of
+    // truth even when the unfiltered first page contains no posts in the tab.
+    var ids = { '전문가 인사이트':'z2u1030086', '기업 사례 분석':'74GT5278K4', '트렌드':'10N01842v4', '뉴스레터':'Ty3qB623He' };
+    var query = new URLSearchParams(location.search);
+    var active, loader, watcher, visibleCount = 0, empty = n('#sf-board-empty');
+    var restore = SFUI.boardNavigation && SFUI.boardNavigation.list(list);
+    function categoryOf(item) {
+      var tag = n('.title em:not(.notice-block):not(.addon-badge)', item);
+      return tag ? tag.textContent.trim() : '';
+    }
+    function mark(container) {
       a('._post_item_wrap', container).forEach(function (item) {
-        var tag = n('.title em:not(.notice-block):not(.addon-badge)', item);
         var wrapper = item.closest('._card_wrap');
-        if (!wrapper || n('.card.secret', item)) return;
-        var category = tag ? tag.textContent.trim() : '';
-        cards.push({item:item, wrapper:wrapper, category:category});
-        counts[category] = (counts[category] || 0) + 1;
+        var show = !n('.card.secret', item) && (active === 'all' || active === categoryOf(item));
+        item.classList.toggle('sf-hidden', !show);
+        wrapper.toggleAttribute('data-sf-filtered-out', !show);
+        if (show) visibleCount++;
       });
     }
-    function selected() { var tab = n('[data-cat].is-active', group); return tab ? tab.getAttribute('data-cat') : 'all'; }
-    function filter() {
-      var category = selected(), count = category === 'all' ? cards.length : counts[category] || 0;
-      if (category !== lastCategory) { applied = 0; lastCategory = category; }
-      for (; applied < cards.length; applied++) {
-        var card = cards[applied];
-        var show = category === 'all' || category === card.category;
-        card.item.classList.toggle('sf-hidden', !show);
-        card.wrapper.toggleAttribute('data-sf-filtered-out', !show);
-      }
-      group.setAttribute('data-sf-total', category + ':' + count);
-      a('.r2-count').forEach(function (el) { el.textContent = count + '개의 글'; });
-      if (empty) empty.hidden = remaining || count > 0;
-    }
-    remember(list);
-    var restore = SFUI.boardNavigation && SFUI.boardNavigation.list(list);
-    var start = collectBoard(board, list, function (fragment) {
-      SFUI.insightTitles(fragment);
-      d(fragment);
-      remember(fragment);
-      list.appendChild(fragment);
-    }, function (more) {
-      remaining = more;
+    function progress(more) {
       board.classList.toggle('sf-insight-loading', more);
-      filter();
-      if (restore) restore(!more);
+      group.setAttribute('data-sf-total', active + ':' + visibleCount);
+      a('.r2-count').forEach(function (el) { el.textContent = more ? '' : visibleCount + '개의 글'; });
+      if (empty) empty.hidden = more || visibleCount > 0;
+      if (restore && (visibleCount || !more)) restore(!more);
+    }
+    function select(category, firstUrl) {
+      if (watcher) watcher.disconnect();
+      if (loader) loader.stop();
+      board.removeAttribute('data-sf-continuous');
+      active = category;
+      visibleCount = 0;
+      mark(list);
+      loader = collectBoard(board, list, function (fragment, replace) {
+        SFUI.insightTitles(fragment);
+        d(fragment);
+        if (replace) { list.textContent = ''; visibleCount = 0; }
+        mark(fragment);
+        list.appendChild(fragment);
+      }, progress, firstUrl);
+      var last = a('._card_wrap', list).pop();
+      if (firstUrl || active !== 'all' || !last || !window.IntersectionObserver || (history.state && history.state.sfInsightReturn)) {
+        loader();
+      } else {
+        watcher = new IntersectionObserver(function (entries) {
+          if (entries[0].isIntersecting) { watcher.disconnect(); loader(); }
+        }, {rootMargin:'800px 0px'});
+        watcher.observe(last);
+      }
+    }
+    function firstPage(category) {
+      var url = new URL(location.href);
+      url.searchParams.delete('tab');
+      url.searchParams.delete('page');
+      // A pagination link can carry the previous page in its encoded q.
+      if (!url.searchParams.get('keyword')) url.searchParams.delete('q');
+      if (ids[category]) url.searchParams.set('category', ids[category]);
+      else url.searchParams.delete('category');
+      return url;
+    }
+    group.sfApplyCategory = function () {
+      var tab = n('[data-cat].is-active', group);
+      var category = tab && ids[tab.dataset.cat] ? tab.dataset.cat : 'all';
+      if (category !== active) select(category, firstPage(category));
+    };
+    var nativeCategory = Object.keys(ids).filter(function (key) { return ids[key] === query.get('category'); })[0] || 'all';
+    var initial = ids[query.get('tab')] ? query.get('tab') : nativeCategory;
+    a('[data-cat]', group).forEach(function (tab) {
+      var on = tab.dataset.cat === initial;
+      tab.classList.toggle('is-active', on);
+      tab.setAttribute('aria-selected', String(on));
     });
-    group.sfApplyCategory = function () { filter(); start(); };
-    // 탭에 포인터나 키보드 초점이 닿으면 아직 도착하지 않은 글을 미리 요청한다.
-    function prepareCategory(event) {
-      var tab = event.target.closest && event.target.closest('[data-cat]');
-      if (tab && tab.getAttribute('data-cat') !== 'all' && !counts[tab.getAttribute('data-cat')]) start();
-    }
-    group.addEventListener('pointerover', prepareCategory);
-    group.addEventListener('focusin', prepareCategory);
-    var last = a('._card_wrap', list).pop();
-    if (!last || selected() !== 'all' || (history.state && history.state.sfInsightReturn) || !window.IntersectionObserver) start();
-    else {
-      var watcher = new IntersectionObserver(function (entries) {
-        if (entries[0].isIntersecting) { watcher.disconnect(); start(); }
-      }, {rootMargin:'800px 0px'});
-      watcher.observe(last);
-    }
+    select(initial, initial === nativeCategory ? null : firstPage(initial));
   })), SFUI.register("r3InsightMeta", (function() {
     d(document), setTimeout((function() {
       d(document);
