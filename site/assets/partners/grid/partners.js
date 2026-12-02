@@ -3,8 +3,10 @@
 
   const script = document.currentScript;
   const base = new URL('.', script.src);
-  const previousWall = script.previousElementSibling;
-  if (!previousWall?.matches('.r3-logowall')) return;
+  // Imweb moves code-widget scripts to the end of the page.
+  const walls = document.querySelectorAll('.r3-logowall');
+  if (walls.length !== 1) return;
+  const previousWall = walls[0];
 
   function loadImage(url, alt = '') {
     return new Promise((resolve, reject) => {
