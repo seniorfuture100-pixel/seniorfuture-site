@@ -25,16 +25,11 @@ SFUI.register('authView', function () {
     a.classList.add('sf-auth__btn', 'sf-auth__btn--' + k);
     a.innerHTML = ICON[k] + '<span>' + NAMES[k] + '로 시작하기</span>';
   }
-  function social(w, isLogin) {
+  function social(w) {
     var sns = w.querySelector('.sns_login_form');
     // 카카오는 큰 노란 버튼, 네이버·구글은 같은 크기 버튼, 그 밖(애플 등)은 동그란 아이콘 줄로
     var kakao = w.querySelector('.sns_login_form a.btn-kakao, .sns_login_form a[class*=kakao]');
-    if (kakao && !kakao.querySelector('.sf-auth__kicon')) {
-      var kakaoLabel = isLogin ? '카카오로 로그인' : '카카오로 가입하기';
-      kakao.innerHTML = KAKAO + '<span>' + kakaoLabel + '</span>';
-      kakao.setAttribute('aria-label', kakaoLabel);
-      kakao.classList.add('sf-auth__kakao');
-    }
+    if (kakao && !kakao.querySelector('.sf-auth__kicon')) { kakao.innerHTML = KAKAO + '<span>카카오로 3초만에 시작하기</span>'; kakao.classList.add('sf-auth__kakao'); }
     var row = document.createElement('div'), list = document.createElement('div'), got = {};
     row.className = 'sf-auth__social';
     list.className = 'sf-auth__wide';
@@ -43,8 +38,8 @@ SFUI.register('authView', function () {
       var k = Object.keys(NAMES).filter(function (n) { return a.className.indexOf(n) > -1 || (a.id || '').indexOf(n) > -1; })[0] || 'etc';
       if (WIDE.indexOf(k) > -1) { wide(a, k); got[k] = a; return; }
       a.classList.add('sf-auth__round', 'sf-auth__round--' + k);
-      a.title = (NAMES[k] || '소셜') + (isLogin ? ' 로그인' : ' 가입');
-      a.setAttribute('aria-label', a.title);
+      a.setAttribute('aria-label', (NAMES[k] || '소셜') + '로 시작하기');
+      a.title = (NAMES[k] || '소셜') + '로 시작하기';
       a.textContent = '';
       row.appendChild(a);
     });
@@ -74,12 +69,11 @@ SFUI.register('authView', function () {
     var head = document.createElement('div');
     head.className = 'sf-auth__head';
     // (11/2 사장님) 엠블럼 로고는 헤더와 겹쳐 보여서 빼고 글자 제목만: 로그인 '시니어퓨처' · 가입 '회원가입'
-    head.innerHTML = '<h1 class="sf-auth__title">' + (isLogin ? '시니어퓨처 로그인' : '회원가입') + '</h1>' +
-      (isLogin ? '<p class="sf-auth__promo">이미 가입했다면 처음 사용한 방법으로 로그인해 주세요.</p>' :
-        '<p class="sf-auth__promo">' + GIFT3D + '<span>지금 가입하고<br><b>무료 라이브·신규 강의 소식</b> 먼저 받아보세요</span></p>');
+    head.innerHTML = '<h1 class="sf-auth__title">' + (isLogin ? '시니어퓨처' : '회원가입') + '</h1>' +
+      '<p class="sf-auth__promo">' + GIFT3D + '<span>지금 가입하고<br><b>무료 라이브·신규 강의 소식</b> 먼저 받아보세요</span></p>';
     var close = w.querySelector(':scope > button.close');
     w.insertBefore(head, close ? close.nextSibling : w.firstChild);
-    social(w, isLogin);
+    social(w);
     if (!isLogin) {
       // 회원가입 선택: 'ID/PW 회원가입' → '이메일로 가입하기', 아래에 로그인 안내
       var mail = w.querySelector('a[onclick*="openJoin("]');
@@ -106,12 +100,7 @@ SFUI.register('authView', function () {
     var over = w.querySelector('.over_h, .sf-auth__links');
     if (!over) { over = document.createElement('div'); w.appendChild(over); }
     if (over) {
-      var joinSelector = 'a[onclick*="openJoin"], a[href*="site_join"], a.sf-auth__join';
-      var joinLinks = [].filter.call(w.querySelectorAll('a'), function (a) {
-        return a.matches(joinSelector) || /^\s*(?:이메일\s*)?회원\s*가입\s*$/.test(a.textContent);
-      });
-      var join = over.querySelector(joinSelector) || w.querySelector(joinSelector) || joinLinks[0];
-      var find = over.querySelector('a[onclick*="FindPassword"], a[href*="find_password"]');
+      var join = over.querySelector('a[onclick*="openJoin"], a[href*="site_join"], a.sf-auth__join'), find = over.querySelector('a[onclick*="FindPassword"], a[href*="find_password"]');
       over.className = 'sf-auth__links';
       if (find) { find.className = ''; find.textContent = '아이디·비밀번호 찾기'; over.insertBefore(find, over.firstChild); }
       if (!join) {
@@ -119,9 +108,8 @@ SFUI.register('authView', function () {
         join = document.createElement('a');
         var back = /(?:^|[?&])back_url=([^&]*)/.exec(location.search);
         join.href = '/site_join_pattern_choice' + (back ? '?back_url=' + back[1] : '');
+        over.appendChild(join);
       }
-      if (!over.contains(join)) over.appendChild(join);
-      joinLinks.forEach(function (a) { if (a !== join) a.remove(); });
       join.className = 'sf-auth__join';
       join.textContent = '회원가입';
     }
