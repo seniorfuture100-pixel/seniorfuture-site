@@ -204,6 +204,31 @@
         e.style.display = "none", a("[data-sf-prev], [data-sf-next], [data-sf-pager]", t).forEach((function(t) {
           t.style.display = "none";
         })), t.removeAttribute("data-autoplay");
+        var indicator = document.createElement("div");
+        indicator.className = "r3-review-position";
+        indicator.setAttribute("role", "img");
+        var dots = r.map(function () {
+          var dot = document.createElement("span");
+          indicator.appendChild(dot);
+          return dot;
+        });
+        s.insertAdjacentElement("afterend", indicator);
+        var current = -1;
+        function updatePosition() {
+          if (!indicator.offsetWidth) return;
+          var step = r[1].offsetLeft - r[0].offsetLeft;
+          if (!step) return;
+          var index = Math.round((s.scrollLeft + (s.clientWidth - r[0].offsetWidth) / 2 - r[0].offsetLeft) / step);
+          index = ((index % dots.length) + dots.length) % dots.length;
+          if (current === index) return;
+          if (current >= 0) dots[current].classList.remove("is-current");
+          dots[index].classList.add("is-current");
+          indicator.setAttribute("aria-label", "후기 " + dots.length + "개 중 " + (index + 1) + "번째");
+          current = index;
+        }
+        s.addEventListener("scroll", updatePosition, {passive: true});
+        window.addEventListener("resize", updatePosition);
+        updatePosition();
         var u, f = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches, p = 0, m = !1, h = 0;
         if (s.addEventListener("touchstart", b, {
           passive: !0

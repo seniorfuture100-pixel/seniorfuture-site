@@ -47,3 +47,24 @@
 html.sf-preload body>.section_wrap {
   opacity:0!important;
 }
+
+.sf-home-review .r3-review-position { display:none; }
+@media (max-width:767.98px) {
+  .sf-home-review .r3-review-position {
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:5px;
+    margin:2px auto 0;
+  }
+  .sf-home-review .r3-review-position span {
+    width:6px;
+    height:6px;
+    border-radius:6px;
+    background:#c5c8cc;
+  }
+  .sf-home-review .r3-review-position .is-current {
+    width:16px;
+    background:#c54b00;
+  }
+}
