@@ -297,7 +297,7 @@ SFUI.register('productView', SFUI.__pv = function() {
       document.documentElement.classList.add("sf-pv-on");
       var I = c && (SFUI.cats || []).filter((function(e) {
         return e[0] === i.cat;
-      }))[0], F = o ? [ "/live", "무료 라이브" ] : p ? [ "/community", "커뮤니티" ] : [ "/course", "교육" ], A = pe("nav", "sf-pv-crumb", '<a href="' + F[0] + '">' + F[1] + "</a>" + (I ? '<span aria-hidden="true">›</span><a href="/course?cat=' + I[0] + '">' + oe(I[1]) + "</a>" : "") + '<span aria-hidden="true">›</span><span aria-current="page">' + oe(l.split(":")[0]) + "</span>");
+      }))[0], F = o ? [ "/live", "무료 라이브" ] : p ? [ "/community", "커뮤니티" ] : [ "/course", "교육" ], A = pe("nav", "sf-pv-crumb", '<a href="' + F[0] + '">' + F[1] + "</a>" + (I ? '<span aria-hidden="true">›</span><a href="/course?cat=' + I[0] + '">' + oe(I[1]) + "</a>" : "") + '<span aria-hidden="true">›</span><span aria-current="page">' + oe(p ? l : l.split(":")[0]) + "</span>");
       A.setAttribute("aria-label", "현재 위치"), S.parentNode.insertBefore(A, S);
       // (10/29) 모임: 상품 글 [모임 안내] → 태그(구분)·장소·방식·마감·정원 (코드 표 없이 사장님이 직접)
       var MI = null;
@@ -413,7 +413,9 @@ SFUI.register('productView', SFUI.__pv = function() {
         // (10/30) 라이브는 장소 대신 '방식' · 마감 줄은 시작 시각과 다를 때만(마감은 판매기간 설정으로 — 날짜를 화면에 안 실어요)
         // (10/30) 일시에 끝을 적었으면 기간으로: '11월 14일 (토) · 14:00 – 18:00' · 날짜가 다르면 '… – 11월 25일 (수)' + 괄호 설명(매주 화 19:30)
         var ME = MI && MI.end && SFUI.parseDate(MI.end), sd = ME && new Date(ME).toDateString() === new Date(B).toDateString(), md = MI && MI.when && (/\(([^)]*\d{1,2}:\d{2}[^)]*)\)/.exec(MI.when) || [])[1];
-        var rows = [ [ h, "일시", (i.date || (B ? le(B) : "")) + (B ? " · " + fe(B) : "") + (B && ME ? " – " + (sd ? fe(ME) : le(ME)) : "") + (md ? " (" + md + ")" : "") ],[ b, o && !(MI && MI.place) ? "방식" : "장소", i.place || "" ], [ '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18 14.8c1.8.7 3 2.5 3.5 5.2"/></svg>', "정원", MI && MI.cap || "" ] ].concat((MI && MI.rows || []).map((function(e) {
+        // 지난 모임의 정렬용 날짜를 실제 행사 일시로 표시하지 않아요.
+        var scheduleLabel = p && i.displayWhen || ((i.date || (B ? le(B) : "")) + (B ? " · " + fe(B) : "") + (B && ME ? " – " + (sd ? fe(ME) : le(ME)) : "") + (md ? " (" + md + ")" : ""));
+        var rows = [ [ h, "일시", scheduleLabel ],[ b, o && !(MI && MI.place) ? "방식" : "장소", i.place || "" ], [ '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18 14.8c1.8.7 3 2.5 3.5 5.2"/></svg>', "정원", MI && MI.cap || "" ] ].concat((MI && MI.rows || []).map((function(e) {
           return [ ic, e[0], e[1] ];
         })), [ [ '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>', "마감", k && !(B && k === B) ? le(k) + (kt && (kt.getHours() !== 23 || kt.getMinutes() !== 59) && !(B && k === B) ? " " + fe(k) : "") + "까지" : "" ] ]).filter((function(e) {
           return e[2];
