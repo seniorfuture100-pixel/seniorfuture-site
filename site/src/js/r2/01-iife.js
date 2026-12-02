@@ -301,8 +301,8 @@
           ".sf-biz .sf-sol-list>li{min-width:0}",
           ":root body .sf-biz .sf-sol-sec .sf-sol{display:flex!important;flex-direction:column;padding:16px!important;gap:16px!important}",
           ":root body .sf-biz .sf-sol-sec .sf-sol__body{padding:0;min-width:0;width:100%;box-sizing:border-box}",
-          ":root body .sf-biz .sf-sol__body .sf-sol__tags{order:4;gap:4px;flex-wrap:nowrap;overflow-x:auto;max-width:100%;margin:0}",
-          ":root .sf-biz .sf-sol__tags>span{padding-inline:7px;flex:none;white-space:nowrap}",
+          ":root body .sf-biz .sf-sol__body .sf-sol__tags{order:4;display:grid;grid-template-columns:repeat(2,minmax(0,max-content));justify-items:start;gap:6px;max-width:100%;margin:0}",
+          ":root .sf-biz .sf-sol__tags>span{padding-inline:7px;max-width:100%;white-space:normal;overflow-wrap:anywhere}",
           ":root body .sf-biz [data-reveal-numbers] .sf-sol__name em:not(.is-seen){color:#687383}",
           "}",
           "@media (max-width:767.98px) and (prefers-reduced-motion:no-preference){.sf-sol__name em{transition:color .32s ease}}"
