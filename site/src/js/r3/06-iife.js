@@ -44,8 +44,8 @@
       style.textContent = [
         ".r3pay-preview { display:none }",
         "@media (max-width:767px) {",
-        ".r3pay-preview {",
-        "display:block; position:fixed; inset:0; z-index:1001; background:white;",
+        "html body > .r3pay-preview, html > .r3pay-preview {",
+        "display:block; position:fixed!important; inset:0; z-index:2147483600; margin:0; background:white;",
         "view-transition-name:sf-checkout-preview;",
         "padding:24px 16px; overflow:hidden; color:var(--sf-text,#17191c);",
         "font-family:var(--sf-font,sans-serif); text-align:left;",
