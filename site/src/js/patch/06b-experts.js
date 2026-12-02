@@ -57,7 +57,10 @@ SFUI.experts = {
     return { idx: +idx, title: title, name: sp > 0 ? title.slice(0, sp) : title, org: sp > 0 ? title.slice(sp + 1) : '', img: img, act: SFUI.experts.secs(tx ? tx.textContent : '')['함께한활동'] || '' };
   },
   sort: function (list) {
-    var O = SFUI.experts.order;
+    // Keep the original hash-to-post lookup separate from the network's display order.
+    var O = SFUI.experts.order.filter(function (id) { return id !== 175296866; });
+    O.splice(O.indexOf(175296875) + 1, 0, 175304553, 175304558);
+    O.splice(Math.floor(list.length / 2), 0, 175296866);
     return list.map(function (c, i) { var k = O.indexOf(c.idx); return [k < 0 ? 1000 + i : k, c]; })
       .sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
   },
@@ -127,12 +130,16 @@ SFUI.galSecs = function (t, heads) {
   return o;
 };
 SFUI.galCards = function (G, root) {
-  return [].map.call(root.querySelectorAll('._post_item_wrap'), function (it) {
+  var cards = [].map.call(root.querySelectorAll('._post_item_wrap'), function (it) {
     var c = SFUI.experts.card(it), tx = it.querySelector('.text');
     if (!c) return null;
     c.line = G.line(SFUI.galSecs(tx ? tx.textContent : '', G.heads));
     return c;
   }).filter(Boolean);
+  if (G.board !== 'b2026102875a68be683cab') return cards;
+  var regular = [], last = [];
+  cards.forEach(function (c) { (/^여성경제신문(?:\s|$)/.test(c.line) ? last : regular).push(c); });
+  return regular.concat(last);
 };
 SFUI.register('galleryBoard', function () {
   var G = SFUI.gal(location.pathname);

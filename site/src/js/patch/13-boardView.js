@@ -70,6 +70,7 @@ SFUI.register('boardView', function () {
       // 주소가 글자로만 있는 줄은 누를 수 있는 링크로(새 창)
       EXK && g.n.forEach(function (x) { if (!x.querySelector('a, img, iframe, video') && /https?:\/\//.test(x.textContent)) x.innerHTML = SFUI.experts.linkify(x.textContent.replace(/\s+/g, ' ').trim()); });
       var k = EXK ? EXK(g.t) : '';
+      if (k === '함께한활동') g.n.forEach(function (x) { x.classList.add('sf-exv-activity'); });
       if (k === '한줄소개') { g.n.forEach(function (x) { x.classList.add('sf-exv-lead'); }); g.h.parentNode.removeChild(g.h); return; }
       var h = el('h3', 'sf-exv-h'); h.textContent = k ? SFUI.experts.label[k] : g.t; g.h.parentNode.replaceChild(h, g.h);
     });

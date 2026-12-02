@@ -68,6 +68,12 @@ html.sf-bv--expert body .board_view .table_bottom a[href*="bmode=write"] {
   font:400 14px/1.5 var(--sf-font);
   font-style:normal;
 }
+:root body .sf-ex:not(.sf-gal) .sf-exb-card em,
+html.sf-bv--expert:not(.sf-bv--gal) body .sf-bv-more--ex .sf-bv-more__list p,
+html.sf-bv--expert body .board_view .sf-exv-activity {
+  color:var(--sf-text)!important;
+  font-weight:600!important;
+}
 @media (max-width:767.98px) {
   :root body .sf-ex .sf-exb-card strong {
     font-size:15px;
