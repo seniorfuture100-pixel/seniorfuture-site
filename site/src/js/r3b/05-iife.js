@@ -8,6 +8,15 @@
    - 떠난 페이지는 꾸며진 그대로 보관 → 뒤로/앞으로는 다시 받지 않고 되살리고, 보던 스크롤 위치로 돌아가요.
    - 무엇이든 어긋나면 그 자리에서 보통 이동으로 넘어가요(안전장치). */
 (function () {
+  // Member tabs use full document navigation. A cross-document snapshot can catch the first tap over the already visible menu.
+  if (/^\/shop_mypage\/?$/.test(location.pathname)) {
+    var memberStyle = document.createElement('style');
+    memberStyle.textContent = '@view-transition { navigation: none; }';
+    document.head.appendChild(memberStyle);
+    window.addEventListener('pagereveal', function (event) {
+      if (event.viewTransition) event.viewTransition.skipTransition();
+    });
+  }
   var SOFT = /^\/(|index|course|live|insight|community|business|about|partner|experts|terms)\/?$/;
   var PAGE_HTML_CLASSES = ['r2-mo', 'sf-has-page-head'];
   var WIDGETS = /^(code|padding|text|form|board|newest)$/;

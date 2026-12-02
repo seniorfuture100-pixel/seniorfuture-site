@@ -68,6 +68,17 @@ async function check(browser, width) {
     await page.locator('.r2-my-pane h2').waitFor();
     await page.waitForTimeout(1600);
     assert.equal(calls.list, previousCalls);
+    const orderLink = page.locator('a[href="/shop_mypage/?sf=orders"]:visible').first();
+    await orderLink.click();
+    await page.locator('.sf-oc .sf-oc__tx').first().waitFor();
+    const nextLink = page.locator('a[href="/shop_mypage/?sf=recent"]:visible').first();
+    assert.equal(await nextLink.evaluate(a => {
+      a.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const r = a.getBoundingClientRect();
+      return a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }), true, 'A newly visible tab must receive pointer input');
+    await nextLink.click();
+    await page.waitForURL(base + 'recent');
     assert.deepEqual(errors, []);
     console.log(width + 'px: profile opens once, summary reused, order visible during delayed detail, canceled status, no background order lookup');
   } finally { await context.close(); }

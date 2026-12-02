@@ -507,10 +507,9 @@
           if (c === "partners" && SFUI.mountPartnerLinks) SFUI.mountPartnerLinks(S);
           "profile" === c && q(), o(".r2-my-edit").forEach((function(e) {
             e.addEventListener("click", (function(e) {
-              if (S && !e.metaKey && !e.ctrlKey) if (e.preventDefault(), S.querySelector(".r2-prof")) S.scrollIntoView({
-                behavior: "smooth",
-                block: "start"
-              }); else {
+              if (!S || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              if (!S.querySelector(".r2-prof")) {
                 try {
                   history.pushState(null, "", "/shop_mypage/?sf=profile");
                   window.addEventListener("popstate", function restoreMemberTab() {
@@ -523,12 +522,10 @@
                 o(".r2-my-quick a[aria-current], .r2-my-side a[aria-current]").forEach((function(e) {
                   e.removeAttribute("aria-current");
                 })), q();
-                var t = S.getBoundingClientRect().top + window.scrollY - 72;
-                window.scrollTo({
-                  top: t,
-                  behavior: "smooth"
-                });
               }
+              var header = i("#doz_header_wrap"), inset = Math.max(0, header ? header.getBoundingClientRect().bottom : 0) + 12;
+              var paneTop = S.getBoundingClientRect().top;
+              if (paneTop < inset || paneTop > window.innerHeight / 2) window.scrollTo({ top: window.scrollY + paneTop - inset, behavior: "instant" });
             }));
           }));
         }
