@@ -49,6 +49,7 @@ html.r3pay-on body .r3pay-right button.r3pay-submit:hover {
   html.r3pay-on body #oms-shop-payment {
     padding:24px 16px 120px!important;
   }
+  html.r3pay-on body #oms-shop-payment.r3pay-loading::before,
   html.r3pay-on body #oms-shop-payment .r3pay-title {
     margin-bottom:24px!important;
     font-size:24px!important;

@@ -3,6 +3,11 @@
 html.r3pay-on body #oms-shop-payment * {
   box-sizing:border-box;
 }
+#oms-shop-payment.r3pay-loading::before {
+  content:"주문결제";
+  display:block;
+}
+html.r3pay-on body #oms-shop-payment.r3pay-loading::before,
 html.r3pay-on body #oms-shop-payment .r3pay-title {
   margin:0 0 32px!important;
   text-align:left!important;

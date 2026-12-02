@@ -329,7 +329,7 @@
   //   (목록 10분 · 상세 10분 저장 — r3/04 · 위 omsOrder) → 나의 강의실·결제 내역을 누르면 저장본으로 바로 그려요
   window.addEventListener('load', function () {
     var pre = function () {
-      if (path === '/shop_mypage') return; // Each member tab requests its own data when it mounts.
+      if (path === '/shop_mypage' || path === '/shop_payment') return;
       if (!document.body || !document.body.classList.contains('loggedin') || !SFUI.myOrders) return;
       SFUI.myOrders().then(function (L) {
         var nos = [];

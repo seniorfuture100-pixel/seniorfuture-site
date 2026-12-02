@@ -1189,6 +1189,9 @@
         i.innerHTML = '<div class="r3-bellp__in"><div class="r3-bellp__h"><b>알림</b><button type="button" class="r3-bellp__x" aria-label="알림 닫기">×</button></div><section><h3>내 일정</h3><ul class="r3-bellp__my"><li class="r3-bellp__empty">불러오는 중…</li></ul></section><section><h3>공지사항</h3><ul class="r3-bellp__nt"><li class="r3-bellp__empty">불러오는 중…</li></ul><a class="r3-bellp__more" href="/help#notice">공지 전체 보기 ›</a></section></div>', 
         document.body.appendChild(i);
         var o = n(".r3-bell__dot", s), c = document.documentElement.classList.contains("sf-logged-in"), l = SFUI.shopItems && SFUI.shopItems() || {}, d = 0, u = !1, f = n(".r3-bellp__my", i);
+        function loadBell() {
+        document.removeEventListener("sf:checkout-ready", loadBell);
+        s.removeEventListener("click", loadBell);
         c ? E().then((function(t) {
           var e = Date.now(), n = [], a = {};
           t.forEach((function(t) {
@@ -1230,7 +1233,13 @@
           }), 0), n(".r3-bellp__nt", i).innerHTML = o.slice(0, 3).map((function(t) {
             return '<li><a href="/help/?bmode=view&idx=' + t.id + '"><span>' + r(t.tx) + "</span></a></li>";
           })).join("") || '<li class="r3-bellp__empty">새 공지가 없어요</li>', h();
-        })).catch((function() {})), s.addEventListener("click", (function() {
+        })).catch((function() {}));
+        }
+        if (/^\/shop_payment\/?$/.test(location.pathname) && !n(".r3pay-summary")) {
+          document.addEventListener("sf:checkout-ready", loadBell);
+          s.addEventListener("click", loadBell);
+        } else loadBell();
+        s.addEventListener("click", (function() {
           v(i.hidden);
         })), i.addEventListener("click", (function(t) {
           (t.target === i || t.target.closest(".r3-bellp__x")) && v(!1);

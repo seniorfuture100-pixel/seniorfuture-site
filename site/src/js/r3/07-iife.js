@@ -83,6 +83,7 @@
   }
   // 할인 있으면: '30% 213,000원'(취소선) 위에 작게 + 결제 금액 크게
   function priceHTML(g) {
+    if (g.pendingPrice) return '';
     var off = g.orig > g.sum && g.orig > 0 ? Math.round((g.orig - g.sum) / g.orig * 100) : 0;
     return '<div class="r3pay-card__pr">' + (off ? '<span class="r3pay-card__off"><b>' + off + '%</b><s>' + won(g.orig) + '</s></span>' : '') +
       '<b class="r3pay-card__price">' + (g.sum ? won(g.sum) : '무료') + '</b></div>';
@@ -103,7 +104,9 @@
       var nums = ps[2] ? textNums(ps[2]) : [];
       var sale = nums.length ? Math.min.apply(null, nums) : 0, orig = nums.length ? Math.max.apply(null, nums) : 0;
       if (!groups[idx]) { groups[idx] = { idx: idx, title: title, img: img ? img.src.replace(/([?&])w=\d+/, '$1w=800') : '', opts: [], sum: 0, orig: 0 }; order.push(idx); }
-      groups[idx].opts.push([opt, won(sale)]); groups[idx].sum += sale; groups[idx].orig += orig;
+      var knownPrice = nums.length || clean(ps[2] && ps[2].textContent) === '무료';
+      if (!knownPrice) groups[idx].pendingPrice = true;
+      groups[idx].opts.push([opt, knownPrice ? won(sale) : '']); groups[idx].sum += sale; groups[idx].orig += orig;
     });
     return order.map(function (k) {
       var g = groups[k];
@@ -214,16 +217,16 @@
   function dress() {
     var root = document.getElementById('oms-shop-payment'); if (!root) return;
     var title = $('h2', root);
+    document.documentElement.classList.add('r3pay-on');
+    var sw = root.closest('.section_wrap'); if (sw) sw.classList.add('r3pay-bg');
+    root.classList.toggle('r3pay-loading', !title && !root.textContent.trim() && !root.querySelector('button,input,select,textarea,[role=alert]'));
     if (title && /^(주문\s*[\/·]?\s*결제|주문서(?:\s*작성)?|주문하기|결제하기)$/.test(clean(title.textContent))) {
-      document.documentElement.classList.add('r3pay-on');
       setText(title, '주문결제');
       title.classList.add('r3pay-title');
       if (title.parentElement && title.parentElement.children.length === 1) title.parentElement.classList.add('r3pay-titlewrap');
     }
     var hProd = hd(root, '주문 상품'), hSum = hd(root, '주문 요약') || hd(root, '결제 금액');
-    if (!hProd || !hSum) return;
-    document.documentElement.classList.add('r3pay-on');
-    var sw = root.closest('.section_wrap'); if (sw) sw.classList.add('r3pay-bg');
+    if (!hProd) return;
     var secProd = box(hProd), left = secProd.parentElement && secProd.parentElement.parentElement;
     var flex = left && left.parentElement;
     if (!flex) return;
@@ -233,13 +236,19 @@
 
     // 상품 카드
     secProd.classList.add('r3pay-box--prod');
+    if (secProd.parentElement.parentElement === left) secProd.parentElement.classList.add('r3pay-w--prod');
     setText(hProd, '주문 상품');
-    var sig = $$('a[href*="shop_view"]', secProd).map(function (a) { return clean(a.textContent); }).join('|');
+    var sig = $$('a[href*="shop_view"]', secProd).map(function (a) {
+      var img = $('img', a);
+      return [a.getAttribute('href'), clean(a.textContent), img && img.getAttribute('src')].join('|');
+    }).join('|');
     var cards = $('.r3pay-cards', secProd);
     if (!cards || cards.getAttribute('data-sig') !== sig) {
       if (!cards) { cards = document.createElement('div'); cards.className = 'r3pay-cards'; hProd.parentNode.insertBefore(cards, hProd.nextSibling); }
       cards.innerHTML = productCard(secProd); cards.setAttribute('data-sig', sig);
     }
+    // 할인·배송·결제 수단은 아임웹 주문 요약이 준비된 뒤에만 계산한다.
+    if (!hSum) return;
 
     // 주문자 정보: (11/6 사장님) 늘 보여요 — 예전엔 값이 다 채워지면 숨겨서, 회원이 '수정'을 누르면 칸이 사라졌어요
     //   입력칸마다 위에 이름표(이름·연락처·이메일 · 필수 *)를 달아요(아임웹 칸 감싸개에 data-label + CSS ::before)
@@ -307,6 +316,10 @@
     // 오른쪽: '결제 금액'
     var summary = box(hSum);
     summary.classList.add('r3pay-summary');
+    if (!summarySeen) {
+      summarySeen = true;
+      setTimeout(function () { document.dispatchEvent(new Event('sf:checkout-ready')); }, 0);
+    }
     setText(hSum, '결제 금액');
     $$('span', summary).forEach(function (s) { var v = clean(s.textContent); if (v === '총 주문금액') setText(s, '총 결제 금액'); if (v === '상품가격') setText(s, '상품 금액'); });
     var AGREE = '상품 및 결제 정보를 확인했으며,<br><a href="/terms#terms" target="_blank" rel="noopener">운영정책</a> 및 <a href="/terms#refund" target="_blank" rel="noopener">환불규정</a>에 동의합니다.';
@@ -374,7 +387,6 @@
   }
   function benefits(root, left, secProd, freeLive) {
     function wrap(h) { var b = box(h); return b && b.parentElement && b.parentElement.parentElement === left ? b.parentElement : null; }
-    var wp = secProd.parentElement; if (wp && wp.parentElement === left) wp.classList.add('r3pay-w--prod');
     // 쿠폰 창 제목 띄어쓰기 '쿠폰적용' → '쿠폰 적용' (창은 주문서 바깥에 그려져요)
     $$('.ReactModal__Content span').forEach(function (s) { if (clean(s.textContent) === '쿠폰적용') setText(s, '쿠폰 적용'); });
     var we = wrap(hd(root, '추가정보')); if (we) we.classList.add('r3pay-w--extra');
@@ -470,7 +482,7 @@
   document.addEventListener('click', buyerCheck, true);
   document.addEventListener('input', function (e) { var w = e.target && e.target.parentElement; if (w && w.classList.contains('is-err') && !buyerBad(e.target)) { w.classList.remove('is-err'); w.setAttribute('data-err', ''); e.target.setAttribute('aria-invalid', 'false'); e.target.removeAttribute('aria-description'); } }, true);
 
-  var busy = false, checkoutSeen = false, t = 0;
+  var busy = false, checkoutSeen = false, summarySeen = false, t = 0;
   function run() {
     if (busy) return;
     busy = true;
