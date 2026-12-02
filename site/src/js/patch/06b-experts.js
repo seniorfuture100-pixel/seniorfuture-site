@@ -85,25 +85,61 @@ SFUI.register('expertsBoard', function (root) {
   if (!list || !old) return;
   html.classList.add('sf-exb-on');
   if (/bmode=/.test(location.search) || !SFUI.once(old, 'ExB')) return;
-  var cards = X.sort([].map.call(list.querySelectorAll('._post_item_wrap'), X.card).filter(Boolean));
-  // 정동호 대표는 전문가 전체 목록의 마지막에 표시해요.
-  for (var i = 0; i < cards.length; i++) {
-    if (cards[i].idx !== 175399882) continue;
-    cards.push(cards.splice(i, 1)[0]);
-    break;
-  }
   var ul = old.querySelector('.sf-ex-grid');
-  if (!cards.length || !ul) return;
+  var bw = list.closest('._list_wrap');
+  function readCards(board) {
+    return [].map.call(board.querySelectorAll('._post_item_wrap'), X.card).filter(Boolean);
+  }
+  var first = readCards(list);
+  if (!first.length || !ul) return;
   var sub = old.querySelector('.sf-ex__sub');
   if (sub) sub.textContent = '학계·산업·기관 전문가 50명 이상이 강연과 자문으로 함께했어요';
-  var ti = 0;
-  ul.innerHTML = cards.map(function (c) {
-    var ph = c.img ? '<span class="sf-ex-ph" role="img" aria-label="' + esc(c.name) + ' 사진" style="background:#eef0f3 url(' + esc(c.img) + ') 50% 30%/cover no-repeat"></span>'
-      : '<span class="sf-ex-ph sf-ex-ini" role="img" aria-label="' + esc(c.name) + '" style="' + X.tile(c.name, ti++) + '">' + esc(c.name.charAt(0)) + '</span>';
-    return '<li><a class="sf-ex-card sf-exb-card" href="' + esc(X.url(c.idx)) + '">' + ph + '<strong>' + esc(c.title) + '</strong>' + (c.act ? '<em>' + esc(c.act) + '</em>' : '') + '</a></li>';
-  }).join('');
+  function render(items) {
+    var cards = X.sort(items);
+    // 정동호 대표는 전문가 전체 목록의 마지막에 표시해요.
+    for (var i = 0; i < cards.length; i++) {
+      if (cards[i].idx !== 175399882) continue;
+      cards.push(cards.splice(i, 1)[0]);
+      break;
+    }
+    var ti = 0;
+    ul.innerHTML = cards.map(function (c) {
+      var ph = c.img ? '<span class="sf-ex-ph" role="img" aria-label="' + esc(c.name) + ' 사진" style="background:#eef0f3 url(' + esc(c.img) + ') 50% 30%/cover no-repeat"></span>'
+        : '<span class="sf-ex-ph sf-ex-ini" role="img" aria-label="' + esc(c.name) + '" style="' + X.tile(c.name, ti++) + '">' + esc(c.name.charAt(0)) + '</span>';
+      return '<li><a class="sf-ex-card sf-exb-card" href="' + esc(X.url(c.idx)) + '">' + ph + '<strong>' + esc(c.title) + '</strong>' + (c.act ? '<em>' + esc(c.act) + '</em>' : '') + '</a></li>';
+    }).join('');
+  }
+  render(first);
+  var pager = bw && bw.querySelector('.pagination');
+  if (pager) {
+    var current = Number(new URL(location.href).searchParams.get('page')) || 1;
+    var pages = {};
+    pages[current] = Promise.resolve(first);
+    [].forEach.call(pager.querySelectorAll('a[href]'), function (link) {
+      var url = new URL(link.href), page = Number(url.searchParams.get('page'));
+      if (url.origin !== location.origin || !page || pages[page]) return;
+      pages[page] = fetch(url.href, { credentials: 'same-origin' }).then(function (response) {
+        if (!response.ok) throw Error('Expert board page unavailable');
+        return response.text();
+      }).then(function (text) {
+        var board = new DOMParser().parseFromString(text, 'text/html').getElementById(list.id);
+        if (!board) throw Error('Expert board missing');
+        return readCards(board);
+      });
+    });
+    var numbers = Object.keys(pages).sort(function (a, b) { return a - b; });
+    if (numbers.length > 1) Promise.all(numbers.map(function (n) { return pages[n]; })).then(function (groups) {
+      var seen = {}, merged = [];
+      groups.forEach(function (group) {
+        group.forEach(function (card) {
+          if (!seen[card.idx]) { seen[card.idx] = true; merged.push(card); }
+        });
+      });
+      render(merged);
+      pager.style.setProperty('display', 'none', 'important');
+    }).catch(function () { /* Keep native pagination available when a page fails. */ });
+  }
   // 게시판 원래 목록은 숨기고(관리자 글쓰기 줄은 남김), 분야 버튼·빈 안내는 없애요
-  var bw = list.closest('._list_wrap');
   if (bw) bw.classList.add('sf-exb-board');
   [].forEach.call(old.querySelectorAll('.sf-chips, .sf-filter-empty'), function (e) { e.classList.add('sf-exb-hide'); });
 })
