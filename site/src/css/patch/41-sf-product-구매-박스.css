@@ -14,10 +14,9 @@
   margin:0!important;
 }
 :root .sf-pv .buy_btns.pc .like_box {
-  order:-1;
-  flex:0 0 58px;
-  width:58px!important;
-  height:46px!important;
+  flex:none;
+  width:48px!important;
+  height:48px!important;
   margin:0!important;
   display:inline-flex!important;
   align-items:center;

@@ -52,12 +52,6 @@
     align-items:center;
     min-height:44px;
   }
-  :root body .sf-ccard__thumb .sf-wish {
-    width:40px!important;
-    height:40px!important;
-    top:4px!important;
-    right:4px!important;
-  }
   :root body .sf-pv-crumb {
     padding-top:12px;
     padding-bottom:12px;

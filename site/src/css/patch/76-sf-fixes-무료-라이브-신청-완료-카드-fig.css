@@ -321,7 +321,6 @@ html body .sf-fix-end {
   font:700 18px/1.45 var(--sf-font);
 }
 /* 신청 버튼: 알약(완전 둥근) → 옵션 카드와 같은 12px 모서리 */
-:root body .sf-pv .buy_btns.pc ._btn_buy,
 :root body .sf-pv ._mobile_action_btn_wrap .pay-box>a.buy,
 :root body .sf-pv .buy_btns.mobile .buy {
   border-radius:12px!important;

@@ -33,11 +33,9 @@
 }
 :root .sf-shop .iw-shop-wishlist {
   position:absolute!important;
-  top:8px!important;
-  right:8px!important;
-  left:auto!important;
-  width:32px;
-  height:32px;
+  inset:auto 8px 8px auto!important;
+  width:44px;
+  height:44px;
   display:inline-flex;
   align-items:center;
   justify-content:center;

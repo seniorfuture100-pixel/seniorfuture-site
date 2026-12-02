@@ -72,15 +72,15 @@
   html.sf-pv-on body ._mobile_action_btn_wrap .pay-box>a.buy:not(.opt) {
     flex:1 1 auto!important;
     width:auto!important;
-    height:52px!important;
+    height:48px!important;
     border-radius:12px!important;
     font:700 16px/1 var(--sf-font)!important;
   }
   html.sf-pv-on body ._mobile_action_btn_wrap .sf-mwish {
     flex:none;
     display:flex;
-    width:52px;
-    height:52px;
+    width:48px;
+    height:48px;
     align-items:center;
     justify-content:center;
     padding:0;
