@@ -6,11 +6,6 @@
 :root [data-sf-tabbar].is-hidden {
   transform:translateY(110%);
 }
-@media (max-width:767.98px) {
-  :root .sf-top {
-    display:none;
-  }
-}
 @media (prefers-reduced-motion:no-preference) {
   html {
     scroll-behavior:smooth;

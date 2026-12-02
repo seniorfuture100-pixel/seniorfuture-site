@@ -48,19 +48,6 @@
 :root body .sf-pv-tabs li:has(>[href="#sf-pv-qna"]) {
   display:none!important;
 }
-:root body .sf-top {
-  right:40px;
-  bottom:104px;
-}
-@media (max-width:767.98px) {
-  :root body .sf-top {
-    right:16px;
-  }
-  :root body .sf-top,
-  :root.sf-tabbar-hidden body .sf-top {
-    bottom:calc(132px + env(safe-area-inset-bottom));
-  }
-}
 :root body .r3-static [data-sf-next],
 :root body .r3-static [data-sf-prev] {
   display:none!important;
@@ -68,9 +55,6 @@
 @media (max-width:767.98px) {
   :root.sf-pv-on body .sf-fab.r2-fab {
     display:none!important;
-  }
-  :root.sf-pv-on body .sf-top {
-    bottom:calc(88px + env(safe-area-inset-bottom));
   }
   :root body .sf-ab-projlink,
   :root body .sf-help-refundlink a,

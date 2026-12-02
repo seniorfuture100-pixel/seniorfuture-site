@@ -75,13 +75,9 @@
   }
 }
 @media (min-width:768px) and (max-width:1023.98px) {
-  :root body.r3-tbar-on .sf-fab,
-  :root body.r3-tbar-on .sf-top {
+  :root body.r3-tbar-on .sf-fab {
     bottom:116px!important;
     transition:bottom .25s var(--sf-ease,ease);
-  }
-  :root body.r3-tbar-on .sf-top {
-    bottom:180px!important;
   }
 }
 @media (max-width:767.98px) {
