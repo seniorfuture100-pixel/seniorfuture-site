@@ -9,7 +9,7 @@
    - 무엇이든 어긋나면 그 자리에서 보통 이동으로 넘어가요(안전장치). */
 (function () {
   // 회원·결제 화면에서 직전 페이지의 스냅샷이 새 양식 위에 겹치지 않게 한다.
-  if (/^\/shop_(?:mypage|payment|payment_complete)\/?$/.test(location.pathname)) {
+  if (/^\/shop_(?:mypage|payment|payment_complete)\/?$/.test(location.pathname) && !document.querySelector('.r3pay-preview')) {
     var memberStyle = document.createElement('style');
     memberStyle.textContent = '@view-transition { navigation: none; }';
     document.head.appendChild(memberStyle);

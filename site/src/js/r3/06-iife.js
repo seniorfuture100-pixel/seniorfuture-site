@@ -5,6 +5,7 @@
    - 옵션 없는 강의: 시트가 금액만 보여서, 강의 카드(이름·가격)를 한 장 넣어요
    - 시트 안 버튼 문구는 '결제 이동하기' */
 (function () {
+  mobileCheckoutPreview();
   // 10/21: 무료 라이브·모임 상세도 같은 모양 (제목·버튼 문구만 종류별로)
   var M = location.pathname.match(/^\/(course|live|community)\/?$/); if (!M) return;
   var KIND = M[1];
@@ -15,6 +16,121 @@
   function $$(s, r) { return [].slice.call((r || document).querySelectorAll(s)); }
   function txt(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
   function clean(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
+
+  function mobileCheckoutPreview() {
+    var course = /^\/(?:course|live)\/?$/.test(location.pathname);
+    var checkout = /^\/shop_payment\/?$/.test(location.pathname);
+    if (!course && !checkout) return;
+    var key = 'sf-checkout-preview', item, panel, style, expiry, observer;
+    function mobile() { return window.matchMedia('(max-width:767px)').matches; }
+    function discard() {
+      clearTimeout(expiry);
+      if (observer) observer.disconnect();
+      document.removeEventListener('load', checkOrder, true);
+      document.removeEventListener('error', checkOrder, true);
+      if (panel) panel.remove();
+      if (style) style.remove();
+      panel = null;
+      item = null;
+    }
+    function show() {
+      if (!item || panel) return;
+      style = document.createElement('style');
+      style.textContent = [
+        ".r3pay-preview { display:none }",
+        "@media (max-width:767px) {",
+        ".r3pay-preview {",
+        "display:block; position:fixed; inset:0; z-index:1001; background:white;",
+        "view-transition-name:sf-checkout-preview;",
+        "padding:24px 16px; overflow:hidden; color:var(--sf-text,#17191c);",
+        "font-family:var(--sf-font,sans-serif); text-align:left;",
+        "}",
+        ".r3pay-preview h2 { margin:0 0 24px; font:800 24px/1.3 var(--sf-font,sans-serif) }",
+        ".r3pay-preview h3 { margin:0 0 16px; font:700 20px/1.4 var(--sf-font,sans-serif) }",
+        ".r3pay-preview img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px }",
+        ".r3pay-preview strong { display:block; margin:16px 0 8px; font:700 18px/1.45 var(--sf-font,sans-serif); word-break:keep-all }",
+        ".r3pay-preview p { margin:0; color:var(--sf-text-2,#4b5563); font-size:15px }",
+        "::view-transition-group(sf-checkout-preview), ::view-transition-image-pair(sf-checkout-preview),",
+        "::view-transition-new(sf-checkout-preview), ::view-transition-old(sf-checkout-preview) { animation:none }",
+        "}"
+      ].join(' ');
+      document.head.appendChild(style);
+      panel = document.createElement('section');
+      panel.className = 'r3pay-preview';
+      panel.setAttribute('role', 'status');
+      panel.setAttribute('aria-label', '주문서 준비 중');
+      panel.innerHTML = '<h2>주문결제</h2><h3>주문 상품</h3><img alt=""><strong></strong><p>최종 결제 금액을 확인하고 있어요.</p>';
+      panel.querySelector('img').src = item.img;
+      panel.querySelector('strong').textContent = item.name;
+      panel.style.top = item.top + 'px';
+      (document.body || document.documentElement).appendChild(panel);
+      expiry = setTimeout(discard, checkout ? 8000 : 4000);
+      if (!checkout) {
+        observer = new MutationObserver(function () {
+          if (document.querySelector('.modal.in, [aria-modal=true]:not([hidden])')) discard();
+        });
+        observer.observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['aria-modal']});
+      }
+    }
+    function checkOrder() {
+      if (!panel) return;
+      var root = document.getElementById('oms-shop-payment');
+      var card = root && root.querySelector('.r3pay-card[data-product-id]');
+      if (!card) {
+        if (document.querySelector('[aria-modal=true], .modal.in, #oms-shop-payment [role=alert]')) discard();
+        return;
+      }
+      var img = card.querySelector('.r3pay-card__thumb img');
+      if (card.getAttribute('data-product-id') !== item.id || !img || img.complete) discard();
+    }
+    window.addEventListener('pageshow', function (event) { if (event.persisted) discard(); });
+    if (checkout) {
+      try {
+        item = JSON.parse(sessionStorage.getItem(key));
+        sessionStorage.removeItem(key);
+        var nav = performance.getEntriesByType('navigation')[0];
+        var from = new URL(document.referrer);
+        if (!mobile() || !item || from.origin !== location.origin || item.path !== from.pathname ||
+            item.id !== from.searchParams.get('idx') || Date.now() - item.at > 15000 ||
+            (nav && nav.type !== 'navigate') || !/^\d+$/.test(item.id) || !/^https:\/\//.test(item.img)) return;
+      } catch (err) { return; }
+      show();
+      observer = new MutationObserver(checkOrder);
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+      document.addEventListener('load', checkOrder, true);
+      document.addEventListener('error', checkOrder, true);
+      checkOrder();
+      return;
+    }
+    function prepare(button) {
+      if (!mobile() || !window.MEMBER_HASH || !button ||
+          button.matches('[disabled],[aria-disabled=true],.is-disabled,.disabled') || /마감|품절/.test(button.textContent)) return;
+      var title = document.querySelector('.view_tit');
+      var img = document.querySelector('#main-image .active img, #main-image img, .goods_thumbs_wrap ._item img');
+      var id = new URLSearchParams(location.search).get('idx');
+      if (!id || !title || !img || !img.currentSrc) return;
+      var name = [].map.call(title.childNodes, function (node) { return node.nodeType === 3 ? node.textContent : ''; }).join('').trim();
+      if (!name) name = (document.querySelector('meta[property="og:title"]') || {}).content;
+      if (!name) return;
+      var header = document.querySelector('.sf-mh');
+      var top = header ? Math.max(0, Math.min(140, header.getBoundingClientRect().bottom)) : 0;
+      item = { id: id, name: name, img: img.currentSrc, path: location.pathname, top: top, at: Date.now() };
+    }
+    document.addEventListener('click', function (event) {
+      var button = event.target.closest && event.target.closest('.buy_btns.mobile .buy');
+      if (!button || event.defaultPrevented || event.ctrlKey || event.metaKey) return;
+      prepare(button);
+      if (item && document.documentElement.classList.contains('r3-noopt') && !document.querySelector('.shop-content.use-regularly')) show();
+    }, true);
+    if (window.navigation) window.navigation.addEventListener('navigate', function (event) {
+      if (item && /^\/shop_payment\/?$/.test(new URL(event.destination.url).pathname)) show();
+    });
+    window.addEventListener('pagehide', function () {
+      try {
+        if (item && Date.now() - item.at < 15000) sessionStorage.setItem(key, JSON.stringify(item));
+      } catch (err) {}
+    });
+  }
 
   // 신청 버튼은 본문과 함께 표시한다. 아임웹 초기화 전에 누른 경우에만 같은 버튼에 한 번 넘긴다.
   function acceptEarlyEnrollment() {
