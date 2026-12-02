@@ -213,6 +213,13 @@
 
   function dress() {
     var root = document.getElementById('oms-shop-payment'); if (!root) return;
+    var title = $('h2', root);
+    if (title && /^(주문\s*[\/·]?\s*결제|주문서(?:\s*작성)?|주문하기|결제하기)$/.test(clean(title.textContent))) {
+      document.documentElement.classList.add('r3pay-on');
+      setText(title, '주문결제');
+      title.classList.add('r3pay-title');
+      if (title.parentElement && title.parentElement.children.length === 1) title.parentElement.classList.add('r3pay-titlewrap');
+    }
     var hProd = hd(root, '주문 상품'), hSum = hd(root, '주문 요약') || hd(root, '결제 금액');
     if (!hProd || !hSum) return;
     document.documentElement.classList.add('r3pay-on');
@@ -222,9 +229,6 @@
     if (!flex) return;
     flex.classList.add('r3pay-grid'); left.classList.add('r3pay-left');
     if (flex.children[1]) flex.children[1].classList.add('r3pay-right');
-    var title = $$('h2', root)[0];
-    if (title) setText(title, '주문결제');
-    if (title) { title.classList.add('r3pay-title'); if (title.parentElement && title.parentElement.children.length === 1) title.parentElement.classList.add('r3pay-titlewrap'); }
     headers.forEach(function (h) { var b = box(h); if (b) b.classList.add('r3pay-box'); });
 
     // 상품 카드

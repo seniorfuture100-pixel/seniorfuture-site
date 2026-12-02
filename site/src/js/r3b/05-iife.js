@@ -8,8 +8,8 @@
    - 떠난 페이지는 꾸며진 그대로 보관 → 뒤로/앞으로는 다시 받지 않고 되살리고, 보던 스크롤 위치로 돌아가요.
    - 무엇이든 어긋나면 그 자리에서 보통 이동으로 넘어가요(안전장치). */
 (function () {
-  // Member tabs use full document navigation. A cross-document snapshot can catch the first tap over the already visible menu.
-  if (/^\/shop_mypage\/?$/.test(location.pathname)) {
+  // 회원·결제 화면에서 직전 페이지의 스냅샷이 새 양식 위에 겹치지 않게 한다.
+  if (/^\/shop_(?:mypage|payment|payment_complete)\/?$/.test(location.pathname)) {
     var memberStyle = document.createElement('style');
     memberStyle.textContent = '@view-transition { navigation: none; }';
     document.head.appendChild(memberStyle);

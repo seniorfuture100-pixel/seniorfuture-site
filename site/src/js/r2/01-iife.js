@@ -613,11 +613,16 @@
       function loadForm() {
         var a = i(".modal_site_join"), s = a && a.querySelector("article.modal_article");
         if (!s || !s.querySelector("form")) {
-          if (!requested && window.SITE_MEMBER && SITE_MEMBER.editProfile) {
+          // 아임웹은 회원 API를 먼저 로드하고 대화상자 플러그인을 뒤에서 등록한다.
+          var dialog = window.jQuery && window.jQuery.cocoaDialog;
+          if (!requested && window.SITE_MEMBER && SITE_MEMBER.editProfile &&
+              dialog && typeof dialog.close === "function" && typeof dialog.open === "function") {
             requested = true;
             SITE_MEMBER.editProfile(btoa(SFUI.checkoutProfile && SFUI.checkoutProfile.returnTo() || "/shop_mypage/?sf=profile"));
           }
-          if (!requested || !observer) { clearTimeout(retry); retry = setTimeout(loadForm, 100); }
+          if ((!requested || !observer) && !retry) {
+            retry = setTimeout(function () { retry = null; loadForm(); }, 100);
+          }
           return;
         }
         stop();
