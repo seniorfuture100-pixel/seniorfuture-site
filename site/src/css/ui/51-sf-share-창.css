@@ -22,25 +22,17 @@
   font-weight:700;
   text-decoration:none;
 }
-:root .sf-rw-social i {
-  display:inline-flex;
+:root .sf-rw-social__logo {
+  display:block;
+  flex:none;
   width:18px;
   height:18px;
-  border-radius:50%;
-  font:700 15px/1 var(--sf-font);
-  font-style:normal;
 }
 :root .sf-rw-social.is-kakao {
   background:#fee500;
   color:#191919;
 }
-:root .sf-rw-social.is-kakao i {
-  background:#191919;
-}
 :root .sf-rw-social.is-naver {
   background:#03c75a;
   color:#fff;
-}
-:root .sf-rw-social.is-naver i {
-  background:#fff;
 }
