@@ -11,6 +11,17 @@
   max-width:1200px;
   margin:0 auto;
 }
+@media (max-width:767.98px) {
+  :root body main.sf-pt.r3ap > .r3ap-hero,
+  :root body main.sf-pt.r3ap > .r3ap-nums {
+    padding-inline:0;
+  }
+  :root body main.sf-pt > section > .sf-wrap {
+    box-sizing:border-box;
+    width:100%;
+    padding-inline:16px;
+  }
+}
 :root .sf-pt h1,
 :root .sf-pt h2,
 :root .sf-pt h3,
