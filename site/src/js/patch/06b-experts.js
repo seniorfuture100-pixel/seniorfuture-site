@@ -191,6 +191,8 @@ SFUI.register('homeExperts20', function () {
   [].forEach.call(document.querySelectorAll('.sf-home-expert .sf-sec-head__t > small'), function (s) {
     if (s.textContent.trim() === 'EXPERT POOL') s.parentNode.removeChild(s);
   });
+  // The published home widget already contains the curated roster on both layouts.
+  if (ul && ul.querySelectorAll('.sf-expert10 a[href]').length === 18) return;
   if (!ul || !SFUI.once(ul, 'Ex20') || !window.fetch || !window.DOMParser) return;
   var X = SFUI.experts, AMP = String.fromCharCode(38), tmp = document.createElement('div');
   function esc(s) { tmp.textContent = s == null ? '' : String(s); return tmp.innerHTML.replace(/"/g, AMP + '#34;'); }
