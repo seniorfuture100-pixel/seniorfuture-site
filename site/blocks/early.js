@@ -11,6 +11,8 @@
   // ② 상품 목록 자리: 꾸밈 전엔 투명하게
   var st = d.createElement('style'); st.id = 'sf-early-css';
   st.textContent = 'html:not(.sf-shop-free) div.js-custom-widget-container:not([data-sf-shop]){visibility:hidden!important}';
+  // Keep the native product layout hidden until its replacement is ready on mobile.
+  st.textContent += '@media(max-width:767px){html:not(.sf-pv-on):not(.sf-product-fallback) body.shop_view .goods_wrapper,html:not(.sf-pv-on):not(.sf-product-fallback) body.shop_view .detail_detail_wrap{visibility:hidden!important}}';
   // Keep the footer anchored when payment or points history changes during loading.
   st.textContent += '.sf-oc-list,.sf-pt-list{overflow-anchor:none}';
   (d.head || html).appendChild(st);
@@ -37,5 +39,13 @@
   }
   mo = new MutationObserver(go);
   mo.observe(html, { childList: true, subtree: true });
-  d.addEventListener('DOMContentLoaded', function () { if (mo) mo.disconnect(); });
+  d.addEventListener('DOMContentLoaded', function () {
+    if (mo) mo.disconnect();
+    if (!d.body || !d.body.classList.contains('shop_view') || html.classList.contains('sf-pv-on')) return;
+    // The listing timeout must not reveal a product while its HTML is still arriving.
+    // Restore access to the platform's product only if enhancement fails after parsing.
+    setTimeout(function () {
+      if (!html.classList.contains('sf-pv-on')) html.classList.add('sf-product-fallback');
+    }, 4000);
+  });
 })(document, window);
