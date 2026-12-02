@@ -56,7 +56,9 @@ SFUI.register('carousel', function (root) {
       if (pager) {
         var total = peek ? realCount : Math.max(1, slides().length - perView() + 1);
         var no = peek && cur ? Number(cur.getAttribute('data-sf-n')) + 1 : Math.min(index() + 1, total);
-        pager.textContent = no + ' / ' + total;
+        if (peek && el.classList.contains('sfw-banner') && window.matchMedia && window.matchMedia('(max-width:767.98px)').matches) {
+          pager.textContent = ('0' + no).slice(-2) + '/' + ('0' + total).slice(-2);
+        } else pager.textContent = no + ' / ' + total;
       }
       // (10/23) 끝없이 돌기: 진짜 배너와 그 복제에 '지금' 표시를 같이 붙여요. 복제→진짜로 순간 이동해도 장면 움직임이 처음부터 다시 시작되지 않아요
       var curN = cur && cur.getAttribute('data-sf-n');

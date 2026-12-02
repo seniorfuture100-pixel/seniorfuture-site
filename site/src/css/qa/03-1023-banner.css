@@ -243,6 +243,13 @@
    장면은 배너 너비에 비례해 줄임(--hb-k = 배너 너비/760, home-banner.js 가 넣음). 글씨만 읽을 수 있게 덜 줄임(제목 15~30px, 설명 13~16px).
    앞으로 사진 배너도 760:340 한 장(1520×680 권장)으로 PC·휴대폰 같이 써요 */
 @media (max-width:767.98px) {
+  /* 좁은 화면에서는 작은 장식 칩 대신 교육 태블릿과 수료 메달에 공간을 확보해요. */
+  :root body .sfw-banner__slide.sf-hb--edu .hb-cats {
+    display:none;
+  }
+  :root body .sfw-banner__slide.sf-hb--edu .sfw-banner__copy {
+    width:52%;
+  }
   :root body .sfw-banner .sf-track>.sfw-banner__slide.sf-hb {
     display:flex!important;
     align-items:center!important;
