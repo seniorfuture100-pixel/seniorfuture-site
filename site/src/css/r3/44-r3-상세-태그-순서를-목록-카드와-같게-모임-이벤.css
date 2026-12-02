@@ -118,10 +118,6 @@ html.sf-pv-on body .buy_btns.pc .like_box.active i::before {
     grid-template-columns:repeat(2,minmax(0,1fr))!important;
     column-gap:12px!important;
   }
-  :root body .table-wrap.wish .r3-wish {
-    margin-left:-15px!important;
-    margin-right:-15px!important;
-  }
   :root body .table-wrap.wish .r3-wish .r3-wish__grid {
     gap:24px 12px!important;
   }
