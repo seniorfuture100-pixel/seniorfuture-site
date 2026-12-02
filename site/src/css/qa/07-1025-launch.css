@@ -122,6 +122,7 @@ html.sf-pv-past body .sf-pv .goods_form header .pay_detail>.holder.table-row {
 :root .sf-board-progress:not([hidden]) { text-align:center; color:var(--sf-text-2); margin-block:12px; }
 :root .sf-board-progress button { padding:8px 14px; }
 :root body .buy_btns [data-sf-enroll-pending] { cursor:progress; }
+:root body a[aria-busy="true"][href] { cursor:progress; text-decoration:underline; text-underline-offset:.2em; }
 
 /* (10/26) 찜한 내역이 없을 때 안내 */
 :root .r3-wish--empty {

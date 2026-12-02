@@ -55,33 +55,54 @@
 
   // 4) 페이지·클릭에서 자동으로 잡는 이벤트
   function idx() { return new URLSearchParams(location.search).get('idx'); }
-  function itemName() { var h = D.querySelector('.sf-pv h1, .sf-pv-title, .goods_name, h1'); return h ? h.textContent.trim().slice(0, 80) : ''; }
-  function price() { var e = D.querySelector('.sf-pv .real_price, .real_price, .sale_price'); var n = e && parseInt(e.textContent.replace(/[^\d]/g, ''), 10); return n || 0; }
   function kind() { var p = location.pathname; return /^\/live/.test(p) ? 'live' : /^\/community/.test(p) ? 'meet' : /^\/course/.test(p) ? 'course' : 'other'; }
+  function watchProduct() {
+    var id = idx();
+    function record() {
+      var title = D.querySelector('.goods_form .view_tit, .shop_view .view_tit, .sf-pv-title, .goods_name');
+      if (!title) return false;
+      var copy = title.cloneNode(true);
+      [].forEach.call(copy.querySelectorAll('.ns-icon,.prod_icon,.sf-tags'), function (badge) { badge.remove(); });
+      var name = copy.textContent.trim();
+      if (!name) return false;
+      var amount = D.querySelector('.pay_detail .real_price, .shop_view .real_price, .shop_view .sale_price');
+      var label = amount && amount.textContent.trim();
+      if (!label && D.readyState === 'loading') return false;
+      var item = { item_id: id, item_name: name.slice(0, 100), item_category: kind() };
+      var params = Object.assign({ items: [item], currency: 'KRW' }, item);
+      if (label === '무료') params.value = 0;
+      else if (/^[\d,]+\s*원$/.test(label)) params.value = Number(label.replace(/[^\d]/g, ''));
+      if (params.value !== undefined) item.price = params.value;
+      track('view_item', params);
+      return true;
+    }
+    if (!record()) {
+      var observer = new MutationObserver(function () { if (record()) observer.disconnect(); });
+      observer.observe(D.documentElement, { childList: true, characterData: true, subtree: true });
+    }
+  }
+  if (idx() && /^\/(course|live|community|shop_view)\/?$/.test(location.pathname)) watchProduct();
   function onReady(fn) { if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', fn); else fn(); }
   onReady(function () {
     var path = location.pathname;
-    // 상품 상세 보기
-    if (idx() && /^\/(course|live|community)/.test(path)) setTimeout(function () { track('view_item', { item_id: idx(), item_name: itemName(), item_category: kind(), value: price(), currency: 'KRW' }); }, 800);
-    // 주문서 진입 / 주문 완료 (아임웹 기본 구매 이벤트와 별도로 우리 이름으로 한 번 더)
-    if (/^\/shop_payment\/?$/.test(path)) track('begin_checkout', { currency: 'KRW' });
-    if (/^\/shop_payment_complete/.test(path)) {
-      var no = new URLSearchParams(location.search).get('order_code') || '';
-      try { if (no && sessionStorage.getItem('sf_done_' + no)) return; if (no) sessionStorage.setItem('sf_done_' + no, '1'); } catch (e) {}
-      track('purchase', { transaction_id: no, currency: 'KRW' });
-    }
     // 검색
     var kw = new URLSearchParams(location.search).get('keyword');
     if (/^\/search/.test(path) && kw) track('search', { search_term: kw.slice(0, 60) });
     // 가입 완료(아임웹이 가입 직후 보내는 주소 표시를 읽어요)
     if (/join_complete|signup_complete/.test(location.href)) track('sign_up', { method: 'site' });
   });
-  // 클릭 위임: 신청·찜·공유·문의
+  // 아임웹 초기화 중에 보관했다가 재실행하는 신청 입력도 최초의 사용자 클릭만 기록한다.
+  W.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('.buy_btns a.buy, .sf-pv__side ._btn_buy, .sf-pv-bar ._btn_buy');
+    if (e.isTrusted && !e.button && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && a && idx() && !a.matches('.disabled,.is-disabled,[disabled],[aria-disabled="true"]') && !/마감|품절/.test(a.textContent)) {
+      track('enrollment_click', { item_id: idx(), item_category: kind() });
+    }
+  }, true);
+  // 클릭 위임: 찜·공유·문의
   D.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a, button'); if (!a) return;
     var t = (a.textContent || '').replace(/\s+/g, ' ').trim(), href = a.getAttribute('href') || '';
-    if (a.closest('.buy_btns, .sf-pv__side, .sf-pv-bar') && /신청|구매|결제|참여/.test(t)) track('begin_checkout', { item_id: idx(), item_name: itemName(), item_category: kind(), value: price(), currency: 'KRW' });
-    else if (/wish|찜/.test((a.className || '') + ' ' + (a.getAttribute('aria-label') || '') + ' ' + t)) track('add_to_wishlist', { item_id: idx() || '', item_category: kind() });
+    if (/wish|찜/.test((a.className || '') + ' ' + (a.getAttribute('aria-label') || '') + ' ' + t)) track('add_to_wishlist', { item_id: idx() || '', item_category: kind() });
     else if (a.matches('[data-sf-reward-share], .r3-share a, .r3-share button') || /주소 복사|카카오톡 공유|공유하기/.test(t)) track('share', { method: /카카오/.test(t) ? 'kakao' : 'link', item_id: idx() || location.pathname });
     else if (/pf\.kakao\.com|open\.kakao\.com/.test(href) || a.matches('[data-k="kakao"]')) track('contact', { method: 'kakao', where: location.pathname });
     else if (a.matches('[data-sf-prefill]')) track('select_content', { content_type: 'b2b_service', item_id: a.getAttribute('data-sf-prefill') });

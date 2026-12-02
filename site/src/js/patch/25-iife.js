@@ -7,13 +7,16 @@
   var kindNow = function () {
     if (p === '/live' || /무료 ?LIVE/i.test(document.title)) return 'live';
     if (p === '/community') return 'meet';
-    return 'course';
+    if (p === '/course') return 'course';
+    var id = new URLSearchParams(location.search).get('idx');
+    var item = id && window.SFUI && SFUI.shopItems && SFUI.shopItems()[id];
+    return item && /^(course|live|meet)$/.test(item.type) ? item.type : 'order';
   };
   if (p !== '/shop_payment_complete') {
     document.addEventListener('click', function (e) {
-      if (!e.target.closest || !e.target.closest('a._btn_buy, ._btn_buy')) return;
+      if (!e.target.closest || !e.target.closest('.buy_btns a.buy, ._btn_buy')) return;
       // (11/6 사장님) 라이브는 회원만 신청 — 아임웹엔 상품별 '회원 전용 구매'가 없어서(전체 비회원 구매를 끄면 교육 결제까지 막혀요) 비회원이 누르면 로그인 화면으로, 로그인 뒤 이 상품으로 돌아와요
-      if (kindNow() === 'live' && !/(^|;\s*)_imweb_login_state=Y/.test(document.cookie)) {
+      if (e.target.closest('._btn_buy') && kindNow() === 'live' && !/(^|;\s*)_imweb_login_state=Y/.test(document.cookie)) {
         e.preventDefault(); e.stopImmediatePropagation();
         location.href = '/login?back_url=' + encodeURIComponent(btoa(unescape(encodeURIComponent(location.pathname + location.search))));
         return;
@@ -26,7 +29,7 @@
   var v = ''; try { v = sessionStorage.getItem(KEY) || ''; } catch (x) {}
   var m = /^(live|meet|course)\|(\d+)(?:\|(\d*))?$/.exec(v) || /^()(\d+)$/.exec(v); // 예전 표시(시각만)는 라이브
   var kind = m && Date.now() - +m[2] < 7200000 ? (m[1] || 'live') : 'order', pidx = kind !== 'order' && m[3] || '';
-  var room = '/shop_mypage/?sf=room';
+  var room = kind === 'order' ? '/shop_mypage/?sf=orders' : '/shop_mypage/?sf=room';
   // (10/29) 버튼은 모든 종류 같게 두 개: 홈으로 | 마이페이지(주황 → 나의 강의실 탭: 강의·라이브·모임이 모두 카드로 나와요)
   //   톡방은 상품에 [톡방]이 있을 때만 생겨서 문구에 약속하지 않아요
   var C = {
@@ -45,12 +48,11 @@
   var val = function (host, re) {
     var lab = [].filter.call(host.querySelectorAll('*'), function (e) { return !e.children.length && re.test(clean(e.textContent)); })[0];
     var row = lab && lab.parentElement;
-    return row ? clean(row.textContent).replace(clean(lab.textContent), '').trim() : '';
+    var value = lab && lab.nextElementSibling;
+    return value ? clean(value.textContent) : row ? clean(row.textContent).replace(clean(lab.textContent), '').trim() : '';
   };
   var paid0 = ''; try { paid0 = sessionStorage.getItem('sf-pay-free') || ''; } catch (x) {}
-  // (11/2 사장님) 무료 신청(상품 0원 — 무료 라이브·모임)은 입금 안내가 있을 수 없어서, 아임웹이 주문을 그릴 때까지 기다리지 않고 완료 카드를 바로 보여요
-  //   주문번호·금액 줄은 아임웹이 그리면 채워요
-  var early = paid0 === '1' && kind !== 'order', c = null, filled = false;
+  var c = null, nativeNext = null, shown = '', recorded = '';
   var make = function (host) {
     c = document.createElement('section');
     c.className = 'sf-done sf-done--' + kind; c.setAttribute('aria-labelledby', 'sf-done-h');
@@ -59,9 +61,6 @@
       '<div class="sf-done-btns"><a class="sf-done-home" href="/">홈으로</a><a class="sf-done-main" href="' + (guest ? '/login' : room) + '">' + (guest ? '주문 조회' : C.b || '마이페이지') + '</a></div>';
     host.parentNode.insertBefore(c, host);
     document.documentElement.classList.add('sf-done-on');
-    // (11/6 사장님) 주문번호·결제 금액이 늦게 뜨던 것 → 무료 신청은 주소의 order_no 와 '무료'로 바로 채워요(아임웹이 그리면 같은 값으로 다시 채움)
-    var on0 = (/^\d{12,20}$/.exec(new URLSearchParams(location.search).get('order_no') || '') || [])[0];
-    early && on0 && rowsTo([['주문번호', on0], ['결제 금액', paid0 === '0' ? '0원' : '무료']]);
     // (11/6 사장님) 푸터는 페이지 전체 로드 뒤에 보이는데(ui/30) 완료 화면은 아임웹 결제 스크립트로 로드가 늦어요 → 카드가 자리를 잡으면 바로 보여요
     document.documentElement.classList.add('sf-ft-ready');
     chat();
@@ -92,28 +91,66 @@
   };
   var draw = function () {
     var host = document.getElementById('oms-shop-payment-complete');
-    if (!host) return false;
-    if (filled) return true;
-    early && !c && make(host);
-    if (!/주문번호/.test(host.textContent)) return false; // 아임웹이 아직 그리는 중
-    filled = true;
-    // (10/30) 방금 주문번호를 적어 둬요 → 나의 강의실이 아임웹 목록에 실릴 때까지 기다렸다 그려요(r3/04 r3Rooms)
-    var on = (/(\d{12,20})/.exec(new URLSearchParams(location.search).get('order_no') || host.textContent) || [])[1];
-    try { on && sessionStorage.setItem('sf-last-order', on + '|' + Date.now()); } catch (x) {}
-    // 입금 안내는 아임웹 화면 그대로 — (10/30) 아임웹 화면은 처음부터 가려져 있어서(css patch/69) 이때만 보이게 풀어요
-    if (/입금\s*(계좌|기한|은행)|가상\s*계좌|계좌\s*번호/.test(host.textContent)) {
-      c && c.remove();
+    if (!host) return;
+    var no = val(host, /^주문\s*번호$/).replace(/\s*(?:번호\s*)?복사(?:하기)?$/, '').trim();
+    var how = val(host, /^결제\s*정보$/), amt = val(host, /^결제\s*금액$/);
+    var value = /^([\d,]+)\s*원$/.test(amt) ? Number(amt.replace(/[^\d]/g, '')) : amt === '무료' ? 0 : null;
+    var labels = [].map.call(host.querySelectorAll('h1,h2,h3,p,strong,span,dt,dd,div'), function (el) {
+      return el.childElementCount ? '' : clean(el.textContent).replace(/\s/g, '');
+    });
+    function hasState(re) { return labels.some(function (label) { return re.test(label); }); }
+    var success = hasState(/^(결제|구매|승인)(가|이)?(정상적으로)?(승인|완료)(되었(습니다|어요)|됐(습니다|어요)|되었습니다|입니다)?[.!]?$/);
+    var orderConfirmed = hasState(/^(주문|신청|수강신청)(이)?(정상적으로)?완료(되었(습니다|어요)|됐(습니다|어요)|입니다)?[.!]?$/);
+    if (value === 0) success = success || orderConfirmed;
+    var waiting = /입금\s*(계좌|기한|은행|대기)|계좌\s*번호/.test(host.textContent) ||
+      hasState(/^(?:(?:카드)?결제|주문|승인|구매)?(?:가|이)?(?:취소|실패|거절|오류|대기|처리중)(?:되었습니다|됐어요)?[.!]?$/);
+    function showNative() {
+      if (c) { c.remove(); c = null; shown = ''; }
       document.documentElement.classList.remove('sf-done-on');
-      return document.documentElement.classList.add('sf-done-off'), true;
     }
-    var no = val(host, /^주문번호$/), how = val(host, /^결제\s*정보$/), amt = val(host, /^결제\s*금액$/);
+    var validNo = /^\d{12,20}$/.test(no);
+    // 주문 접수만 확인되면 영수증과 안내는 원본대로 두고, 회원이 이용 상태를 확인할 경로만 제공한다.
+    var needsNext = orderConfirmed && !success && !waiting && validNo && !guest &&
+      !host.querySelector('a[href*="sf=room"],a[href*="sf=orders"]');
+    if (needsNext && (!nativeNext || !nativeNext.isConnected)) {
+      nativeNext = document.createElement('div');
+      nativeNext.className = 'sf-done-btns';
+      var link = document.createElement('a');
+      link.className = 'sf-done-main'; link.href = room;
+      link.textContent = kind === 'order' ? '결제 내역 보기' : '나의 강의실';
+      nativeNext.appendChild(link); host.parentNode.insertBefore(nativeNext, host.nextSibling);
+    } else if (!needsNext && nativeNext) { nativeNext.remove(); nativeNext = null; }
+    if (!success || waiting || !validNo || value === null) return showNative();
+    if (recorded !== no) {
+      recorded = no;
+      try { sessionStorage.setItem('sf-last-order', no + '|' + Date.now()); } catch (x) {}
+      // patch 묶음 뒤에 초기화되는 추적기가 준비된 뒤, 표시된 거래 한 건만 기록한다.
+      Promise.resolve().then(function () {
+        if (!window.SFT) return;
+        try {
+          if (sessionStorage.getItem('sf_done_' + no)) return;
+          sessionStorage.setItem('sf_done_' + no, '1');
+        } catch (x) {}
+        SFT.track('purchase', { transaction_id: no, value: value, currency: 'KRW' });
+      });
+    }
+    // 실물 주문의 배송 정보는 아임웹 영수증에 그대로 표시한다.
+    if (hasState(/^(배송지|배송지정보|배송정보|배송주소|받는분|방문수령정보)$/)) return showNative();
     // (10/30) 0원은 '무료' — 단, 쿠폰·적립금으로 0원이 된 유료 주문은 '0원'(주문서 r3/07 이 적어 둔 값)
     /^(0\s*원|무료)$/.test(amt) && (amt = paid0 === '0' ? '0원' : '무료');
     var rows = [['주문번호', no], ['결제 금액', amt + (how && !/^무료/.test(how) ? ' · ' + how : '')]].filter(function (r) { return r[1]; });
-    c || make(host);
-    rows.length && rowsTo(rows);
-    return true;
+    var signature = JSON.stringify(rows);
+    if (!c || !c.isConnected) { make(host); shown = ''; }
+    if (shown !== signature) { shown = signature; rowsTo(rows); }
   };
-  // 못 그리면(6초) 아임웹 화면을 보여 줘요 — 무료 신청 카드를 이미 띄웠으면 카드는 그대로 둬요
-  if (!draw()) { var n = 0, iv = setInterval(function () { if (draw()) clearInterval(iv); else if (++n > 60) { clearInterval(iv); c || document.documentElement.classList.add('sf-done-off'); } }, 100); }
+  var selector = '#oms-shop-payment-complete';
+  new MutationObserver(function (changes) {
+    if (changes.some(function (change) {
+      var el = change.target.nodeType === 1 ? change.target : change.target.parentElement;
+      return el && el.closest(selector) || [].some.call(change.addedNodes, function (node) {
+        return node.nodeType === 1 && (node.matches(selector) || node.querySelector(selector));
+      });
+    })) draw();
+  }).observe(document.documentElement, {childList: true, subtree: true, characterData: true});
+  draw();
 })()

@@ -11,23 +11,6 @@
   function $$(s, r) { return [].slice.call((r || document).querySelectorAll(s)); }
   function txt(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
   function clean(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
-  // (10/29) 주문 완료 화면: '방문수령 정보'·'배송지 정보' 줄(주소)을 숨겨요 — 온라인 강의라 받을 곳이 없어요
-  if (/^\/shop_payment_complete/.test(location.pathname)) {
-    var doneDress = function () {
-      var host = document.getElementById('oms-shop-payment-complete'); if (!host) return;
-      if (/배송비\s*\+?\s*[1-9][\d,]*\s*원/.test(clean(host.textContent))) return; // (11/11) 실물 배송 주문은 배송지 줄을 보여줘요
-      $$('*', host).filter(function (e) { return !e.children.length && /^(방문수령|배송지|배송 정보|받는 ?분)/.test(clean(e.textContent)); }).forEach(function (e) {
-        // 그 글자가 든 줄(이름 + 값 묶음)까지 올라가서 숨겨요: 위로 올라가다 '결제' 줄을 함께 품기 직전까지
-        //   (10/30) 무통장 주문은 '입금 계좌·입금 기한·주문번호'가 같은 상자에 있어서 계좌까지 숨겨졌어요 → 그 글자를 품기 직전에서도 멈춰요
-        var r = e;
-        while (r.parentElement && r.parentElement !== host && !/결제|입금|계좌|주문번호/.test(clean(r.parentElement.textContent))) r = r.parentElement;
-        r.classList.add('r3done-hide');
-      });
-    };
-    doneDress();
-    new MutationObserver(doneDress).observe(document.documentElement, { childList: true, subtree: true });
-    return;
-  }
   if (!/^\/shop_payment\/?$/.test(location.pathname)) return;
   function won(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원'; }
   function num(t) { return parseInt(String(t || '').replace(/[^\d]/g, ''), 10) || 0; }
@@ -125,7 +108,7 @@
         return '<li><span>' + txt(o[0].replace(/\s*-\s*(\d+)\s*개$/, ' · $1개')) + '</span><b>' + txt(o[1]) + '</b></li>';
       }).join('') + '</ul>' : '';
       var tags = /^\d+$/.test(g.idx) ? tagHTML(g.idx) : '';
-      return '<article class="r3pay-card">' +
+      return '<article class="r3pay-card"' + (/^\d+$/.test(g.idx) ? ' data-product-id="' + g.idx + '"' : '') + '>' +
         (g.img ? '<span class="r3pay-card__thumb"><img src="' + g.img + '" alt=""></span>' : '') +
         '<div class="r3pay-card__body">' + (tags ? '<div class="sf-tags r3pay-card__tags">' + tags + '</div>' : '') +
         '<strong class="r3pay-card__title">' + txt(g.title) + '</strong>' + list +
@@ -229,9 +212,6 @@
     var hProd = hd(root, '주문 상품'), hSum = hd(root, '주문 요약') || hd(root, '결제 금액');
     if (!hProd || !hSum) return;
     document.documentElement.classList.add('r3pay-on');
-    if (!document.documentElement.classList.contains('r3pay-ready')) {
-      setTimeout(function () { document.documentElement.classList.add('r3pay-ready'); }, 0);
-    }
     var sw = root.closest('.section_wrap'); if (sw) sw.classList.add('r3pay-bg');
     var secProd = box(hProd), left = secProd.parentElement && secProd.parentElement.parentElement;
     var flex = left && left.parentElement;
@@ -363,6 +343,12 @@
     if (total) {
       label = total.value === 0 && prod0 ? '무료로 신청하기' : won(total.value) + ' 결제하기';
       if (total.value === 0 && product && !prod0 && clean(total.node.textContent) === '무료') setText(total.node, '0원');
+      if (!checkoutSeen && window.SFT && titles.length && titles.every(function (title) { return clean(title.textContent); })) {
+        checkoutSeen = true;
+        SFT.track('begin_checkout', { currency: 'KRW', value: total.value, items: titles.map(function (title) {
+          return { item_name: clean(title.textContent), item_id: title.closest('.r3pay-card').getAttribute('data-product-id') || undefined };
+        }) });
+      }
     }
     [sub].concat(mobile).forEach(function (button) { setPayAction(button, label); });
     // 완료 화면(patch/25)이 '무료'를 쓸지 정하도록 적어 둬요
@@ -470,17 +456,16 @@
     });
     if (!first) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    first.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(function () { first.focus(); }, 300);
+    first.focus({ preventScroll: true });
+    first.scrollIntoView({ block: 'center', behavior: 'instant' });
   }
   document.addEventListener('click', buyerCheck, true);
   document.addEventListener('input', function (e) { var w = e.target && e.target.parentElement; if (w && w.classList.contains('is-err') && !buyerBad(e.target)) { w.classList.remove('is-err'); w.setAttribute('data-err', ''); e.target.setAttribute('aria-invalid', 'false'); e.target.removeAttribute('aria-description'); } }, true);
 
-  var busy = false, t = 0;
+  var busy = false, checkoutSeen = false, t = 0;
   function run() { if (busy) return; busy = true; try { dress(); } catch (e) { } busy = false; }
   if (window.SFUI && SFUI.register) SFUI.register('r3Pay', function () { run(); });
-  setTimeout(function () { document.documentElement.classList.add('r3pay-ready'); }, 3000);
-  var n = 0;
-  (function wait() { run(); if (!document.querySelector('.r3pay-cards') && n++ < 60) setTimeout(wait, 250); })();
+  run();
   // (10/27) 아임웹이 주문서를 다시 그리면(전액 사용 등) 화면에 그려지기 전에 바로 다시 꾸며요(예전 모양이 잠깐 보이던 것). 우리 변경은 문구·class 뿐이라 다시 불리지 않아요
   var checkoutHost = '#oms-shop-payment, .ReactModal__Content, .r3pay-mbar';
   new MutationObserver(function (records) {

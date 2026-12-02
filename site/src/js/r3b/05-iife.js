@@ -11,7 +11,7 @@
   var SOFT = /^\/(|index|course|live|insight|community|business|about|partner|experts|terms)\/?$/;
   var PAGE_HTML_CLASSES = ['r2-mo', 'sf-has-page-head'];
   var WIDGETS = /^(code|padding|text|form|board|newest)$/;
-  var H = document.documentElement, cache = {}, busy = false;
+  var H = document.documentElement, cache = {}, pending = null;
   if (!window.fetch || !window.DOMParser || !history.pushState) return;
 
   function urlOf(href) { try { return new URL(href, location.href); } catch (e) { return null; } }
@@ -191,7 +191,7 @@
   var yq = 0;
   window.addEventListener('scroll', function () { yq || (yq = requestAnimationFrame(function () { yq = 0; saveY(); })); }, { passive: true });
 
-  function swap(u, nd, oldDoc, push, y, scriptsReady) {
+  function swap(u, nd, oldDoc, push, y, scriptsReady, request) {
     var nl = mid(nd), cl = mid(document);
     if (!safeDoc(nl) || !cl) throw 'unsafe';
     var oldServer = bodyClasses(oldDoc), ref = shown;
@@ -205,7 +205,7 @@
     var a = document.querySelector('meta[name="description"]'), b = nd.querySelector('meta[name="description"]'); if (a && b) a.setAttribute('content', b.getAttribute('content'));
     headerActive(nd);
     if (push) { eid = newId(); history.pushState({ sfSoft: 1, id: eid }, '', u.href); }
-    function finish() { runPageScripts(nd, oldDoc, ref, false); after(u, y); }
+    function finish() { if (pending === request) { runPageScripts(nd, oldDoc, ref, false); after(u, y); } }
     return scriptsReady ? finish() : loadScripts(nd).then(finish);
   }
   function restore(u, k, oldDoc, push, y) {
@@ -226,11 +226,25 @@
     // 방문 기록·페이지 설정은 새 토큰이 필요해서 뒤에서 조용히 새로 받아 실행
     get(u, true).then(function (nd) { runPageScripts(nd, null, ref, true); }).catch(function () {});
   }
-  function go(u, push, y) {
-    if (busy) return; busy = true;
-    var done = function () { busy = false; };
+  function clearPending() {
+    if (pending && pending.link) pending.link.removeAttribute('aria-busy');
+    pending = null;
+  }
+  function go(u, push, y, link) {
+    if (pending && push && pending.href === u.href) return;
+    var interruptedSwap = pending && pending.swapping;
+    clearPending();
+    // 본문 교체 도중에는 새 주소를 브라우저가 직접 연다. 이전 화면의 스크립트가 뒤늦게 적용되지 않는다.
+    if (interruptedSwap) {
+      if (push) location.assign(u.href); else location.replace(u.href);
+      return;
+    }
+    var request = pending = { href: u.href, link: link, swapping: false };
+    if (link) link.setAttribute('aria-busy', 'true');
+    var done = function () { if (pending === request) clearPending(); };
     var fail = function (why) {   // 실패하면 보통 이동 + 이유를 남겨 둬요(점검용: sessionStorage sf_soft_fail)
-      busy = false;
+      if (pending !== request) return;
+      done();
       try { sessionStorage.setItem('sf_soft_fail', JSON.stringify({ to: u.pathname, from: new URL(shown).pathname, why: String(why && (why.stack || why.message) || why).slice(0, 400), t: Date.now() })); } catch (e) {}
       location.href = u.href;
     };
@@ -238,16 +252,22 @@
     var oldP = get(new URL(shown));                     // 지금 페이지의 서버 원본(바디 클래스·스크립트 비교용)
     var k = kept[keyOf(u)];
     if (k) {
-      oldP.then(function (od) { restore(u, k, od, push, y); done(); }).catch(fail);
+      oldP.then(function (od) { if (pending === request) { restore(u, k, od, push, y); done(); } }).catch(fail);
       return;
     }
     Promise.all([get(u), oldP]).then(function (r) {
+      if (pending !== request) return;
       if (!safeDoc(mid(r[0])) || !mid(document)) return fail(!mid(document) ? 'no-mid-current' : 'unsafe-target');
+      function show(ready) {
+        if (pending !== request) return;
+        request.swapping = true;
+        return swap(u, r[0], r[1], push, y, ready, request);
+      }
       // 인사이트는 게시판 스크립트가 준비된 뒤 본문 교체와 꾸밈을 한 번에 끝내요.
       if (/^\/insight\/?$/.test(u.pathname)) {
-        return loadScripts(r[0]).then(function () { swap(u, r[0], r[1], push, y, true); }).then(done);
+        return loadScripts(r[0]).then(function () { return show(true); }).then(done);
       }
-      return swap(u, r[0], r[1], push, y, false).then(done);
+      return Promise.resolve(show(false)).then(done);
     }).catch(fail);
   }
 
@@ -260,9 +280,16 @@
   window.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target.closest && e.target.closest('a[href]'); if (!a || a.target || a.hasAttribute('download')) return;
-    var u = urlOf(a.getAttribute('href')); if (!soft(u) || !here()) return;
-    if (keyOf(u) === keyOf(new URL(location.href))) return;
-    e.preventDefault(); go(u, true, 0);
+    var u = urlOf(a.getAttribute('href')); if (!here() || !u) return;
+    if (!soft(u)) {
+      if (u.origin === location.origin && (u.pathname !== location.pathname || u.search !== location.search)) clearPending();
+      return;
+    }
+    if (keyOf(u) === keyOf(new URL(location.href))) {
+      if (pending && !pending.swapping) { e.preventDefault(); clearPending(); }
+      return;
+    }
+    e.preventDefault(); go(u, true, 0, a);
   }, true);
   // 마우스를 올리거나 손가락을 대면 미리 받아 둬요
   ['pointerover', 'touchstart'].forEach(function (t) {
@@ -292,7 +319,11 @@
   var cur = keyOf(new URL(location.href));
   document.addEventListener('sf:softnav', function () { cur = keyOf(new URL(location.href)); });
   window.addEventListener('popstate', function (e) {
-    var u = new URL(location.href); if (keyOf(u) === cur) return;
+    var u = new URL(location.href); if (keyOf(u) === cur) {
+      if (pending && pending.swapping && pending.href !== u.href) { clearPending(); location.reload(); }
+      else if (pending && !pending.swapping) clearPending();
+      return;
+    }
     var id = e.state && e.state.id, y = id && ys[id] != null ? ys[id] : 0;
     if (id) eid = id;
     if (soft(u) && document.getElementById('doz_footer_wrap')) go(u, false, y); else location.reload();
