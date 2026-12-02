@@ -29,6 +29,13 @@
     flex-basis:300px;
     width:300px;
   }
+  :root body .sf-home-review .sf-review__body {
+    margin:18px 20px 32px;
+    padding:0;
+    border:0;
+    -webkit-line-clamp:4;
+  }
+
 }
 @media (prefers-reduced-motion:reduce) {
   :root body .sf-home-review .r3-flow {
