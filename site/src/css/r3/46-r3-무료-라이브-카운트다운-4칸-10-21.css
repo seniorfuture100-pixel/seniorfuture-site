@@ -103,9 +103,6 @@
     margin-left:-15px;
     margin-right:-15px;
   }
-  html.r3pay-hasm body .sf-top {
-    bottom:calc(150px + env(safe-area-inset-bottom))!important;
-  }
   :root body .paging-block .pagination a,
   :root body .r3-deck,
   :root body .sf-bv-tags a,
