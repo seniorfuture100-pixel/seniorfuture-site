@@ -293,6 +293,33 @@
         }));
       }));
       var d = o(".sf-metrics b, .sf-metrics strong, .sf-pt-stats b, [data-sf-count]", e), f = i(".sf-sol-sec", e);
+      if (f && !document.getElementById("sf-business-solutions-mobile")) {
+        var mobileLayout = document.createElement("style");
+        mobileLayout.id = "sf-business-solutions-mobile";
+        mobileLayout.textContent = [
+          "@media (max-width:767.98px){",
+          ".sf-biz .sf-sol-list>li{min-width:0}",
+          ":root body .sf-biz .sf-sol-sec .sf-sol{display:flex!important;flex-direction:column;padding:16px!important;gap:16px!important}",
+          ":root body .sf-biz .sf-sol-sec .sf-sol__body{padding:0;min-width:0;width:100%;box-sizing:border-box}",
+          ":root body .sf-biz .sf-sol__body .sf-sol__tags{order:4;gap:4px;flex-wrap:nowrap;overflow-x:auto;max-width:100%;margin:0}",
+          ":root .sf-biz .sf-sol__tags>span{padding-inline:7px;flex:none;white-space:nowrap}",
+          ":root body .sf-biz [data-reveal-numbers] .sf-sol__name em:not(.is-seen){color:#687383}",
+          "}",
+          "@media (max-width:767.98px) and (prefers-reduced-motion:no-preference){.sf-sol__name em{transition:color .32s ease}}"
+        ].join("");
+        document.head.appendChild(mobileLayout);
+      }
+      if (f && window.IntersectionObserver) {
+        var numbers = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add("is-seen");
+            numbers.unobserve(entry.target);
+          });
+        }, {rootMargin:"0px 0px -15% 0px"});
+        f.setAttribute("data-reveal-numbers", "");
+        o(".sf-sol__name em", f).forEach(function (number) { numbers.observe(number); });
+      }
       if (f && f.classList.add("r2-sticky"), !a && "IntersectionObserver" in window) {
         var u = new IntersectionObserver((function(e) {
           e.forEach((function(e) {

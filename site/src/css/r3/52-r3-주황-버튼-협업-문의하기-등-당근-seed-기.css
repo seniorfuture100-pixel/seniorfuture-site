@@ -13,26 +13,6 @@
 :root body .sf-btn.sf-btn--primary:active {
   filter:brightness(.88);
 }
-@media (max-width:767.98px) {
-  :root body .sf-biz .sf-sol {
-    display:grid!important;
-    grid-template-columns:minmax(0,1fr) auto;
-    grid-template-areas:"img img""body go";
-  }
-  :root body .sf-biz .sf-sol__img {
-    grid-area:img;
-  }
-  :root body .sf-biz .sf-sol__body {
-    grid-area:body;
-    min-width:0;
-  }
-  :root body .sf-biz .sf-sol__go {
-    grid-area:go;
-    position:static!important;
-    align-self:start;
-    margin:8px 16px 0 0!important;
-  }
-}
 @media (max-width:1023.98px) {
   :root body .sf-biz .r2-float .r2-fc {
     animation:r3fcIdle 4.8s ease-in-out infinite!important;
