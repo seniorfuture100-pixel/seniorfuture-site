@@ -8,8 +8,12 @@ SFUI.register('boardView', function () {
   if (G) isExpert = true;
   var root = document.documentElement;
   root.classList.add('sf-bv-on', 'sf-bv--article'); // (10/28 사장님) 공지도 인사이트 글과 같은 모양(경로·글쓴이·공유·목록 알약). 아래 '함께 읽으면 좋은 글'만 빼요
-  if (isNotice) {
-    root.classList.add('sf-bv--ntc');
+  if (isNotice) root.classList.add('sf-bv--ntc');
+  if (G) {
+    [].forEach.call(v.querySelectorAll('.table_bottom a, .table_bottom button'), function (control) {
+      if (control.textContent.replace(/\s/g, '') === '글쓰기') control.remove();
+    });
+  } else if (isNotice) {
     [].forEach.call(v.querySelectorAll('.table_bottom a[href*="bmode=write"]'), function (link) {
       if (link.textContent.trim() === '글쓰기') link.remove();
     });
