@@ -59,8 +59,8 @@ SFUI.experts = {
   sort: function (list) {
     // Keep the original hash-to-post lookup separate from the network's display order.
     var O = SFUI.experts.order.filter(function (id) { return id !== 175296866; });
-    O.splice(O.indexOf(175296875) + 1, 0, 175304553, 175304558);
-    O.splice(Math.floor(list.length / 2), 0, 175296866);
+    O.splice(O.indexOf(175296875), 1, 175304553, 175304558);
+    O.splice(Math.floor(list.length / 2), 0, 175296866, 175296875);
     return list.map(function (c, i) { var k = O.indexOf(c.idx); return [k < 0 ? 1000 + i : k, c]; })
       .sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
   },
