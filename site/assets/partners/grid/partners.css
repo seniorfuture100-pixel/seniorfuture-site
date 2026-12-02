@@ -32,6 +32,10 @@
   object-fit: contain;
 }
 
+.sf-partner-logos > li > :is(img, .sf-partner-logos__mark) {
+  transform: var(--sf-logo-transform, none);
+}
+
 .sf-partner-logos__mark {
   position: relative;
   width: min(86%, calc(var(--sf-mark-ratio) * var(--sf-logo-height)));

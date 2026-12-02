@@ -52,8 +52,9 @@
     if (!response.ok) return;
     const partners = await response.json();
     const [tiles] = await Promise.all([
-      Promise.all(partners.map(async ({ name, file, inset, bounds }) => {
+      Promise.all(partners.map(async ({ name, file, inset, bounds, scale }) => {
         const tile = document.createElement('li');
+        if (scale) tile.style.setProperty('--sf-logo-transform', `scale(${scale})`);
         if (bounds) {
           tile.append(usePreviousMark(name, bounds, atlas));
           return tile;
