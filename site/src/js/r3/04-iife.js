@@ -308,7 +308,7 @@
       url.searchParams.delete('tab');
       url.searchParams.delete('page');
       // A pagination link can carry the previous page in its encoded q.
-      if (!url.searchParams.get('keyword')) url.searchParams.delete('q');
+      if (url.searchParams.has('q')) url.searchParams.set('page', '1');
       if (ids[category]) url.searchParams.set('category', ids[category]);
       else url.searchParams.delete('category');
       return url;
@@ -316,7 +316,9 @@
     group.sfApplyCategory = function () {
       var tab = n('[data-cat].is-active', group);
       var category = tab && ids[tab.dataset.cat] ? tab.dataset.cat : 'all';
-      if (category !== active) select(category, firstPage(category));
+      var target = firstPage(category);
+      if (category !== active) select(category, target);
+      return target;
     };
     var nativeCategory = Object.keys(ids).filter(function (key) { return ids[key] === query.get('category'); })[0] || 'all';
     var initial = ids[query.get('tab')] ? query.get('tab') : nativeCategory;
