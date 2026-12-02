@@ -100,7 +100,13 @@ SFUI.register('authView', function () {
     var over = w.querySelector('.over_h, .sf-auth__links');
     if (!over) { over = document.createElement('div'); w.appendChild(over); }
     if (over) {
-      var join = over.querySelector('a[onclick*="openJoin"], a[href*="site_join"], a.sf-auth__join'), find = over.querySelector('a[onclick*="FindPassword"], a[href*="find_password"]');
+      var joinLinks = [].filter.call(w.querySelectorAll('a'), function (link) {
+        return !link.classList.contains('sf-auth__kakao') &&
+          (link.matches('a[onclick*="openJoin"], a[href*="site_join"]') || /^\s*회원\s*가입\s*$/.test(link.textContent));
+      });
+      // 카카오톡에서는 아임웹이 회원가입에 카카오 인증 주소를 사용해요.
+      var join = joinLinks.filter(function (link) { return over.contains(link); })[0] || joinLinks[0];
+      var find = over.querySelector('a[onclick*="FindPassword"], a[href*="find_password"]');
       over.className = 'sf-auth__links';
       if (find) { find.className = ''; find.textContent = '아이디·비밀번호 찾기'; over.insertBefore(find, over.firstChild); }
       if (!join) {
@@ -108,9 +114,10 @@ SFUI.register('authView', function () {
         join = document.createElement('a');
         var back = /(?:^|[?&])back_url=([^&]*)/.exec(location.search);
         join.href = '/site_join_pattern_choice' + (back ? '?back_url=' + back[1] : '');
-        over.appendChild(join);
       }
-      join.className = 'sf-auth__join';
+      if (!over.contains(join)) over.appendChild(join);
+      joinLinks.forEach(function (link) { if (link !== join) link.remove(); });
+      join.classList.add('sf-auth__join');
       join.textContent = '회원가입';
     }
     var guest = w.querySelector('a.non_btn, a[onclick*="openGuestLogin"]');
