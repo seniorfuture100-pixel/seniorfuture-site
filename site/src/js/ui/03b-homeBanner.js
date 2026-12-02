@@ -37,7 +37,7 @@ SFUI.register('homeBanner', function () {
   ];
   function person(c) { return '<span class="hb-av" style="--c:' + c + '">' + svg(I.user) + '</span>'; }
   var SLIDES = [
-    { k: 'edu', href: '/course', badge: '교육', title: '현장 전문가에게 배우는<br>시니어 산업 실무 교육', sub: '분야별 VOD 강의와 기수제 스터디',
+    { k: 'edu', href: '/course', badge: '교육', title: '현장 전문가에게 배우는<br>시니어 산업 실무 교육', sub: '분야별 심층 인사이트와 기수제 스터디',
       art: '<i class="hb-glow"></i>' +
         '<span class="hb-tablet"><span class="hb-screen"><span class="hb-thumb"><b>' + CATS[0][0] + '</b><small>' + CATS[0][1] + '</small><span class="hb-playbtn">' + svg(I.play) + '</span></span><span class="hb-progress"><i></i></span></span></span>' +
         '<span class="hb-cats">' + CATS.map(function (c, i) { return '<i' + (i ? '' : ' class="is-on"') + '>' + c[2] + '</i>'; }).join('') + '</span>' +
