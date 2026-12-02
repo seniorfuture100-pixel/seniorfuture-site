@@ -1,0 +1,342 @@
+[
+  {
+    "name": "서울대학교",
+    "file": "seoul-national-university.png"
+  },
+  {
+    "name": "연세대학교",
+    "file": "yonsei-university.png"
+  },
+  {
+    "name": "고려대학교",
+    "file": "korea-university.gif"
+  },
+  {
+    "name": "이화여자대학교",
+    "file": "ewha-womans-university.png"
+  },
+  {
+    "name": "성균관대학교",
+    "file": "sungkyunkwan-university.png",
+    "inset": "--ratio:3.9857143;--w:181.0035842%;--h:171.4285714%;--x:-40.5017921%;--y:-35.7142857%"
+  },
+  {
+    "name": "경희대학교",
+    "file": "kyung-hee-university.png"
+  },
+  {
+    "name": "한양대학교",
+    "file": "hanyang-university.png",
+    "inset": "--ratio:3.5773810;--w:110.6489185%;--h:123.8095238%;--x:-5.3244592%;--y:-11.9047619%"
+  },
+  {
+    "name": "한림대학교",
+    "bounds": [
+      35,
+      143,
+      176,
+      192
+    ]
+  },
+  {
+    "name": "현대자동차",
+    "file": "hyundai-motor.svg"
+  },
+  {
+    "name": "TOYOTA",
+    "file": "toyota-horizontal.png"
+  },
+  {
+    "name": "HYUNDAI 컬러 로고",
+    "file": "hyundai-color.jpg",
+    "inset": "--ratio:3.5258621;--w:146.6992665%;--h:344.8275862%;--x:-23.2273839%;--y:-122.4137931%",
+    "scale": 0.76
+  },
+  {
+    "name": "UN Women",
+    "file": "un-women.svg"
+  },
+  {
+    "name": "서울경제",
+    "bounds": [
+      874,
+      147,
+      988,
+      185
+    ]
+  },
+  {
+    "name": "매일경제",
+    "file": "maeil-business-newspaper.png",
+    "inset": "--ratio:3.1595331;--w:126.1083744%;--h:398.4435798%;--x:-13.0541872%;--y:-149.0272374%",
+    "scale": 0.78
+  },
+  {
+    "name": "한국시니어TV",
+    "bounds": [
+      1140,
+      148,
+      1251,
+      182
+    ]
+  },
+  {
+    "name": "KB골든라이프",
+    "bounds": [
+      26,
+      216,
+      190,
+      259
+    ]
+  },
+  {
+    "name": "MYSC",
+    "file": "mysc.png",
+    "inset": "--ratio:2.6606061;--w:140.7744875%;--h:252.7272727%;--x:-20.2733485%;--y:-83.6363636%"
+  },
+  {
+    "name": "언더독스",
+    "file": "underdogs.svg"
+  },
+  {
+    "name": "듀오",
+    "bounds": [
+      575,
+      215,
+      658,
+      260
+    ]
+  },
+  {
+    "name": "THK컴퍼니",
+    "bounds": [
+      683,
+      208,
+      857,
+      263
+    ]
+  },
+  {
+    "name": "조선일보",
+    "file": "chosun-media.png",
+    "inset": "--ratio:3.1904762;--w:121.3930348%;--h:387.3015873%;--x:-10.3482587%;--y:-143.1746032%"
+  },
+  {
+    "name": "전자신문",
+    "bounds": [
+      1049,
+      209,
+      1188,
+      257
+    ]
+  },
+  {
+    "name": "옹고잉",
+    "bounds": [
+      67,
+      276,
+      164,
+      340
+    ]
+  },
+  {
+    "name": "솔닥",
+    "bounds": [
+      173,
+      291,
+      308,
+      330
+    ]
+  },
+  {
+    "name": "시놀",
+    "file": "sinor.png",
+    "scale": 0.93
+  },
+  {
+    "name": "오이",
+    "file": "oe.svg",
+    "scale": 0.89
+  },
+  {
+    "name": "케어네이션",
+    "file": "carenation.jpg",
+    "inset": "--ratio:4.2352941;--w:120.8333333%;--h:282.3529412%;--x:-10.4166667%;--y:-91.1764706%"
+  },
+  {
+    "name": "ONEW",
+    "bounds": [
+      809,
+      288,
+      935,
+      332
+    ]
+  },
+  {
+    "name": "THE NEW GREY",
+    "file": "the-new-grey.png",
+    "inset": "--ratio:9.2812500;--w:100.0000000%;--h:100.0000000%;--x:0.0000000%;--y:0.0000000%"
+  },
+  {
+    "name": "신한라이프케어",
+    "bounds": [
+      37,
+      366,
+      201,
+      404
+    ]
+  },
+  {
+    "name": "블루포인트",
+    "file": "bluepoint.jpg",
+    "inset": "--ratio:3.1640625;--w:123.4567901%;--h:178.9062500%;--x:-12.9629630%;--y:-33.9843750%"
+  },
+  {
+    "name": "케어링",
+    "file": "caring.svg",
+    "scale": 0.91
+  },
+  {
+    "name": "써드에이지",
+    "file": "third-age.png",
+    "inset": "--ratio:3.1783784;--w:107.6530612%;--h:171.8918919%;--x:-3.4013605%;--y:-32.9729730%"
+  },
+  {
+    "name": "매경이코노미",
+    "bounds": [
+      743,
+      371,
+      881,
+      404
+    ]
+  },
+  {
+    "name": "신이어마켙",
+    "bounds": [
+      892,
+      360,
+      1058,
+      419
+    ]
+  },
+  {
+    "name": "삶의질연구소",
+    "bounds": [
+      1085,
+      362,
+      1243,
+      405
+    ]
+  },
+  {
+    "name": "SPINTEC",
+    "bounds": [
+      106,
+      428,
+      281,
+      491
+    ]
+  },
+  {
+    "name": "똑비",
+    "bounds": [
+      301,
+      435,
+      460,
+      487
+    ]
+  },
+  {
+    "name": "Live-Lively",
+    "bounds": [
+      473,
+      434,
+      715,
+      485
+    ]
+  },
+  {
+    "name": "forparents",
+    "file": "forparents.png"
+  },
+  {
+    "name": "브라보 마이 라이프",
+    "bounds": [
+      1050,
+      422,
+      1179,
+      482
+    ]
+  },
+  {
+    "name": "한국노인인력개발원",
+    "file": "korea-labor-force-development-institute.jpg"
+  },
+  {
+    "name": "큐리어스",
+    "bounds": [
+      333,
+      507,
+      452,
+      544
+    ]
+  },
+  {
+    "name": "종로노인종합복지관",
+    "bounds": [
+      469,
+      501,
+      681,
+      551
+    ]
+  },
+  {
+    "name": "성남시혁신지원센터",
+    "file": "seongnam-innovation-support-center.png"
+  },
+  {
+    "name": "한국정책평가연구원",
+    "bounds": [
+      1008,
+      481,
+      1232,
+      551
+    ]
+  },
+  {
+    "name": "Mr.MIND",
+    "file": "mr-mind.png"
+  },
+  {
+    "name": "DNX",
+    "bounds": [
+      241,
+      568,
+      333,
+      615
+    ]
+  },
+  {
+    "name": "아름다운재단",
+    "file": "beautiful-foundation.png"
+  },
+  {
+    "name": "missionit",
+    "file": "missionit.webp",
+    "inset": "--ratio:5.1610169;--w:123.1527094%;--h:254.2372881%;--x:-11.5763547%;--y:-77.1186441%"
+  },
+  {
+    "name": "케어닥",
+    "file": "caredoc.svg"
+  },
+  {
+    "name": "효돌",
+    "file": "hyodol.png"
+  },
+  {
+    "name": "KIMES",
+    "file": "kimes.png",
+    "inset": "--ratio:4.5827338;--w:125.9811617%;--h:273.0215827%;--x:-12.9513344%;--y:-86.3309353%",
+    "scale": 0.87
+  }
+]

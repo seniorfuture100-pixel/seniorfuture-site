@@ -1,0 +1,70 @@
+.sf-partner-logos {
+  --sf-logo-columns: 8;
+  --sf-logo-height: 38px;
+  display: grid;
+  grid-template-columns: repeat(var(--sf-logo-columns), minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sf-logos-title + .sf-partner-logos {
+  margin-top: 24px;
+}
+
+.sf-partner-logos > li {
+  display: grid;
+  place-items: center;
+  min-height: 76px;
+  margin: 0;
+  padding: 0;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #e8eaee;
+}
+
+.sf-partner-logos > li > img {
+  display: block;
+  width: 86%;
+  height: var(--sf-logo-height);
+  object-fit: contain;
+}
+
+.sf-partner-logos > li > :is(img, .sf-partner-logos__mark) {
+  transform: var(--sf-logo-transform, none);
+}
+
+.sf-partner-logos__mark {
+  position: relative;
+  width: min(86%, calc(var(--sf-mark-ratio) * var(--sf-logo-height)));
+  aspect-ratio: var(--sf-mark-ratio);
+  overflow: hidden;
+  background-repeat: no-repeat;
+}
+
+.sf-partner-logos__inset > img {
+  position: absolute;
+  inset: var(--y) auto auto var(--x);
+  width: var(--w);
+  height: var(--h);
+  max-width: none;
+}
+
+@media (max-width: 991px) {
+  .sf-partner-logos { --sf-logo-columns: 6; }
+}
+
+@media (max-width: 767px) {
+  .sf-partner-logos {
+    --sf-logo-columns: 4;
+    --sf-logo-height: 28px;
+    gap: 5px;
+  }
+
+  .sf-partner-logos > li {
+    min-height: 54px;
+    border-radius: 6px;
+  }
+}
