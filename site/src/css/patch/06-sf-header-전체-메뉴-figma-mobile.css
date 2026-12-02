@@ -7,6 +7,11 @@
   flex-direction:column;
   font-family:var(--sf-font);
 }
+:root [data-sf-open="sf-menu"],
+:root #sf-menu button,
+:root #sf-menu a {
+  -webkit-tap-highlight-color:transparent;
+}
 :root .sf-menu__head {
   display:flex;
   align-items:center;
@@ -65,6 +70,9 @@
   padding:0 0 8px 12px;
   background:none!important;
   border-radius:0;
+}
+:root .sf-menu__sub[hidden] {
+  display:none;
 }
 :root .sf-menu__sub a {
   min-height:37px;
