@@ -137,9 +137,12 @@ SFUI.galCards = function (G, root) {
     return c;
   }).filter(Boolean);
   if (G.board !== 'b2026102875a68be683cab') return cards;
-  var regular = [], last = [];
-  cards.forEach(function (c) { (/^여성경제신문(?:\s|$)/.test(c.line) ? last : regular).push(c); });
-  return regular.concat(last);
+  var regular = [], last = [], training = [];
+  cards.forEach(function (c) {
+    if (c.idx === 176038108) { training.push(c); return; }
+    (/^여성경제신문(?:\s|$)/.test(c.line) ? last : regular).push(c);
+  });
+  return regular.concat(last, training);
 };
 SFUI.register('galleryBoard', function () {
   var G = SFUI.gal(location.pathname);
