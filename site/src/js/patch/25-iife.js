@@ -45,11 +45,18 @@
   var esc = function (s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
   var clean = function (s) { return String(s || '').replace(/\s+/g, ' ').trim(); };
   // 아임웹 완료 화면의 '이름 · 값' 줄 읽기(주문번호 · 결제정보 · 결제금액)
-  var val = function (host, re) {
-    var lab = [].filter.call(host.querySelectorAll('*'), function (e) { return !e.children.length && re.test(clean(e.textContent)); })[0];
-    var row = lab && lab.parentElement;
-    var value = lab && lab.nextElementSibling;
-    return value ? clean(value.textContent) : row ? clean(row.textContent).replace(clean(lab.textContent), '').trim() : '';
+  var receiptFields = function (host) {
+    var fields = Object.create(null), labels = [];
+    [].forEach.call(host.querySelectorAll('*'), function (el) {
+      if (el.childElementCount) return;
+      var text = clean(el.textContent), key = text.replace(/\s/g, '');
+      if (!key) return;
+      labels.push(key);
+      if (!/^(주문번호|결제정보|결제금액)$/.test(key) || fields[key] !== undefined) return;
+      var value = el.nextElementSibling;
+      fields[key] = value ? clean(value.textContent) : clean(el.parentElement.textContent).replace(text, '').trim();
+    });
+    return {fields:fields, labels:labels};
   };
   var paid0 = ''; try { paid0 = sessionStorage.getItem('sf-pay-free') || ''; } catch (x) {}
   var c = null, nativeNext = null, shown = '', recorded = '';
@@ -92,13 +99,11 @@
   var draw = function () {
     var host = document.getElementById('oms-shop-payment-complete');
     if (!host) return;
-    var no = val(host, /^주문\s*번호$/).replace(/\s*(?:번호\s*)?복사(?:하기)?$/, '').trim();
-    var how = val(host, /^결제\s*정보$/), amt = val(host, /^결제\s*금액$/);
+    var receipt = receiptFields(host), fields = receipt.fields;
+    var no = (fields['주문번호'] || '').replace(/\s*(?:번호\s*)?복사(?:하기)?$/, '').trim();
+    var how = fields['결제정보'] || '', amt = fields['결제금액'] || '';
     var value = /^([\d,]+)\s*원$/.test(amt) ? Number(amt.replace(/[^\d]/g, '')) : amt === '무료' ? 0 : null;
-    var labels = [].map.call(host.querySelectorAll('h1,h2,h3,p,strong,span,dt,dd,div'), function (el) {
-      return el.childElementCount ? '' : clean(el.textContent).replace(/\s/g, '');
-    });
-    function hasState(re) { return labels.some(function (label) { return re.test(label); }); }
+    function hasState(re) { return receipt.labels.some(function (label) { return re.test(label); }); }
     var success = hasState(/^(결제|구매|승인)(가|이)?(정상적으로)?(승인|완료)(되었(습니다|어요)|됐(습니다|어요)|되었습니다|입니다)?[.!]?$/);
     var orderConfirmed = hasState(/^(주문|신청|수강신청)(이)?(정상적으로)?완료(되었(습니다|어요)|됐(습니다|어요)|입니다)?[.!]?$/);
     if (value === 0) success = success || orderConfirmed;

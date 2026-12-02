@@ -17,7 +17,11 @@
 
   // 아임웹(React)이 가진 글자 노드는 그대로 두고 값만 바꿔요
   function setText(el, v) { if (!el) return; var n = [].slice.call(el.childNodes).filter(function (c) { return c.nodeType === 3 && c.nodeValue.trim(); })[0]; if (n) { if (n.nodeValue !== v) n.nodeValue = v; } else if (!el.children.length) el.textContent = v; }
-  function hd(root, t) { return $$('header', root).filter(function (h) { return clean(h.textContent).indexOf(t) === 0; })[0]; }
+  var headerRoot = null, headers = [];
+  function hd(root, t) {
+    var list = root === headerRoot ? headers : $$('header', root);
+    for (var i = 0; i < list.length; i++) if (clean(list[i].textContent).indexOf(t) === 0) return list[i];
+  }
   function box(h) { return h && h.parentElement; }
 
   // (11/10 사장님) 회원 주문자 정보: '빠진 정보 입력하고 계속' 안내 없이 '수정'만 — 누르면 칸 아래 '저장'이 나와요.
@@ -221,7 +225,7 @@
     var title = $$('h2', root)[0];
     if (title) setText(title, '주문결제');
     if (title) { title.classList.add('r3pay-title'); if (title.parentElement && title.parentElement.children.length === 1) title.parentElement.classList.add('r3pay-titlewrap'); }
-    $$('header', root).forEach(function (h) { var b = box(h); if (b) b.classList.add('r3pay-box'); });
+    headers.forEach(function (h) { var b = box(h); if (b) b.classList.add('r3pay-box'); });
 
     // 상품 카드
     secProd.classList.add('r3pay-box--prod');
@@ -463,7 +467,16 @@
   document.addEventListener('input', function (e) { var w = e.target && e.target.parentElement; if (w && w.classList.contains('is-err') && !buyerBad(e.target)) { w.classList.remove('is-err'); w.setAttribute('data-err', ''); e.target.setAttribute('aria-invalid', 'false'); e.target.removeAttribute('aria-description'); } }, true);
 
   var busy = false, checkoutSeen = false, t = 0;
-  function run() { if (busy) return; busy = true; try { dress(); } catch (e) { } busy = false; }
+  function run() {
+    if (busy) return;
+    busy = true;
+    try {
+      headerRoot = document.getElementById('oms-shop-payment');
+      if (headerRoot) { headers = $$('header', headerRoot); dress(); }
+    } catch (e) {
+      // 아임웹이 입력칸을 교체 중이면 다음 DOM 변경 때 다시 꾸민다.
+    } finally { headerRoot = null; headers = []; busy = false; }
+  }
   if (window.SFUI && SFUI.register) SFUI.register('r3Pay', function () { run(); });
   run();
   // (10/27) 아임웹이 주문서를 다시 그리면(전액 사용 등) 화면에 그려지기 전에 바로 다시 꾸며요(예전 모양이 잠깐 보이던 것). 우리 변경은 문구·class 뿐이라 다시 불리지 않아요

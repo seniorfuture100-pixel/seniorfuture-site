@@ -6,7 +6,7 @@
 //                    + 상품 카드(그림자 영역)에 넣을 CSS(window.SF_SHADOW_CSS)
 //  site/dist/header-loader.txt : 아임웹 Header Code 에 붙일 짧은 코드(시험 장치·설정·외부 파일 2개·sf-early)
 //  site/dist/stage-loader.txt  : 저장 전 시험 모드용(같은 코드, 시험 장치만 빼고 data-sf-stage 표시)
-const fs = require('fs'), path = require('path'), terser = require('terser');
+const fs = require('fs'), path = require('path'), terser = require('terser'), cssTree = require('css-tree');
 const root = path.resolve(__dirname, '..', '..'), site = path.join(root, 'site');
 const ver = process.argv[2]; if (!/^v\d+\.\d+\.\d+$/.test(ver || '')) { console.log('버전을 v1.0.0 처럼 주세요'); process.exit(1); }
 const REPO = 'seniorfuture100-pixel/seniorfuture-site';
@@ -16,9 +16,20 @@ const CDN = 'https://cdn.jsdelivr.net/gh/' + REPO + '@cdn-' + ver + '/dist/';
 const ALT = 'https://seniorfuture100-pixel.github.io/seniorfuture-site/dist/';
 const rd = p => fs.readFileSync(path.join(site, p), 'utf8');
 const CSS = ['ui', 'patch', 'r2', 'r3', 'r3p', 'nav', 'qa'], JS = ['ui', 'patch', 'r2', 'r3', 'r3b'];
+// 상품 위젯의 shadow root에는 html/body 조상이 없다. 문서용 규칙은 바깥 CSS에만 남긴다.
+function widgetCss(block) {
+  const sheet = cssTree.parse(rd('build/css/' + block + '.css'), { parseValue: false, parseCustomProperty: false });
+  cssTree.walk(sheet, { visit: 'Rule', enter(rule, item, list) {
+    if (!list || rule.prelude?.type !== 'SelectorList') return;
+    const selectors = rule.prelude.children.toArray();
+    if (selectors.length && selectors.every(s => s.children.toArray().some(n =>
+      n.type === 'TypeSelector' && (n.name === 'html' || n.name === 'body')))) list.remove(item);
+  } });
+  return cssTree.generate(sheet);
+}
 (async () => {
   const css = CSS.map(b => '/*sf-' + b + '*/' + rd('build/css/' + b + '.css')).join('\n');
-  const shadow = 'window.SF_SHADOW_CSS=' + JSON.stringify(rd('build/css/ui.css') + '\n' + rd('build/css/patch.css')) + ';';
+  const shadow = 'window.SF_SHADOW_CSS=' + JSON.stringify(widgetCss('ui') + '\n' + widgetCss('patch')) + ';';
   const js = JS.map(b => '/* sf-' + b + ' */\ntry {\n' + rd('build/js/' + b + '.js') + '\n} catch (e) { console.error("[sf-' + b + ']", e); }').join('\n');
   // (10/31) 묶음 버전 — 배포하면 탭 임시 저장본을 비우는 데 써요(js/ui/01 core)
   const min = await terser.minify('window.SF_VER=' + JSON.stringify(ver) + ';' + shadow + '\n' + js, { compress: { passes: 2 }, mangle: true, format: { comments: false } });

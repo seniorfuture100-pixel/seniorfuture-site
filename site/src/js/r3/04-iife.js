@@ -276,7 +276,14 @@
       filter();
       if (restore) restore(!more);
     });
-    group.addEventListener('click', function () { requestAnimationFrame(function () { filter(); start(); }); });
+    group.sfApplyCategory = function () { filter(); start(); };
+    // 탭에 포인터나 키보드 초점이 닿으면 아직 도착하지 않은 글을 미리 요청한다.
+    function prepareCategory(event) {
+      var tab = event.target.closest && event.target.closest('[data-cat]');
+      if (tab && tab.getAttribute('data-cat') !== 'all' && !counts[tab.getAttribute('data-cat')]) start();
+    }
+    group.addEventListener('pointerover', prepareCategory);
+    group.addEventListener('focusin', prepareCategory);
     var last = a('._card_wrap', list).pop();
     if (!last || selected() !== 'all' || (history.state && history.state.sfInsightReturn) || !window.IntersectionObserver) start();
     else {

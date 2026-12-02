@@ -418,6 +418,15 @@
     for (var a = 0; a < e.length; a++) if (t.compareDocumentPosition(e[a]) & Node.DOCUMENT_POSITION_FOLLOWING) return e[a];
     return null;
   }
+  function selectShopFilter(group, value) {
+    group.setAttribute("data-value", value);
+    [].forEach.call(group.querySelectorAll("[data-cat]"), function (tab) {
+      var active = tab.getAttribute("data-cat") === value;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-pressed", String(active));
+      if (tab.getAttribute("role") === "tab") tab.setAttribute("aria-selected", String(active));
+    });
+  }
   function n(t) {
     if (t && t.shadowRoot) {
       var e = [].slice.call(document.querySelectorAll("[data-sf-shop-filter]")).filter((function(e) {
@@ -426,11 +435,10 @@
       if (e.length) {
         var a = new URLSearchParams(location.search), s = 0, r = e.map((function(t, e) {
           var r = t.getAttribute("data-value") || 0 === e && a.get("cat") || t.getAttribute("data-param") && a.get(t.getAttribute("data-param")) || "all";
-          return t.querySelector('[data-cat="' + r + '"]') || (r = "all"), t.setAttribute("data-value", r), 
-          [].forEach.call(t.querySelectorAll("[data-cat]"), (function(t) {
-            var e = t.getAttribute("data-cat") === r;
-            t.classList.toggle("is-active", e), t.setAttribute("aria-pressed", String(e)), "tab" === t.getAttribute("role") && t.setAttribute("aria-selected", String(e));
-          })), s = Math.max(s, Number(t.getAttribute("data-limit") || 0)), r;
+          if (![].some.call(t.querySelectorAll("[data-cat]"), function (tab) { return tab.getAttribute("data-cat") === r; })) r = "all";
+          selectShopFilter(t, r);
+          s = Math.max(s, Number(t.getAttribute("data-limit") || 0));
+          return r;
         })), n = 0;
         [].forEach.call(t.shadowRoot.querySelectorAll("li.iw-shop-card"), (function(t) {
           var e = function(t) {
@@ -444,16 +452,19 @@
           a && s && n >= s && (a = !1), t.classList.toggle("sf-hidden", !a), a && n++;
         }));
         var nm = t.shadowRoot.querySelector(".iw-shop-product-count-num");
-        nm && (nm.textContent = n);
+        if (nm && nm.textContent !== String(n)) nm.textContent = n;
         var o = t.shadowRoot.getElementById("sf-shop-empty");
         o || ((o = document.createElement("p")).id = "sf-shop-empty", o.className = "sf-shop-empty",
         t.shadowRoot.querySelector(".iw-shop-grid").after(o));
-        o.innerHTML = (function() { // 필터를 바꿀 때마다 해당 상태에 맞는 안내를 갱신해요.
+        if (!n) {
+          var message = (function() {
           var w = /^\/live/.test(location.pathname) ? "라이브" : /^\/community/.test(location.pathname) ? "모임·이벤트" : "강의";
           if (w === "라이브" && r.indexOf("ended") > -1) return "<strong>등록된 지난 라이브 다시보기가 없어요.</strong><span>전체 탭에서 신청 가능한 라이브를 확인해 보세요.</span>";
           if (w === "라이브" && r.indexOf("live") > -1) return "<strong>지금 진행 중인 라이브가 없어요.</strong><span>모집 중 탭에서 다음 라이브 일정을 확인해 보세요.</span>";
           return "<strong>새로운 " + w + "를 준비하고 있어요. 곧 업데이트될 예정이에요.</strong><span>다른 분야도 둘러보세요</span>";
-        })();
+          })();
+          if (o.innerHTML !== message) o.innerHTML = message;
+        }
         o.hidden = n > 0;
       }
     }
@@ -485,11 +496,12 @@
     var e = t.target.closest && t.target.closest("[data-sf-shop-filter] [data-cat]");
     if (e) {
       var a = e.closest("[data-sf-shop-filter]"), s = e.getAttribute("data-cat");
-      a.setAttribute("data-value", s), n(i(a));
+      selectShopFilter(a, s);
+      n(i(a));
       var r = a.hasAttribute("data-url") ? "cat" : a.getAttribute("data-param");
       if (r) {
         var o = new URL(location.href);
-        "all" === s ? o.searchParams.delete(r) : o.searchParams.set(r, s), history.replaceState(null, "", o);
+        "all" === s ? o.searchParams.delete(r) : o.searchParams.set(r, s), history.replaceState(history.state, "", o);
       }
     }
   }));

@@ -22,6 +22,7 @@ SFUI.register('pageTools', function () {
   function catOf(card) { var e = card.querySelector('.title em:not(.notice-block)'); return e ? e.textContent.trim() : ''; }
   function apply(v) {
     [].forEach.call(group.querySelectorAll('[data-cat]'), function (b) { var on = b.getAttribute('data-cat') === v; b.classList.toggle('is-active', on); b.setAttribute('aria-selected', String(on)); });
+    if (group.sfApplyCategory) { group.sfApplyCategory(); return; }
     var shown = 0;
     cards().forEach(function (c) { var ok = v === 'all' || catOf(c) === v; c.classList.toggle('sf-hidden', !ok); if (ok) shown++; });
     var empty = document.getElementById('sf-board-empty');
@@ -30,7 +31,7 @@ SFUI.register('pageTools', function () {
   group.addEventListener('click', function (e) {
     var b = e.target.closest('[data-cat]'); if (!b) return;
     var v = b.getAttribute('data-cat'); apply(v);
-    var u = new URL(location.href); if (v === 'all') u.searchParams.delete('tab'); else u.searchParams.set('tab', v); history.replaceState(null, '', u);
+    var u = new URL(location.href); if (v === 'all') u.searchParams.delete('tab'); else u.searchParams.set('tab', v); history.replaceState(history.state, '', u);
   });
   apply(new URLSearchParams(location.search).get('tab') || 'all');
 })
