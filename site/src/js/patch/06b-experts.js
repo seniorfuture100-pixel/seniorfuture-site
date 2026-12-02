@@ -86,6 +86,12 @@ SFUI.register('expertsBoard', function (root) {
   html.classList.add('sf-exb-on');
   if (/bmode=/.test(location.search) || !SFUI.once(old, 'ExB')) return;
   var cards = X.sort([].map.call(list.querySelectorAll('._post_item_wrap'), X.card).filter(Boolean));
+  // 정동호 대표는 전문가 전체 목록의 마지막에 표시해요.
+  for (var i = 0; i < cards.length; i++) {
+    if (cards[i].idx !== 175399882) continue;
+    cards.push(cards.splice(i, 1)[0]);
+    break;
+  }
   var ul = old.querySelector('.sf-ex-grid');
   if (!cards.length || !ul) return;
   var sub = old.querySelector('.sf-ex__sub');
