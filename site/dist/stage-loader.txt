@@ -10,6 +10,13 @@
   :root body main.sf-biz .sf-hero-grid .r2-float {margin-block:26px 0!important}
   :root body main.sf-biz .sf-hero-grid .sf-row {margin-block:22px 0!important}
 }
+
+@media (max-width:1023.98px) {
+  :root body main.sf-biz .r2-hero .r2-float .r2-fc {
+    animation:none!important;
+    will-change:auto;
+  }
+}
 </style>
 <style id="sf-home-live-css" data-sf-stage>/* Header inline style: hide the old cards even before the bundles arrive. */
 section[aria-labelledby="h-live"] + section.sf-sec--cards > ul.sf-cards4:not(.sf-hc-live-ready) {

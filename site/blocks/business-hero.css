@@ -10,3 +10,10 @@
   :root body main.sf-biz .sf-hero-grid .r2-float {margin-block:26px 0!important}
   :root body main.sf-biz .sf-hero-grid .sf-row {margin-block:22px 0!important}
 }
+
+@media (max-width:1023.98px) {
+  :root body main.sf-biz .r2-hero .r2-float .r2-fc {
+    animation:none!important;
+    will-change:auto;
+  }
+}
