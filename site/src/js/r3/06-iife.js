@@ -18,10 +18,13 @@
   function clean(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
 
   function mobileCheckoutPreview() {
-    var course = /^\/(?:course|live)\/?$/.test(location.pathname);
+    var course = /^\/(?:course|live|community|shop_view)\/?$/.test(location.pathname) &&
+      /^\d+$/.test(new URLSearchParams(location.search).get('idx') || '');
     var checkout = /^\/shop_payment\/?$/.test(location.pathname);
+    var key = 'sf-checkout-preview';
+    if (!checkout) { try { sessionStorage.removeItem(key); } catch (err) {} }
     if (!course && !checkout) return;
-    var key = 'sf-checkout-preview', item, panel, style, expiry, observer;
+    var item, product, buyer, member, panel, style, expiry, observer;
     function mobile() { return window.matchMedia('(max-width:767px)').matches; }
     function visibleNotice() {
       return Array.prototype.some.call(document.querySelectorAll('.modal.in, [aria-modal=true], #oms-shop-payment [role=alert]'), function (el) {
@@ -79,14 +82,15 @@
     }
     function checkOrder() {
       if (!panel) return;
+      if (visibleNotice()) { discard(); return; }
       var root = document.getElementById('oms-shop-payment');
       var card = root && root.querySelector('.r3pay-card[data-product-id]');
-      if (!card) {
-        if (visibleNotice()) discard();
-        return;
-      }
+      if (!card) return;
       var img = card.querySelector('.r3pay-card__thumb img');
-      if (card.getAttribute('data-product-id') !== item.id || !img || img.complete) discard();
+      if (card.getAttribute('data-product-id') !== item.id) { discard(); return; }
+      if (window.SFUI && SFUI.checkoutProfile && SFUI.checkoutProfile.pendingBuyer &&
+          !root.querySelector('.r3pay-box--buyer[data-sf-buyer-ready]')) return;
+      if (!img || img.complete) discard();
     }
     window.addEventListener('pageshow', function (event) { if (event.persisted) discard(); });
     if (checkout) {
@@ -99,17 +103,21 @@
             item.id !== from.searchParams.get('idx') || Date.now() - item.at > 15000 ||
             (nav && nav.type !== 'navigate') || !/^\d+$/.test(item.id) || !/^https:\/\//.test(item.img)) return;
       } catch (err) { return; }
+      if (item.buyer && item.member && window.SFUI && SFUI.checkoutProfile) {
+        SFUI.checkoutProfile.pendingBuyer = { id: item.id, member: item.member, data: item.buyer, expires: item.at + 15000 };
+        delete item.buyer;
+        delete item.member;
+      }
       show();
       observer = new MutationObserver(checkOrder);
-      observer.observe(document.documentElement, { childList: true, subtree: true });
+      observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true,
+        attributeFilter: ['data-sf-buyer-ready', 'aria-modal'] });
       document.addEventListener('load', checkOrder, true);
       document.addEventListener('error', checkOrder, true);
       checkOrder();
       return;
     }
-    function prepare(button) {
-      if (!mobile() || !window.MEMBER_HASH || !button ||
-          button.matches('[disabled],[aria-disabled=true],.is-disabled,.disabled') || /마감|품절/.test(button.textContent)) return;
+    function readProduct() {
       var title = document.querySelector('.view_tit');
       var img = document.querySelector('#main-image .active img, #main-image img, .goods_thumbs_wrap ._item img');
       var id = new URLSearchParams(location.search).get('idx');
@@ -119,21 +127,41 @@
       if (!name) return;
       var header = document.querySelector('.sf-mh');
       var top = header ? Math.max(0, Math.min(140, header.getBoundingClientRect().bottom)) : 0;
-      item = { id: id, name: name, img: img.currentSrc, path: location.pathname, top: top, at: Date.now() };
+      product = { id: id, name: name, img: img.currentSrc, path: location.pathname, top: top };
     }
+    function warm() {
+      if (!mobile() || !window.MEMBER_HASH || !window.SFUI || !SFUI.checkoutProfile) return;
+      readProduct();
+      if (member) return;
+      member = String(window.MEMBER_HASH);
+      SFUI.checkoutProfile.read(function (error, data) {
+        if (!error && member === String(window.MEMBER_HASH)) buyer = data;
+      });
+    }
+    if (window.SFUI && SFUI.register) SFUI.register('checkoutPreviewPrep', warm);
+    if (document.readyState !== 'complete') window.addEventListener('load', warm, { once: true });
     document.addEventListener('click', function (event) {
       var button = event.target.closest && event.target.closest('.buy_btns.mobile .buy');
-      if (!button || event.defaultPrevented || event.ctrlKey || event.metaKey) return;
-      prepare(button);
+      if (!mobile() || !window.MEMBER_HASH || !button || event.defaultPrevented ||
+          event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+          button.matches('[disabled],[aria-disabled=true],.is-disabled,.disabled') || /마감|품절/.test(button.textContent)) return;
+      warm();
+      if (product) item = Object.assign({ at: Date.now() }, product);
       if (item && document.documentElement.classList.contains('r3-noopt') && !document.querySelector('.shop-content.use-regularly')) show();
     }, true);
     if (window.navigation) window.navigation.addEventListener('navigate', function (event) {
       var dest = new URL(event.destination.url);
-      if (item && dest.origin === location.origin && /^\/shop_payment\/?$/.test(dest.pathname)) show();
+      if (item && dest.origin === location.origin && /^\/shop_payment\/?$/.test(dest.pathname)) {
+        item.at = Date.now();
+        show();
+      }
     });
     window.addEventListener('pagehide', function () {
       try {
-        if (item && Date.now() - item.at < 15000) sessionStorage.setItem(key, JSON.stringify(item));
+        if (!item || Date.now() - item.at >= 15000) return;
+        // Carry only the read-only order defaults to the immediate same-tab checkout.
+        if (buyer && member === String(window.MEMBER_HASH)) { item.buyer = buyer; item.member = member; }
+        sessionStorage.setItem(key, JSON.stringify(item));
       } catch (err) {}
     });
   }
