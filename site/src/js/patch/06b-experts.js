@@ -70,6 +70,38 @@ SFUI.experts = {
     return 'background:linear-gradient(135deg,' + G[i % G.length] + ')';
   }
 };
+SFUI.combineBoardPages = function (list, first, readCards, render) {
+  var bw = list.closest('._list_wrap');
+  var pager = bw && bw.querySelector('.pagination');
+  if (pager) {
+    var current = Number(new URL(location.href).searchParams.get('page')) || 1;
+    var pages = {};
+    pages[current] = Promise.resolve(first);
+    [].forEach.call(pager.querySelectorAll('a[href]'), function (link) {
+      var url = new URL(link.href), page = Number(url.searchParams.get('page'));
+      if (url.origin !== location.origin || !page || pages[page]) return;
+      pages[page] = fetch(url.href, { credentials: 'same-origin' }).then(function (response) {
+        if (!response.ok) throw Error('Board page unavailable');
+        return response.text();
+      }).then(function (text) {
+        var board = new DOMParser().parseFromString(text, 'text/html').getElementById(list.id);
+        if (!board) throw Error('Board missing');
+        return readCards(board);
+      });
+    });
+    var numbers = Object.keys(pages).sort(function (a, b) { return a - b; });
+    if (numbers.length > 1) Promise.all(numbers.map(function (n) { return pages[n]; })).then(function (groups) {
+      var seen = {}, merged = [];
+      groups.forEach(function (group) {
+        group.forEach(function (card) {
+          if (!seen[card.idx]) { seen[card.idx] = true; merged.push(card); }
+        });
+      });
+      render(merged);
+      pager.style.setProperty('display', 'none', 'important');
+    }).catch(function () { /* Keep native pagination available when a page fails. */ });
+  }
+};
 SFUI.register('expertsBoard', function (root) {
   var X = SFUI.experts, AMP = String.fromCharCode(38), tmp = document.createElement('div');
   function esc(s) { tmp.textContent = s == null ? '' : String(s); return tmp.innerHTML.replace(/"/g, AMP + '#34;'); }
@@ -110,35 +142,7 @@ SFUI.register('expertsBoard', function (root) {
     }).join('');
   }
   render(first);
-  var pager = bw && bw.querySelector('.pagination');
-  if (pager) {
-    var current = Number(new URL(location.href).searchParams.get('page')) || 1;
-    var pages = {};
-    pages[current] = Promise.resolve(first);
-    [].forEach.call(pager.querySelectorAll('a[href]'), function (link) {
-      var url = new URL(link.href), page = Number(url.searchParams.get('page'));
-      if (url.origin !== location.origin || !page || pages[page]) return;
-      pages[page] = fetch(url.href, { credentials: 'same-origin' }).then(function (response) {
-        if (!response.ok) throw Error('Expert board page unavailable');
-        return response.text();
-      }).then(function (text) {
-        var board = new DOMParser().parseFromString(text, 'text/html').getElementById(list.id);
-        if (!board) throw Error('Expert board missing');
-        return readCards(board);
-      });
-    });
-    var numbers = Object.keys(pages).sort(function (a, b) { return a - b; });
-    if (numbers.length > 1) Promise.all(numbers.map(function (n) { return pages[n]; })).then(function (groups) {
-      var seen = {}, merged = [];
-      groups.forEach(function (group) {
-        group.forEach(function (card) {
-          if (!seen[card.idx]) { seen[card.idx] = true; merged.push(card); }
-        });
-      });
-      render(merged);
-      pager.style.setProperty('display', 'none', 'important');
-    }).catch(function () { /* Keep native pagination available when a page fails. */ });
-  }
+  SFUI.combineBoardPages(list, first, readCards, render);
   // 게시판 원래 목록은 숨기고(관리자 글쓰기 줄은 남김), 분야 버튼·빈 안내는 없애요
   if (bw) bw.classList.add('sf-exb-board');
   [].forEach.call(old.querySelectorAll('.sf-chips, .sf-filter-empty'), function (e) { e.classList.add('sf-exb-hide'); });
@@ -178,6 +182,9 @@ SFUI.galCards = function (G, root) {
     c.line = G.line(SFUI.galSecs(tx ? tx.textContent : '', G.heads));
     return c;
   }).filter(Boolean);
+  return SFUI.sortGalleryCards(G, cards);
+};
+SFUI.sortGalleryCards = function (G, cards) {
   if (G.board !== 'b2026102875a68be683cab') return cards;
   var regular = [], last = [], training = [];
   cards.forEach(function (c) {
@@ -194,14 +201,20 @@ SFUI.register('galleryBoard', function () {
   var X = SFUI.experts, AMP = String.fromCharCode(38), tmp = document.createElement('div');
   function esc(s) { tmp.textContent = s == null ? '' : String(s); return tmp.innerHTML.replace(/"/g, AMP + '#34;'); }
   var cards = SFUI.galCards(G, list), base = location.pathname.replace(/\/?$/, '/');
-  var html = document.documentElement, ti = 0;
+  var html = document.documentElement;
   var sec = document.createElement('section');
   sec.className = 'sf-ex sf-gal';
-  sec.innerHTML = '<h1>' + esc(G.title) + '</h1><p class="sf-ex__sub">' + esc(G.sub) + '</p><ul class="sf-ex-grid">' + cards.map(function (c) {
-    var ph = c.img ? '<span class="sf-ex-ph" role="img" aria-label="' + esc(c.title) + '" style="background:#eef0f3 url(' + esc(c.img) + ') 50% 40%/cover no-repeat"></span>'
-      : '<span class="sf-ex-ph sf-ex-ini" role="img" aria-label="' + esc(c.title) + '" style="' + X.tile(c.title, ti++) + '">' + esc(c.title.charAt(0)) + '</span>';
-    return '<li><a class="sf-ex-card sf-exb-card" href="' + esc(base + '?bmode=view' + AMP + 'idx=' + c.idx) + '">' + ph + '<strong>' + esc(c.title) + '</strong>' + (c.line ? '<em>' + esc(c.line) + '</em>' : '') + '</a></li>';
-  }).join('') + '</ul>';
+  sec.innerHTML = '<h1>' + esc(G.title) + '</h1><p class="sf-ex__sub">' + esc(G.sub) + '</p><ul class="sf-ex-grid"></ul>';
+  function render(items) {
+    var ti = 0;
+    sec.querySelector('.sf-ex-grid').innerHTML = SFUI.sortGalleryCards(G, items).map(function (c) {
+      var ph = c.img ? '<span class="sf-ex-ph" role="img" aria-label="' + esc(c.title) + '" style="background:#eef0f3 url(' + esc(c.img) + ') 50% 40%/cover no-repeat"></span>'
+        : '<span class="sf-ex-ph sf-ex-ini" role="img" aria-label="' + esc(c.title) + '" style="' + X.tile(c.title, ti++) + '">' + esc(c.title.charAt(0)) + '</span>';
+      return '<li><a class="sf-ex-card sf-exb-card" href="' + esc(base + '?bmode=view' + AMP + 'idx=' + c.idx) + '">' + ph + '<strong>' + esc(c.title) + '</strong>' + (c.line ? '<em>' + esc(c.line) + '</em>' : '') + '</a></li>';
+    }).join('');
+  }
+  render(cards);
+  SFUI.combineBoardPages(list, cards, function (board) { return SFUI.galCards(G, board); }, render);
   var host = list.closest('[id^="w20"]') || list.closest('._list_wrap') || list;
   host.parentNode.insertBefore(sec, host);
   var bw = list.closest('._list_wrap');
