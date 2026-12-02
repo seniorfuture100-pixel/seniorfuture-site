@@ -247,6 +247,7 @@
     if (e && SFUI.once(e, "R2Motion")) {
       n.classList.add("r2-mo");
       var t = e.classList.contains("sf-biz"), r = e.querySelector("section");
+      if (t) setupStepProgress(e.querySelector(".sf-st6"));
       if (r) {
         r.classList.add("r2-hero"), m(r.querySelector("h1"));
         var s = r.querySelector(".sf-dot, .sf-pt-pill");
@@ -343,6 +344,56 @@
       } else o(".r2-rv, .r2-stag", e).forEach((function(e) {
         e.classList.add("r2-in");
       }));
+    }
+    function setupStepProgress(list) {
+      if (!list || !window.IntersectionObserver) return;
+      var steps = Array.from(list.children);
+      var dots = steps.map(function (step) { return step.querySelector(".sf-st5__dot"); });
+      if (!dots.length || dots.some(function (dot) { return !dot; })) return;
+      var vertical = window.matchMedia("(max-width:1023.98px)");
+      var fills = steps.map(function () { return 0; });
+      var frame = 0;
+      function paint() {
+        frame = 0;
+        if (!vertical.matches) return;
+        var guide = window.innerHeight * 0.62;
+        var bounds = dots.map(function (dot) { return dot.getBoundingClientRect(); });
+        bounds.forEach(function (dot, index) {
+          if (guide >= dot.top + dot.height / 2 && !steps[index].hasAttribute("data-step-reached")) {
+            steps[index].setAttribute("data-step-reached", "");
+          }
+          var next = bounds[index + 1];
+          if (!next) return;
+          var percent = Math.min(100, Math.round(100 * (guide - dot.bottom) / Math.max(1, next.top - dot.bottom)));
+          if (percent > fills[index]) {
+            fills[index] = percent;
+            steps[index].style.setProperty("--sf-step-fill", percent + "%");
+          }
+        });
+      }
+      function schedule() {
+        if (!frame) frame = requestAnimationFrame(paint);
+      }
+      var observer = new IntersectionObserver(function (entries) {
+        window.removeEventListener("scroll", schedule);
+        if (!vertical.matches) return;
+        if (entries[entries.length - 1].isIntersecting) {
+          window.addEventListener("scroll", schedule, {passive:true});
+        }
+        schedule();
+      }, {rootMargin:"120px 0px"});
+      function configure() {
+        observer.disconnect();
+        window.removeEventListener("scroll", schedule);
+        window.removeEventListener("resize", schedule);
+        if (!vertical.matches) return;
+        list.setAttribute("data-step-progress", "");
+        observer.observe(list);
+        window.addEventListener("resize", schedule);
+        schedule();
+      }
+      vertical.addEventListener("change", configure);
+      configure();
     }
     function m(e) {
       if (e && !e.querySelector(".r2-ln")) {
