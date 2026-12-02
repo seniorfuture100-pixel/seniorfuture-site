@@ -13,12 +13,15 @@
     return item && /^(course|live|meet)$/.test(item.type) ? item.type : 'order';
   };
   if (p !== '/shop_payment_complete') {
-    document.addEventListener('click', function (e) {
-      if (!e.target.closest || !e.target.closest('.buy_btns a.buy, ._btn_buy')) return;
-      // (11/6 사장님) 라이브는 회원만 신청 — 아임웹엔 상품별 '회원 전용 구매'가 없어서(전체 비회원 구매를 끄면 교육 결제까지 막혀요) 비회원이 누르면 로그인 화면으로, 로그인 뒤 이 상품으로 돌아와요
-      if (e.target.closest('._btn_buy') && kindNow() === 'live' && !/(^|;\s*)_imweb_login_state=Y/.test(document.cookie)) {
-        e.preventDefault(); e.stopImmediatePropagation();
-        location.href = '/login?back_url=' + encodeURIComponent(btoa(unescape(encodeURIComponent(location.pathname + location.search))));
+    window.addEventListener('click', function (e) {
+      var button = e.target.closest && e.target.closest('.buy_btns .buy, .buy_btns .im-regularly, ._btn_buy, .r3-tbar__btn');
+      if (!button || button.matches('[disabled], [aria-disabled="true"], .is-disabled, .disabled') ||
+          /품절|마감/.test(button.textContent)) return;
+      if (!window.MEMBER_HASH && !(window.SFUI && SFUI.loggedIn) && !/(^|;\s*)_imweb_login_state=Y/.test(document.cookie)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        var back = location.pathname + location.search + location.hash;
+        location.assign('/login?back_url=' + encodeURIComponent(btoa(unescape(encodeURIComponent(back)))));
         return;
       }
       // (11/6) 상품 번호도 적어 둬요 → 완료 화면이 그 상품 글의 [톡방] 주소로 '소통방 입장' 버튼을 만들어요
