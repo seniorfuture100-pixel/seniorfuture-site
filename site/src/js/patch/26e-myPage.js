@@ -101,11 +101,11 @@
   };
 
   // ② 결제 내역
-  SFUI.register('sfOrders', function (root) {
-    var box = root.querySelector('[data-sf-orders]');
-    if (!box || !SFUI.once(box, 'SfOrders') || !SFUI.myOrders) return;
+  SFUI.mountOrders = function (box) {
+    if (!box || !SFUI.myOrders || !SFUI.once(box, 'SfOrders')) return;
+    var revision = 0;
     // (11/1) 저장본으로 먼저 그린 뒤 새 목록이 다르면(r3 E 'sf:orders') 페이지를 다시 열지 않고 그 자리에서 다시 그려요 — 예전엔 새로 열며 화면이 깜빡였어요
-    document.addEventListener('sf:orders', function (e) { show(e.detail || [], 1); });
+    document.addEventListener('sf:orders', function (e) { if (box.isConnected) show(e.detail || []); });
     box.addEventListener('click', function (e) {
       var c = e.target.closest('.sf-oc__copy');
       if (c) {
@@ -116,39 +116,32 @@
     SFUI.myOrders().then(function (L) { show(L); })['catch'](function () {
       box.innerHTML = '<div class="r2-my-load">결제 내역을 불러오지 못했어요. <a href="">다시 불러오기</a></div>';
     });
-    function show(L, again) {
+    function show(L) {
+      var current = ++revision;
       var by = {}, order = [];
       L.forEach(function (x) { by[x.no] || (by[x.no] = [], order.push(x.no)); by[x.no].push(x); });
       // (10/31 사장님) 무료 신청(0원)도 모두 보여요
       var list = order;
       // (11/2 사장님) 빈 화면은 찜한 내역과 같은 카드 모양(css qa/07 r3-wish--empty)
       if (!list.length) return void (box.innerHTML = '<div class="sf-scope r3-wish--empty"><strong>아직 결제·신청한 내역이 없어요</strong><span>교육을 결제하거나 무료 라이브를 신청하면 여기에 모여요</span><a class="sf-btn sf-btn--s" href="' + withPv('/course') + '">교육 둘러보기</a></div>');
-      // (10/31) 상세(금액·상태)를 먼저 받고 그려요 — 목록 값으로 먼저 그리면 금액·상태가 바뀌며 깜빡였고,
-      //   아임웹 목록은 '입금 전 취소'한 주문을 '입금대기'로 내려 줘서 계좌가 잘못 보였어요. 6초 안에 못 받으면 목록 값으로
-      var D = {}, k = 0, done = false;
-      // (10/31 사장님) 바로 열리게: 저장된 상세로 0.3초 안에 그리고, 늦게 온 주문만 그 카드를 바꿔요
-      //   입금 대기로 보이는 주문은 상세가 오기 전엔 회색 자리만(입금 전 취소인데 계좌가 보이던 일을 막아요)
-      var waitish = function (no) { return by[no].some(function (x) { return /입금\s*대기|입금대기/.test(x.status); }); };
-      var skel = function (no) { return '<li class="sf-oc is-skel" data-no="' + esc(no) + '" aria-busy="true"><span></span><span></span></li>'; };
-      var render = function () {
-        if (done) return; done = true;
-        box.innerHTML = '<ul class="sf-oc-list">' + list.map(function (no) { return !(no in D) && waitish(no) ? skel(no) : card(no, by[no], D[no]); }).join('') + '</ul>';
-        [].forEach.call(box.querySelectorAll('.sf-oc:not(.is-skel)'), function (li) { var d = D[li.getAttribute('data-no')]; d && fill(li, d); });
-      };
-      var late = function (no) {
-        var li = box.querySelector('.sf-oc[data-no="' + no + '"]'), w = document.createElement('ul');
-        if (!li) return;
-        w.innerHTML = card(no, by[no], D[no]);
-        var n = w.firstChild; li.parentNode.replaceChild(n, li); D[no] && fill(n, D[no]);
-      };
-      var left = list.length, next = function () {
-        if (k >= list.length) return;
+      // Show the order identity immediately. Only the order detail can confirm its amount and payment state.
+      box.innerHTML = '<ul class="sf-oc-list">' + list.map(function (no) { return card(no, by[no], null, true); }).join('') + '</ul>';
+      var k = 0, next = function () {
+        if (current !== revision || !box.isConnected || k >= list.length) return;
         var no = list[k++];
-        SFUI.omsOrder(no).then(function (d) { D[no] = d; done && late(no); --left || render(); next(); });
+        SFUI.omsOrder(no).then(function (d) {
+          if (current !== revision || !box.isConnected) return;
+          var li = box.querySelector('.sf-oc[data-no="' + no + '"]'), wrap = document.createElement('ul');
+          var focused = li.contains(document.activeElement);
+          wrap.innerHTML = card(no, by[no], d, false);
+          var updated = wrap.firstChild;
+          li.parentNode.replaceChild(updated, li);
+          if (d) fill(updated, d);
+          if (focused) updated.querySelector('.sf-oc__btn').focus({ preventScroll: true });
+          next();
+        });
       };
-      again || (box.innerHTML = '<div class="r2-my-load">결제 내역을 불러오는 중…</div>'); // 다시 그릴 땐 지금 목록을 둔 채로
       for (var i = 0; i < 4; i++) next();
-      setTimeout(render, again ? 0 : 300);
     }
     // 상태: 상세가 있으면 상세 기준(상품 상태 OSS07=취소 완료 · 결제 상태 OPS01=입금 대기), 없으면 목록 글
     function stateApi(items, d) {
@@ -160,18 +153,18 @@
       if (/(취소|반품|환불)\s*(요청|접수)/.test(s)) return ['ing', '취소 진행 중'];
       return ['paid', '결제 완료'];
     }
-    function card(no, items, d) {
-      var st = stateApi(items, d), first = items[0], oi = d && d.orderItems || [];
+    function card(no, items, d, pending) {
+      var st = d ? stateApi(items, d) : ['unknown', pending ? '확인 중' : '상세에서 확인'], first = items[0], oi = d && d.orderItems || [];
       var name = function (s) { return String(s || '').replace(/\s*\[[^\[\]]*\d{1,2}:\d{2}\]\s*$/, ''); };
       var title = name(first.name) || (oi[0] && oi[0].prodName) || '', more = Math.max(items.length, oi.length) - 1;
       var img = first.img || (oi[0] && (oi[0].imageUrls || [])[0]) || '';
-      var sum = d ? +d.paymentPrice || 0 : items.reduce(function (a, x) { return a + (+String(x.price).replace(/[^\d]/g, '') || 0); }, 0);
+      var sum = d ? won(+d.paymentPrice || 0) : pending ? '금액 확인 중' : '주문 상세에서 확인';
       var detail = withPv('/shop_mypage/?m2=order&idx=' + no + '&order_no=' + no);
       var conf = items.every(function (x) { return /구매\s*확정/.test(x.status); });
       return '<li class="sf-oc is-' + st[0] + '" data-no="' + esc(no) + '"' + (conf ? ' data-conf="1"' : '') + '>' +
         '<div class="sf-oc__top"><span class="sf-oc__st">' + st[1] + '</span><span class="sf-oc__date">' + esc((first.date || '').replace(/-/g, '.')) + '</span><span class="sf-oc__no">주문번호 ' + esc(no) + '</span></div>' +
         '<div class="sf-oc__body"><span class="sf-oc__th"' + (img ? ' style="background-image:url(\'' + esc(img).replace(/'/g, '') + '\')"' : '') + '></span>' +
-        '<div class="sf-oc__tx"><strong>' + esc(title) + (more > 0 ? ' <em>외 ' + more + '건</em>' : '') + '</strong><p class="sf-oc__sum"><b>' + won(sum) + '</b><span class="sf-oc__how"></span></p></div></div>' +
+        '<div class="sf-oc__tx"><strong>' + esc(title) + (more > 0 ? ' <em>외 ' + more + '건</em>' : '') + '</strong><p class="sf-oc__sum"><b>' + sum + '</b><span class="sf-oc__how"></span></p></div></div>' +
         '<div class="sf-oc__bank" hidden></div>' +
         '<div class="sf-oc__act">' + // (10/31 사장님) '결제 상세' 펼치기는 뺐어요 — 금액·할인은 주문 상세에서
         // (10/31 사장님) 버튼은 '주문 상세' 하나 — 취소·영수증·현금영수증은 아임웹 주문 상세 안에 있어요
@@ -199,7 +192,7 @@
         bx.hidden = false;
       }
     }
-  });
+  };
 
   // ③ 나의 강의실 정리 (r3Rooms 가 카드를 그리고 정보가 채워질 때마다 불러요)
   var TABS = [['all', '전체'], ['course', '교육'], ['live', '무료 라이브'], ['meet', '커뮤니티']];
@@ -336,6 +329,7 @@
   //   (목록 10분 · 상세 10분 저장 — r3/04 · 위 omsOrder) → 나의 강의실·결제 내역을 누르면 저장본으로 바로 그려요
   window.addEventListener('load', function () {
     var pre = function () {
+      if (path === '/shop_mypage') return; // Each member tab requests its own data when it mounts.
       if (!document.body || !document.body.classList.contains('loggedin') || !SFUI.myOrders) return;
       SFUI.myOrders().then(function (L) {
         var nos = [];

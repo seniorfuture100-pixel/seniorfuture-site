@@ -673,6 +673,7 @@
   // (10/31 사장님) 나의 강의실·결제 내역이 늦게 뜨던 것: 주문 목록을 이 탭에 10분 저장해 다시 열면 바로(받는 건 뒤에서 늘 새로) · 10초 넘게 걸리면 끊고 저장본으로
   //   결제·주문 화면에 다녀오면 저장본을 지워 방금 한 주문이 바로 보여요
   var EK = "sf_myorders1";
+  if (SFUI.mountOrders) SFUI.mountOrders(n("[data-sf-orders]"));
   (/^\/(shop_payment|shop_payment_complete|shop_cart|order)/.test(location.pathname) || /order_no=/.test(location.search)) && function() { try { sessionStorage.removeItem(EK); } catch (x) {} }();
   // (11/1) 방금 한 주문을 기다리며 목록을 여러 번 받던 것(최대 15초 빈 화면)은 뺐어요 — 나의 강의실은 주문 상세로 바로 그려요(r3Rooms)
   //   force: 저장본 말고 새로 받기(강의실이 새 주문을 찾을 때). 저장본과 새 목록이 다르면 화면을 통째로 다시 열지 않고(위쪽이 떴다 사라짐)
@@ -816,8 +817,20 @@
       // 저장본으로 먼저 그린 뒤 새 목록이 다르면(r3 E) 그 자리에서 다시 그려요
       document.addEventListener("sf:orders", (function(e) { lastNo || build && build(e.detail); }));
       // (11/1) 상품 글의 톡방·비밀번호·라이브 링크가 바뀌었으면(patch/07 다시 읽기) 같은 목록으로 다시 그려요
-      document.addEventListener("sf:roominfo", (function() { clearTimeout(rt), rt = setTimeout((function() { lastL && build(lastL); }), 300); }));
-      E().then((function(L) { return found(L) ? (done(), L) : quick(L); })).then(build = (function(L) {
+      document.addEventListener("sf:roominfo", (function() {
+        if (!rt) rt = requestAnimationFrame(function () { rt = 0; if (lastL && t.isConnected) build(lastL); });
+      }));
+      E().then((function(L) {
+        if (found(L)) { done(); build(L); return; }
+        if (L.length) build(L);
+        return quick(L).then(function (current) { if (!L.length || current.length !== L.length) build(current); });
+      }))["catch"]((function() {
+        if (!lastL) t.innerHTML = '<div class="r2-my-load">교육 목록을 불러오지 못했어요. <a href="">다시 불러오기</a></div>';
+      }));
+      var generation = 0;
+      build = function(L) {
+        if (!t.isConnected) return;
+        var current = ++generation;
         lastL = L;
         var seen = {}, rows = [];
         L.forEach((function(o) {
@@ -850,7 +863,7 @@
               res();
             }));
           }));
-        }))).then(function() { chg && draw(); });
+        }))).then(function() { if (chg && generation === current && t.isConnected) draw(); });
         // (10/31 사장님) 카드 다시 짜기: 종류 옆에 상태(수강 중·참여 예정) · 사진·제목 누르면 상품 페이지 · '정보' 버튼 대신
         //   톡방 입장(카카오 노랑) | 강의실 입장 — 주소가 아직 없으면 '준비 중' · 라이브·모임은 일시 옆에 남은 시간
         function PG(x) { return roomPv(("live" === x.ty ? "/live/" : "meet" === x.ty ? "/community/" : "/shop_view/") + "?idx=" + x.idx); };
@@ -876,11 +889,13 @@
         })).join("") + "</ul>";
         a(".sf-room-card.is-end", t).forEach((function(li) { li.parentNode.appendChild(li); }));
         // (10/31) 탭(교육·무료 라이브·커뮤니티) · 다음 일정 · 지난 일정 · 입금 대기 카드 (patch/26e) — 카드 정보가 채워질 때마다 다시 정리
-        var tidy = function() { SFUI.roomTidy && SFUI.roomTidy(t, rows, rows[0] && rows[0].L || []); }, left = rows.length;
+        var list = n("ul.sf-rooms", t);
+        var tidy = function() { if (list.isConnected && SFUI.roomTidy) SFUI.roomTidy(t, rows, L); }, left = rows.length;
         tidy();
         rows.forEach((function(x, i) {
           SFUI.roomInfo(x.idx, (function(o) {
-            setTimeout(function() { --left <= 0 && tidy(); }, 0);
+            if (!list.isConnected) return;
+            if (--left === 0) requestAnimationFrame(tidy);
             var li = n('.sf-room-card[data-i="' + i + '"]', t);
             if (li && "course" !== x.ty) {
               // 라이브·모임: 상품 상세 [톡방] 주소가 있고 아직 안 끝났으면 '톡방 입장'
@@ -927,9 +942,7 @@
           }));
         }));
         }
-      }))["catch"]((function() {
-        t.innerHTML = '<div class="r2-my-load">교육 목록을 불러오지 못했어요. <a href="">다시 불러오기</a></div>';
-      }));
+      };
     }
   }));
   // (10/28) 강의실 페이지(아임웹 페이지 · 메뉴 숨김 · 회원 그룹으로 잠금): 코드 위젯에 <div data-sf-room="상품번호"></div> 한 줄이면
@@ -1948,29 +1961,6 @@
       }));
     }
     setTimeout(t, 0), setTimeout(t, 1200);
-  })), function() {
-    try {
-      var t = sessionStorage.getItem("r3MyIntro");
-      t && document.documentElement.style.setProperty("--r3-intro", JSON.stringify(t));
-    } catch (t) {}
-  }(), SFUI.register("r3MyIntro", (function() {
-    /^\/shop_mypage/.test(location.pathname) && !window.__r3MyIntro && (window.__r3MyIntro = 1, 
-    new MutationObserver(rafOnce((function() {
-      a(".r2-my-intro").some((function(t) {
-        var e = t.textContent.trim();
-        if (e) {
-          try {
-            sessionStorage.setItem("r3MyIntro", e);
-          } catch (t) {}
-          return document.documentElement.style.setProperty("--r3-intro", JSON.stringify(e)), 
-          !0;
-        }
-      }));
-    }))).observe(document.body, {
-      childList: !0,
-      subtree: !0,
-      characterData: !0
-    }));
   })), SFUI.register("r3Countdown", (function() {
     a(".sf-pv-cd__t").forEach((function(t) {
       if (!t.__r3cd) {

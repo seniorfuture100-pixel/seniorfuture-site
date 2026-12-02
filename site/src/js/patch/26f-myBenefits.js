@@ -12,8 +12,9 @@
     var col = document.querySelector('.shop-content.mypage .col-md-10');
     var ok = col && (m2 === 'coupon_list' ? coupons(col) : points(col));
     if (ok) return void (mo && mo.disconnect());
-    if (!mo && window.MutationObserver) { mo = new MutationObserver(function () { wait(); }); mo.observe(document.documentElement, { childList: true, subtree: true }); }
-    n++ > 60 || setTimeout(wait, 200);
+    if (window.MutationObserver) {
+      if (!mo) { mo = new MutationObserver(wait); mo.observe(document.documentElement, { childList: true, subtree: true }); }
+    } else if (++n <= 60) setTimeout(wait, 200);
   })();
 
   function coupons(col) {

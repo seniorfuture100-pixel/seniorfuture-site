@@ -91,14 +91,10 @@
     });
   }
 
-  function go() {
-    var pane = document.querySelector('.shop-content.mypage .r2-my-pane');
-    if (!pane) return false;
-    if (pane.__sfMyp) return true;
+  SFUI.mountPartnerLinks = function (pane) {
+    if (!pane || pane.__sfMyp) return;
     pane.__sfMyp = 1;
     renderLinks(pane);
-    return true;
-  }
-  var tries = 0;
-  (function wait() { if (go() || ++tries > 80) return; setTimeout(wait, 150); })();
+  };
+  SFUI.mountPartnerLinks(document.querySelector('.shop-content.mypage .r2-my-pane'));
 })();

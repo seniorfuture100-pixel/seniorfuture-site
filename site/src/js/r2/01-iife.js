@@ -431,26 +431,38 @@
           e.addEventListener("click", (function(e) {
             0 !== m.indexOf("javascript") && "#" !== m || (e.preventDefault(), p.click());
           }));
-        })), t.appendChild(E), o('.r2-my-acct a[data-k="kakao"]').forEach(d), fetch("/dialog/join.cm", {
-          credentials: "same-origin"
-        }).then((function(e) {
-          return e.text();
-        })).then((function(e) {
-          var t = (new DOMParser).parseFromString(e, "text/html"), r = (t.querySelector("input[name=photo]") || {}).value || "", a = {};
+        })), t.appendChild(E), o('.r2-my-acct a[data-k="kakao"]').forEach(d);
+        var member = String(window.MEMBER_HASH || ""), summaryKey = "sf_my_summary", savedSummary;
+        try { savedSummary = JSON.parse(sessionStorage.getItem(summaryKey)); } catch (ignore) {}
+        var readSummary = function (t) {
+          var r = (t.querySelector("input[name=photo]") || {}).value || "", a = {};
           o('input[name="join_form[]"]', t).forEach((function(e) {
             var r = e.closest(".input_block, .form-group"), n = r && r.querySelector(".mini-tit, label"), i = t.querySelector('[name="join_form_' + e.value + '"]');
             n && i && i.value && (a[n.textContent.replace(/\s+|필수입력/g, "")] = i.value);
           }));
           var n = a["한줄소개"] || [ a["직무"] || a["직군"], a["소속"] ].filter(Boolean).join(" · ");
+          var av = r && !/default_profile/.test(r) ? r.replace(/"/g, "") : "";
+          if (member) try { sessionStorage.setItem(summaryKey, JSON.stringify({ m: member, at: Date.now(), intro: n, avatar: av })); } catch (ignore) {}
+          applySummary(n, av);
+        };
+        var applySummary = function (n, av) {
           o(".r2-my-intro").forEach((function(e) {
             e.textContent = n || "한 줄 소개를 적어 보세요", e.classList.toggle("is-empty", !n);
           }));
-          var av = r && !/default_profile/.test(r) ? r.replace(/"/g, "") : "";
           try { av ? sessionStorage.setItem("sf_myav", av) : sessionStorage.removeItem("sf_myav"); av && whoA !== "|" ? localStorage.setItem("sf_myav2", JSON.stringify({ w: whoA, u: av })) : localStorage.removeItem("sf_myav2"); } catch (x) {}
           av !== avP && o(".r2-my-av").forEach((function(e) {
             e.innerHTML = av ? '<img src="' + av + '" alt="">' : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg>';
           }));
-        })).catch((function() {})), o('.r2-my-side a[data-k="kakao"], .r2-my-chips a[data-k="kakao"]').forEach(d);
+        };
+        if (member && savedSummary && savedSummary.m === member && Date.now() - savedSummary.at < 120000) applySummary(savedSummary.intro, savedSummary.avatar);
+        else if (c !== "profile") fetch("/dialog/join.cm", { credentials: "same-origin" }).then(function (res) {
+          return res.ok ? res.text() : "";
+        }).then(function (html) {
+          if (!html) return;
+          var doc = new DOMParser().parseFromString(html, "text/html");
+          if (doc.querySelector("form")) readSummary(doc);
+        }).catch(function () {});
+        o('.r2-my-side a[data-k="kakao"], .r2-my-chips a[data-k="kakao"]').forEach(d);
         var L = _.querySelector("[aria-current]");
         if (L && L.scrollIntoView) L.parentNode.scrollLeft = L.offsetLeft - 16;
         if (c) {
@@ -491,6 +503,8 @@
               return '<li><a href="' + e.u + '"><span class="r2-my-recent__th"' + (e.img ? ' style="background-image:url(' + encodeURI(String(e.img)).replace(/[()'"]/g, "") + ')"' : "") + "></span><span><small>" + s(e.k || "") + "</small><b>" + s(e.n || "") + "</b></span></a></li>";
             })).join("") + '</ul><p class="r2-my-note">최근 본 강의·라이브·모임 20개까지 이 기기에 보관돼요.</p>' : '<div class="sf-scope r3-wish--empty"><strong>아직 본 교육이 없어요</strong><span>교육·라이브·모임을 둘러보면 최근 본 순서로 여기에 모여요</span><a class="sf-btn sf-btn--s" href="/course">교육 둘러보기</a></div>'); // (11/2 사장님) 찜한 내역과 같은 빈 카드
           }
+          if (c === "orders" && SFUI.mountOrders) SFUI.mountOrders(S.querySelector("[data-sf-orders]"));
+          if (c === "partners" && SFUI.mountPartnerLinks) SFUI.mountPartnerLinks(S);
           "profile" === c && q(), o(".r2-my-edit").forEach((function(e) {
             e.addEventListener("click", (function(e) {
               if (S && !e.metaKey && !e.ctrlKey) if (e.preventDefault(), S.querySelector(".r2-prof")) S.scrollIntoView({
@@ -499,6 +513,12 @@
               }); else {
                 try {
                   history.pushState(null, "", "/shop_mypage/?sf=profile");
+                  window.addEventListener("popstate", function restoreMemberTab() {
+                    if (new URLSearchParams(location.search).get("sf") !== "profile") {
+                      window.removeEventListener("popstate", restoreMemberTab);
+                      location.reload();
+                    }
+                  });
                 } catch (e) {}
                 o(".r2-my-quick a[aria-current], .r2-my-side a[aria-current]").forEach((function(e) {
                   e.removeAttribute("aria-current");
@@ -559,6 +579,7 @@
             return;
           }
           hint && (hint.hidden = !0);
+          try { sessionStorage.removeItem(summaryKey); } catch (ignore) {}
           SFUI.toast ? SFUI.toast("프로필을 저장했어요") : alert("프로필을 저장했어요");
         };
         SITE_MEMBER.joinSubmit(!1);
@@ -581,14 +602,30 @@
     function q() {
       S.innerHTML = '<h2 class="r2-my-h">프로필 설정</h2><div class="r2-prof"><div class="r2-prof-skel" aria-label="불러오는 중"><i class="is-av"></i><i></i><i></i><i></i><i></i><i></i></div></div>', 
       n.classList.add("r2-prof-wait");
-      var e = S.querySelector(".r2-prof"), t = 0;
-      !function r() {
+      var e = S.querySelector(".r2-prof"), requested = false, retry, observer;
+      var deadline = setTimeout(function () {
+        stop();
+        n.classList.remove("r2-prof-wait");
+        e.innerHTML = '프로필을 불러오지 못했어요. <a href="">다시 불러오기</a>';
+      }, 15000);
+      function stop() {
+        clearTimeout(deadline);
+        clearTimeout(retry);
+        if (observer) observer.disconnect();
+      }
+      function loadForm() {
         var a = i(".modal_site_join"), s = a && a.querySelector("article.modal_article");
-        if (!s) return t % 5 == 0 && window.SITE_MEMBER && SITE_MEMBER.editProfile && SITE_MEMBER.editProfile(btoa(SFUI.checkoutProfile && SFUI.checkoutProfile.returnTo() || "/shop_mypage/?sf=profile")),
-        ++t < 150 ? setTimeout(r, 100) : (n.classList.remove("r2-prof-wait"), void (e.innerHTML = "프로필을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요."));
-        e.innerHTML = "", e.appendChild(s), setTimeout((function() {
-          n.classList.remove("r2-prof-wait");
-        }), 50), a.style.display = "none", a.classList.remove("in"), o(".modal-backdrop").forEach((function(e) {
+        if (!s || !s.querySelector("form")) {
+          if (!requested && window.SITE_MEMBER && SITE_MEMBER.editProfile) {
+            requested = true;
+            SITE_MEMBER.editProfile(btoa(SFUI.checkoutProfile && SFUI.checkoutProfile.returnTo() || "/shop_mypage/?sf=profile"));
+          }
+          if (!requested || !observer) { clearTimeout(retry); retry = setTimeout(loadForm, 100); }
+          return;
+        }
+        stop();
+        readSummary(s);
+        e.innerHTML = "", e.appendChild(s), n.classList.remove("r2-prof-wait"), a.style.display = "none", a.classList.remove("in"), o(".modal-backdrop").forEach((function(e) {
           e.remove();
         })), document.body.classList.remove("modal-open"), document.body.style.paddingRight = "", 
         [ 0, 300, 1e3, 2500 ].forEach((function(e) {
@@ -752,7 +789,12 @@
             e.parentNode.insertBefore(a, e);
           }
         }
-      }();
+      }
+      if (window.MutationObserver) {
+        observer = new MutationObserver(loadForm);
+        observer.observe(document.body, { childList: true, subtree: true });
+      }
+      loadForm();
     }
   })), SFUI.register("r2Help", (function() {
     if (/^\/help/.test(t) && !r.get("bmode")) {
