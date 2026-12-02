@@ -183,7 +183,7 @@
     grid-template-columns:repeat(2,minmax(0,1fr));
     gap:20px 12px!important;
   }
-  html:root body [data-sf-rooms] .sf-room-card:not(#sf-tab) {
+  html:root body [data-sf-rooms] .sf-room-card:not([hidden]):not(#sf-tab) {
     display:flex!important;
     flex-direction:column;
     gap:8px;

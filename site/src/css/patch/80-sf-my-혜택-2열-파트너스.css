@@ -245,7 +245,7 @@ html.sf-pt-on body .table-wrap > .bg-brand {
     grid-template-columns:repeat(2,minmax(0,1fr));
     gap:20px 12px!important;
   }
-  html:root body [data-sf-rooms] .sf-room-card {
+  html:root body [data-sf-rooms] .sf-room-card:not([hidden]) {
     display:flex!important;
     flex-direction:column;
     gap:8px;
