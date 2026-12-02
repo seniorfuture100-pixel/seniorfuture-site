@@ -1,0 +1,12 @@
+@media (max-width:767.98px) {
+  :root body main.sf-biz section[aria-labelledby="biz-hero"] {
+    padding-top:36px!important;
+    padding-bottom:44px!important;
+  }
+  :root body main.sf-biz .sf-hero-grid {row-gap:0!important}
+  :root body main.sf-biz .sf-hero-grid .r2-eyebrow {margin-block:0 12px!important}
+  :root body main.sf-biz #biz-hero {margin-block:0!important}
+  :root body main.sf-biz .sf-hero-grid .sf-lead {margin-block:18px 0!important}
+  :root body main.sf-biz .sf-hero-grid .r2-float {margin-block:26px 0!important}
+  :root body main.sf-biz .sf-hero-grid .sf-row {margin-block:22px 0!important}
+}

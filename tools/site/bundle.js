@@ -42,6 +42,7 @@ function widgetCss(block) {
     const tag = st ? ' data-sf-stage' : '';
     return [
       st ? '' : '<script id="sf-stage">' + stage + '</script>',
+      '<style id="sf-business-hero-css"' + tag + '>' + rd('blocks/business-hero.css') + '</style>',
       '<style id="sf-home-live-css"' + tag + '>' + homeLive + '</style>',
       // 하단 파싱을 기다리며 첫 화면까지 막지 않고 공통 파일을 먼저 받아요.
       '<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>',
