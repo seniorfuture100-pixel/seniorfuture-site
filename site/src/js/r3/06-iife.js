@@ -23,6 +23,11 @@
     if (!course && !checkout) return;
     var key = 'sf-checkout-preview', item, panel, style, expiry, observer;
     function mobile() { return window.matchMedia('(max-width:767px)').matches; }
+    function visibleNotice() {
+      return Array.prototype.some.call(document.querySelectorAll('.modal.in, [aria-modal=true], #oms-shop-payment [role=alert]'), function (el) {
+        return !el.closest('[hidden], [aria-hidden=true]') && el.getClientRects().length && getComputedStyle(el).visibility === 'visible';
+      });
+    }
     function discard() {
       clearTimeout(expiry);
       if (observer) observer.disconnect();
@@ -67,7 +72,7 @@
       expiry = setTimeout(discard, checkout ? 8000 : 4000);
       if (!checkout) {
         observer = new MutationObserver(function () {
-          if (document.querySelector('.modal.in, [aria-modal=true]:not([hidden])')) discard();
+          if (visibleNotice()) discard();
         });
         observer.observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['aria-modal']});
       }
@@ -77,7 +82,7 @@
       var root = document.getElementById('oms-shop-payment');
       var card = root && root.querySelector('.r3pay-card[data-product-id]');
       if (!card) {
-        if (document.querySelector('[aria-modal=true], .modal.in, #oms-shop-payment [role=alert]')) discard();
+        if (visibleNotice()) discard();
         return;
       }
       var img = card.querySelector('.r3pay-card__thumb img');
@@ -123,7 +128,8 @@
       if (item && document.documentElement.classList.contains('r3-noopt') && !document.querySelector('.shop-content.use-regularly')) show();
     }, true);
     if (window.navigation) window.navigation.addEventListener('navigate', function (event) {
-      if (item && /^\/shop_payment\/?$/.test(new URL(event.destination.url).pathname)) show();
+      var dest = new URL(event.destination.url);
+      if (item && dest.origin === location.origin && /^\/shop_payment\/?$/.test(dest.pathname)) show();
     });
     window.addEventListener('pagehide', function () {
       try {
