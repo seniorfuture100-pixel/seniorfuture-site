@@ -2,6 +2,20 @@
 /* SFUI core — 모든 기능 파일 맨 위에 같은 코드가 들어있어요(한 번만 실행됨) */
 (function (w, d) {
   if (w.SFUI) return;
+  // (12/4) 카카오톡 안 브라우저: 아임웹 카카오 자동 로그인이 끝나기 전엔 목록 받기(fetch)가 카카오로 돌려보내져 막혀요(홈 강의·라이브 빈칸)
+  //   → 막히면 같은 주소를 no-cors 로 한 번 받아 자동 로그인 단계를 끝낸 뒤 다시 받아요
+  if (/KAKAOTALK/i.test(w.navigator.userAgent) && w.fetch) (function (F) {
+    var hs;
+    w.fetch = function (u, o) {
+      var a = arguments;
+      return F.apply(w, a).catch(function (e) {
+        var s = typeof u === 'string' ? u : (u && u.url) || '';
+        if ((e && e.name === 'AbortError') || (o && ((o.method && o.method !== 'GET') || o.mode === 'no-cors')) || (/^https?:/.test(s) && s.indexOf(w.location.origin) !== 0)) throw e;
+        hs = hs || F.call(w, s, { mode: 'no-cors', credentials: 'include' }).catch(function () {});
+        return hs.then(function () { return F.apply(w, a); });
+      });
+    };
+  })(w.fetch);
   // (10/31) 새 버전이 배포되면 이 탭의 임시 저장본(주문·강의실·전문가 목록 등)을 비워 바뀐 코드로 새로 받아요. 추천 코드·시험 모드 값은 그대로
   try {
     var S = w.sessionStorage, V = w.SF_VER;
