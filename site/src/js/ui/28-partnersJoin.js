@@ -16,7 +16,8 @@
     if (!/^\/partners\/?$/.test(location.pathname)) return true;
     var offer = document.querySelector('.sf-pt');
     var copy = (window.SF_SITE || {}).partnerOfferCopy;
-    if (offer && copy && !offer.__sfPartnerOffer) {
+    // (12/4) 새 위젯(적립금·나 10%·친구 5% 문구, .pt3-pop__btns 있음)에는 예전 덮어쓰기 문구를 붙이지 않아요 — 게시 전 옛 위젯에만
+    if (offer && copy && !offer.__sfPartnerOffer && !offer.querySelector(".pt3-pop__btns")) {
       offer.__sfPartnerOffer = 1;
       copy.forEach(function (item) {
         var el = offer.querySelector(item[0]);
