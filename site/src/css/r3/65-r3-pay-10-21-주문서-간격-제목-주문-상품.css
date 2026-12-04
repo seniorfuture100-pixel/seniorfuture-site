@@ -146,9 +146,10 @@ html.r3pay-on body .r3pay-bsum .r3pay-bsum__edit:hover { border-color:#9CA3AF!im
 html.r3pay-on body .r3pay-box--buyer .r3pay-bsave { display:block; width:100%; height:48px; margin-top:16px; border:0; border-radius:8px; background:#1F2937; color:#fff; font:600 16px/1 var(--sf-font); cursor:pointer; }
 html.r3pay-on body .r3pay-box--buyer .r3pay-bsave:focus-visible { outline:2px solid #EA580C; outline-offset:3px; }
 html.r3pay-on body .r3pay-box--buyer.r3pay-bsaved form { display:none!important; }
+/* (12/4) 쿠폰: 아임웹이 쿠폰 칸을 코드 입력 form 으로 바꿔 적립금 form 과 같은 꾸밈을 써요 */
 /* 입력칸 공통 */
 html.r3pay-on body .r3pay-w--coupon label { display:block!important; width:100%!important; }
-html.r3pay-on body :is(.r3pay-w--coupon label>button,.r3pay-w--point form>div),
+html.r3pay-on body :is(.r3pay-w--coupon label>button,.r3pay-w--point form>div,.r3pay-w--coupon form>div),
 html.r3pay-on body .r3pay-box--extra input {
   display:flex!important;
   align-items:center;
@@ -169,14 +170,14 @@ html.r3pay-on body .r3pay-w--coupon label>button { padding-right:44px!important;
 html.r3pay-on body .r3pay-w--coupon label>button * { font:inherit!important; color:inherit!important; }
 html.r3pay-on body .r3pay-w--coupon label>button svg { position:absolute; right:16px; top:50%; transform:translateY(-50%); width:20px!important; height:20px!important; }
 html.r3pay-on body .r3pay-w--coupon label>button.is-empty { color:#9CA3AF!important; cursor:default; }
-html.r3pay-on body .r3pay-w--point form {
+html.r3pay-on body :is(.r3pay-w--point,.r3pay-w--coupon) form {
   display:flex!important;
   align-items:stretch!important;
   gap:8px!important;
   margin:0!important;
 }
-html.r3pay-on body .r3pay-w--point form>div { flex:1 1 auto; min-width:0; }
-html.r3pay-on body .r3pay-w--point form input {
+html.r3pay-on body :is(.r3pay-w--point,.r3pay-w--coupon) form>div { flex:1 1 auto; min-width:0; }
+html.r3pay-on body :is(.r3pay-w--point,.r3pay-w--coupon) form input {
   width:100%!important;
   height:100%!important;
   margin:0!important;
@@ -188,8 +189,8 @@ html.r3pay-on body .r3pay-w--point form input {
   font:400 16px/1.4 var(--sf-font)!important;
   text-align:left!important;
 }
-html.r3pay-on body .r3pay-w--point form input::placeholder { color:#9CA3AF; }
-html.r3pay-on body .r3pay-w--point form>button {
+html.r3pay-on body :is(.r3pay-w--point,.r3pay-w--coupon) form input::placeholder { color:#9CA3AF; }
+html.r3pay-on body :is(.r3pay-w--point,.r3pay-w--coupon) form>button {
   flex:none;
   height:50px!important;
   min-width:96px;
@@ -202,19 +203,19 @@ html.r3pay-on body .r3pay-w--point form>button {
   font:600 16px/1 var(--sf-font)!important;
   cursor:pointer;
 }
-html.r3pay-on body .r3pay-w--point form>button:hover { border-color:#9CA3AF!important; }
+html.r3pay-on body :is(.r3pay-w--point,.r3pay-w--coupon) form>button:hover { border-color:#9CA3AF!important; }
 /* 누르거나 입력 중 — 또렷한 테두리 */
 /* 누르거나 입력 중: 띠(테두리 바깥 선) 없이 테두리만 진하게 — 바로 입력 */
-html.r3pay-on body :is(.r3pay-w--coupon label>button,.r3pay-w--point form>div):focus-within,
-html.r3pay-on body :is(.r3pay-w--coupon label>button,.r3pay-w--point form>div):focus-visible,
+html.r3pay-on body :is(.r3pay-w--coupon label>button,.r3pay-w--point form>div,.r3pay-w--coupon form>div):focus-within,
+html.r3pay-on body :is(.r3pay-w--coupon label>button,.r3pay-w--point form>div,.r3pay-w--coupon form>div):focus-visible,
 html.r3pay-on body .r3pay-box--extra input:focus,
-html.r3pay-on body .r3pay-w--point form>button:focus-visible {
+html.r3pay-on body :is(.r3pay-w--point,.r3pay-w--coupon) form>button:focus-visible {
   border-color:#111827!important;
 }
-html.r3pay-on body :is(.r3pay-w--coupon label>button,.r3pay-w--point form>div),
-html.r3pay-on body :is(.r3pay-w--coupon label>button,.r3pay-w--point form>div) *,
-html.r3pay-on body .r3pay-w--point form input,
-html.r3pay-on body .r3pay-w--point form>button,
+html.r3pay-on body :is(.r3pay-w--coupon label>button,.r3pay-w--point form>div,.r3pay-w--coupon form>div),
+html.r3pay-on body :is(.r3pay-w--coupon label>button,.r3pay-w--point form>div,.r3pay-w--coupon form>div) *,
+html.r3pay-on body :is(.r3pay-w--point,.r3pay-w--coupon) form input,
+html.r3pay-on body :is(.r3pay-w--point,.r3pay-w--coupon) form>button,
 html.r3pay-on body .r3pay-box--extra input,
 html.r3pay-on body .r3pay-w--coupon label {
   outline:0!important;
