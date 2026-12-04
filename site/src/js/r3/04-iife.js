@@ -1700,7 +1700,10 @@
           a("*", t).forEach((function(x) {
             if (q.contains(x) || x.children.length || !/(위시리스트|찜).*없|없습니다/.test(x.textContent)) return;
             var z = x.closest("p, div, li, td, tr");
-            (z && !z.contains(q) && t.contains(z) && z !== t ? z : x).classList.add("r3-wish-src");
+            z = z && !z.contains(q) && t.contains(z) && z !== t ? z : x;
+            // (12/4 사장님) 글을 감싼 빈 상자(padding 70px)가 남아 제목과 빈 카드 사이가 200px 벌어졌어요 → 그 글만 든 상자까지 숨겨요
+            while (z.parentElement && z.parentElement !== t && z.parentElement.children.length === 1) z = z.parentElement;
+            z.classList.add("r3-wish-src");
           }));
         }
       }

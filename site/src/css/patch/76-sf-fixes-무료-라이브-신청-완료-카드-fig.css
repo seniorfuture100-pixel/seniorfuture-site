@@ -47,6 +47,11 @@ html body .sf-done p {
   font-size:16px;
   line-height:1.6;
 }
+/* (12/4 사장님) 단어 중간·'있어요.' 한 단어만 남는 줄바꿈 → 단어 단위로, 줄 길이 고르게 */
+html body .sf-done h1,html body .sf-done p {
+  word-break:keep-all;
+  text-wrap:balance;
+}
 /* (10/29) 제목이 아임웹 제목 글꼴(imweb Sans English)로 나오던 것 → 사이트 글꼴 */
 html body .sf-done h1 {
   font-family:var(--sf-font)!important;
