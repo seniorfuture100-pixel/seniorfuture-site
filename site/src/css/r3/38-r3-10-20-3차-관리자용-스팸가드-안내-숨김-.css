@@ -49,6 +49,8 @@
 }
 :root .sf-rw-done,
 :root .sf-rw-done *,
+:root .sf-rw-login,
+:root .sf-rw-login *,
 :root body #doz_header_wrap .sf-hd-search,
 :root body #doz_header_wrap .sf-hd-search * {
   font-family:var(--sf-font)!important;

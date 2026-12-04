@@ -7,8 +7,8 @@
 :root body .sf-myp-code b{display:block;margin-top:2px;color:#191f28;font-size:20px;font-weight:800;letter-spacing:.04em}
 :root body .sf-myp-code p{margin:0;flex:1;color:#4e5968;font-size:14px;line-height:1.6}
 :root body .sf-myp-code em{color:#e8590c;font-style:normal;font-weight:800}
-:root body .sf-myp-flt{display:flex;gap:8px;margin:18px 0 12px}
-:root body .sf-myp-flt select{min-width:220px;height:42px;padding:0 12px;border:1px solid #e5e8eb;border-radius:10px;background:#fff;color:#333d4b;font-size:14px}
+:root body .sf-myp-flt{display:flex;gap:8px;margin:20px 0 16px}
+:root body .sf-myp-flt select{min-width:220px;height:48px;padding:0 44px 0 16px;border:1px solid #e5e8eb;border-radius:12px;background:#fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23333d4b%27 stroke-width=%272%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E") no-repeat right 16px center/18px;-webkit-appearance:none;appearance:none;color:#333d4b;font-size:14px}
 :root body .sf-myp-flt input{flex:1;min-width:0}
 :root body .sf-myp-flt select:focus,:root body .sf-myp-flt input:focus{outline:0;border-color:#ff6a0f}
 :root body .sf-myp-wrap{border:1px solid #e5e8eb;border-radius:14px;overflow:hidden}

@@ -8,7 +8,7 @@ html.sf-rw-lock {
   justify-content:center;
   position:fixed;
   inset:0;
-  z-index:80;
+  z-index:10000;
   display:flex;
   padding:16px;
   font-family:var(--sf-font);

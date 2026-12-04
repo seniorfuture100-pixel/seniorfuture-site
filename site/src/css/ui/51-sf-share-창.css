@@ -36,3 +36,23 @@
   background:#03c75a;
   color:#fff;
 }
+/* (12/4 사장님) 로그인 창도 '링크 복사' 창처럼 가운데 정렬 · 제목 굵게 */
+:root .sf-rw-login {
+  text-align:center;
+}
+:root .sf-rw-login .sf-rw-head {
+  position:relative;
+  justify-content:center;
+}
+:root .sf-rw-login h2 {
+  padding:0 40px;
+  font-weight:700;
+  letter-spacing:-.4px;
+  line-height:1.3;
+}
+:root .sf-rw-login .sf-rw-x {
+  position:absolute;
+  top:50%;
+  right:0;
+  margin:-22px -10px 0 0;
+}
