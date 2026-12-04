@@ -669,7 +669,12 @@
         /\/backpg\/join\.cm/.test(String(url)) && this.addEventListener("load", (function() {
           var j = null;
           try { j = JSON.parse(this.responseText); } catch (x) {}
-          SFUI.__joinDone && SFUI.__joinDone(j);
+          if (SFUI.__joinDone) return SFUI.__joinDone(j);
+          // (12/4) 가입 창(소셜 추가정보 포함): 아임웹은 실패 이유를 그 칸(._msg)에만 적는데, 창에 없는 칸이면 아무것도 안 보여 '가입이 안 돼요'가 됐어요 → 안 보이면 안내창으로
+          if (j && j.msg && j.msg !== "SUCCESS" && !(j.code > 0)) setTimeout((function() {
+            var shown = [].some.call(document.querySelectorAll("#join_form ._item.triangle ._msg"), (function(m) { return m.offsetHeight && m.textContent.trim(); }));
+            shown || alert(j.msg);
+          }), 300);
         }));
         return xo.apply(this, arguments);
       };
