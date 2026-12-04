@@ -52,7 +52,7 @@
         });
         var note = document.createElement('p');
         note.className = 'sf-pj-note';
-        note.innerHTML = '포인트 기준은 <a href="/terms#partners" target="_blank" rel="noopener">시니어퓨처 마케팅 파트너스 약관</a>(제7조)을 따라요.';
+        note.innerHTML = '적립금 기준은 <a href="/terms#partners" target="_blank" rel="noopener">시니어퓨처 마케팅 파트너스 약관</a>(제7조)을 따라요.';
         var lab = g.querySelector('.control-label');
         if (lab && lab.nextSibling) g.insertBefore(note, lab.nextSibling); else g.appendChild(note);
         var sp = wrap.querySelector('span'); if (sp) sp.textContent = '마케팅 파트너스 이용약관 동의';

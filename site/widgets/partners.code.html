@@ -79,8 +79,10 @@
 :root body .sf-pt .pt3-pop>b{display:block;margin-top:12px;color:#191f28;font-size:18px;font-weight:800}
 :root body .sf-pt .pt3-pop p{margin:8px 0 0;color:#6b7684;font-size:13px;line-height:1.6}
 :root body .sf-pt .pt3-pop p em{color:#e8590c;font-style:normal;font-weight:800}
-:root body .sf-pt .pt3-pop__ok{display:flex;height:46px;margin-top:18px;align-items:center;justify-content:center;border-radius:12px;background:#ff6a0f;color:#fff;font-weight:700}
-:root body .sf-pt .pt3-pop__kakao{display:flex;height:40px;margin:10px auto 0;width:78%;align-items:center;justify-content:center;border-radius:999px;background:#fee500;color:#191f28;font-size:13px;font-weight:700}
+:root body .sf-pt .pt3-pop__btns{display:flex;gap:8px;margin-top:18px}
+:root body .sf-pt .pt3-pop__ok,:root body .sf-pt .pt3-pop__kakao{display:flex;flex:1 1 0;height:46px;align-items:center;justify-content:center;border-radius:12px;font-size:14px;font-weight:700;white-space:nowrap}
+:root body .sf-pt .pt3-pop__ok{background:#ff6a0f;color:#fff}
+:root body .sf-pt .pt3-pop__kakao{background:#fee500;color:#191f28}
 :root body .sf-pt .pt3-pop>u{display:inline-block;margin-top:12px;color:#6b7684;font-size:12px}
 @media (max-width:767.98px){:root body .sf-pt .pt3-pair{flex-direction:column;gap:16px}:root body .sf-pt .pt3-pd,:root body .sf-pt .pt3-pop{width:100%;box-sizing:border-box}:root body .sf-pt .pt3-pd{padding:18px}:root body .sf-pt .pt3-pd__t{font-size:16px}}
 
@@ -288,8 +290,8 @@ html:has(.pt2-hero) body{overflow-x:clip}
     <div class="pt2-bg" aria-hidden="true"><i class="pt2-rays"></i><i class="pt2-rays pt2-rays--b"></i><i class="pt2-glow"></i></div>
     <div class="sf-wrap pt2-in">
       <span class="pt2-pill">시니어퓨처 마케팅 파트너스</span>
-      <h1 id="pt-h1">누군가의 성장이,<br><em>나의 포인트</em>로</h1>
-      <p class="pt2-lead"><b>신규 고객 한정 · 첫 유료 구매 시 실결제액의 10% 적립</b>시니어퓨처 회원이라면 추천 링크를 공유하고 포인트를 받을 수 있어요.</p>
+      <h1 id="pt-h1">누군가의 성장이,<br><em>나의 적립금</em>으로</h1>
+      <p class="pt2-lead"><b>신규 고객 첫 유료 구매 · 나 10% + 친구 5% 적립금</b>시니어퓨처 회원이라면 추천 링크를 공유하고 적립금을 받을 수 있어요. 링크로 구매한 친구도 5%를 받아요.</p>
       <a class="pt2-cta" href="/course">지금 바로 시작하기</a>
       <small class="pt2-hint">신청 없이, 로그인한 회원이면 누구나 바로 내 추천 링크를 받을 수 있어요</small>
     </div>
@@ -297,17 +299,17 @@ html:has(.pt2-hero) body{overflow-x:clip}
   <section class="pt2-statwrap" aria-label="파트너스 한눈에 보기">
     <div class="sf-wrap">
       <ul class="pt2-stats">
-        <li><b>10%</b><span>신규 고객 첫 유료 구매 기준</span></li>
+        <li><b>10% + 5%</b><span>나 10% · 친구 5%</span></li>
         <li><b>신청 없이 바로</b><span>로그인하면 내 링크·코드 발급</span></li>
-        <li><b>구매확정 후</b><span>포인트로 적립</span></li>
+        <li><b>환불 기간 후</b><span>다음 달 초 적립금으로</span></li>
       </ul>
     </div>
   </section>
   <section class="pt2-story" aria-labelledby="pt-story">
     <div class="sf-wrap">
       <h2 id="pt-story">“이 강의 진짜 좋았어요!”<br>그 한마디, 해 본 적 있죠?</h2>
-      <p class="pt2-sub">그동안 고마움으로 끝났던 추천 한마디가<br>이제는 누군가의 성장이자 나의 포인트가 돼요.</p>
-      <div class="pt2-chat" data-sf-reveal role="img" aria-label="단톡방에서 내 추천 링크로 강의를 추천하자 포인트 알림이 오는 예시">
+      <p class="pt2-sub">그동안 고마움으로 끝났던 추천 한마디가<br>이제는 누군가의 성장이자 나의 적립금이 돼요.</p>
+      <div class="pt2-chat" data-sf-reveal role="img" aria-label="단톡방에서 내 추천 링크로 강의를 추천하자 적립금 알림이 오는 예시">
         <small class="pt2-room">요양 실무 단톡방</small>
         <div class="pt2-msg"><i>🐻</i><p>평가 준비하려는데 들을 만한 강의 있을까요?</p></div>
         <div class="pt2-msg is-me"><p>저 이거 듣고 인력 배치표 바로 썼어요. 실무에 바로 쓸 수 있어서 좋았어요!</p></div>
@@ -315,7 +317,7 @@ html:has(.pt2-hero) body{overflow-x:clip}
         <div class="pt2-msg"><i>🐶</i><p>와 감사합니다! 바로 신청할게요 👍</p></div>
         <div class="pt2-msg"><i>🦊</i><p>저도 링크 받아 갈게요. 좋은 정보 공유해 주셔서 감사해요.</p></div>
         <div class="pt2-msg pt2-typing"><i>🐱</i><p><span></span><span></span><span></span></p><em>여러 명이 입력 중이에요</em></div>
-        <div class="pt2-toasts"><div class="pt2-toast"><span class="pt2-ok" aria-hidden="true"></span>추천 포인트가 쌓였어요<b>확인하기</b></div><div class="pt2-toast"><span class="pt2-ok" aria-hidden="true"></span>추천 포인트가 쌓였어요<b>확인하기</b></div></div>
+        <div class="pt2-toasts"><div class="pt2-toast"><span class="pt2-ok" aria-hidden="true"></span>추천 적립금이 쌓였어요<b>확인하기</b></div><div class="pt2-toast"><span class="pt2-ok" aria-hidden="true"></span>추천 적립금이 쌓였어요<b>확인하기</b></div></div>
       </div>
     </div>
   </section>
@@ -332,11 +334,11 @@ html:has(.pt2-hero) body{overflow-x:clip}
   </section>
   <section class="pt3-sec" aria-labelledby="pt-cmp">
     <div class="sf-wrap">
-      <h2 id="pt-cmp" class="pt3-h">같은 추천이라도<br>파트너에게는 포인트로</h2>
+      <h2 id="pt-cmp" class="pt3-h">같은 추천이라도<br>파트너에게는 적립금으로</h2>
       <p class="pt3-sub">같은 강의를 추천해도 어떤 링크로 보내느냐에 따라 남는 것이 달라져요.</p>
       <div class="pt3-cmp">
-        <div class="pt3-cmp__a"><span class="pt3-radio" aria-hidden="true"></span><small>A · 일반 추천</small><b>고마움으로 끝</b><strong>0원</strong><span>추천해도 남는 포인트 없음</span></div>
-        <div class="pt3-cmp__b"><span class="pt3-radio is-on" aria-hidden="true"></span><small>B · 파트너 링크</small><b>고마움과 포인트를 함께</b><strong>결제 금액의 10%</strong><span>신규 고객의 첫 유료 구매가 확정되면 적립돼요</span></div>
+        <div class="pt3-cmp__a"><span class="pt3-radio" aria-hidden="true"></span><small>A · 일반 추천</small><b>고마움으로 끝</b><strong>0원</strong><span>추천해도 남는 적립금 없음</span></div>
+        <div class="pt3-cmp__b"><span class="pt3-radio is-on" aria-hidden="true"></span><small>B · 파트너 링크</small><b>고마움과 적립금을 함께</b><strong>결제 금액의 10%</strong><span>구매한 친구도 5% · 첫 유료 구매의 환불 기간이 지나면 적립돼요</span></div>
       </div>
       <p class="pt3-note">신규 고객은 시니어퓨처에서 유료 구매 이력이 없는 분이에요.</p>
     </div>
@@ -347,11 +349,11 @@ html:has(.pt2-hero) body{overflow-x:clip}
       <ol class="pt3-steps">
         <li><span class="pt3-step"><span class="pt3-ic pt3-ic--fill"><svg viewBox="0 0 24 24"><path fill="#ff6a0f" d="M6 2.5h12a1 1 0 0 1 1 1V21a.6.6 0 0 1-.95.5L12 17.3l-6.05 4.2A.6.6 0 0 1 5 21V3.5a1 1 0 0 1 1-1Z"/></svg></span><em>1</em></span><b>강의를 골라요</b><p>추천하고 싶은 강의 상세 페이지에서 [링크 복사]를 누르거나, 마이페이지 › 파트너스에서 강의를 골라요.</p></li>
         <li><span class="pt3-step"><span class="pt3-ic pt3-ic--fill"><svg viewBox="0 0 24 24"><path fill="#ff6a0f" d="M13.5 4.2a.8.8 0 0 1 1.3-.6l7 6.4a1 1 0 0 1 0 1.5l-7 6.4a.8.8 0 0 1-1.3-.6V14c-4.4 0-7.4 1.4-9.6 4.6-.3.4-.9.2-.9-.3C3.6 12 7 8.6 13.5 8.2Z"/></svg></span><em>2</em></span><b>링크를 공유해요</b><p>SNS, 블로그, 커뮤니티 등 평소 활동하던 곳에 자연스럽게 공유해 보세요.</p></li>
-        <li><span class="pt3-step"><span class="pt3-ic pt3-ic--fill"><svg viewBox="0 0 24 24"><path fill="#ff6a0f" d="M19.5 9.2 21 7.4a.6.6 0 0 0-.6-1l-2.6.6A8 8 0 0 0 12 5c-4.7 0-8.3 3-8.3 6.9 0 2.1 1.1 4 2.8 5.2V20a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-1.3c.5.1 1 .1 1.5.1s1 0 1.5-.1V20a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-2.7c.8-.6 1.5-1.4 1.9-2.3H21a1 1 0 0 0 1-1v-2.6a1 1 0 0 0-1-1Z"/><circle cx="16.3" cy="10.4" r="1" fill="#fff"/><path d="M9.5 7.8h3.5" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><path fill="#ff6a0f" d="M3.6 10.6a1.4 1.4 0 0 1-1.9-1.5" stroke="#ff6a0f" stroke-width="1.4" stroke-linecap="round" fill-opacity="0"/></svg></span><em>3</em></span><b>포인트가 쌓여요</b><p>신규 고객의 첫 유료 구매가 확정되면 포인트가 쌓여요.</p></li>
+        <li><span class="pt3-step"><span class="pt3-ic pt3-ic--fill"><svg viewBox="0 0 24 24"><path fill="#ff6a0f" d="M19.5 9.2 21 7.4a.6.6 0 0 0-.6-1l-2.6.6A8 8 0 0 0 12 5c-4.7 0-8.3 3-8.3 6.9 0 2.1 1.1 4 2.8 5.2V20a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-1.3c.5.1 1 .1 1.5.1s1 0 1.5-.1V20a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-2.7c.8-.6 1.5-1.4 1.9-2.3H21a1 1 0 0 0 1-1v-2.6a1 1 0 0 0-1-1Z"/><circle cx="16.3" cy="10.4" r="1" fill="#fff"/><path d="M9.5 7.8h3.5" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><path fill="#ff6a0f" d="M3.6 10.6a1.4 1.4 0 0 1-1.9-1.5" stroke="#ff6a0f" stroke-width="1.4" stroke-linecap="round" fill-opacity="0"/></svg></span><em>3</em></span><b>적립금이 쌓여요</b><p>환불 기간이 지나면 다음 달 초에 나 10%, 친구 5%가 함께 들어와요.</p></li>
       </ol>
       <div class="pt3-demo">
         <span class="pt3-demo__tag"><em>1</em>강의를 골라요</span>
-        <div class="pt3-pair"><div class="pt3-pd"><div class="pt3-pd__tags"><span class="is-best">🔥 BEST</span><span class="is-early">얼리버드</span></div><b class="pt3-pd__t">장기요양기관 운영 실무 입문: 인력·수가·평가까지 한 번에</b><div class="pt3-pd__price"><strong>290,000원</strong></div><div class="pt3-pd__btns"><span class="pt3-pd__heart">♡</span><span class="pt3-pd__buy">수강 신청하기</span></div><div class="pt3-pd__rw"><i>P</i><div><b>친구에게 추천하고 포인트 받기</b><u>어떻게 받나요? 자세히 보기 ›</u></div><span class="pt3-pd__copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>링크 복사</span></div></div><div class="pt3-pop"><span class="pt3-pop__star" aria-hidden="true">★</span><b>누군가의 성장이 나의 포인트로!</b><p>추천 링크로 첫 유료 구매를 한 신규 고객의<br>실결제액 중 <em>10%</em>를 포인트로 받아요.</p><span class="pt3-pop__ok">링크 복사 완료</span><span class="pt3-pop__kakao">💬 카카오톡으로 바로 보내기</span><u>자세히 보기</u></div></div>
+        <div class="pt3-pair"><div class="pt3-pd"><div class="pt3-pd__tags"><span class="is-best">🔥 BEST</span><span class="is-early">얼리버드</span></div><b class="pt3-pd__t">장기요양기관 운영 실무 입문: 인력·수가·평가까지 한 번에</b><div class="pt3-pd__price"><strong>290,000원</strong></div><div class="pt3-pd__btns"><span class="pt3-pd__heart">♡</span><span class="pt3-pd__buy">수강 신청하기</span></div><div class="pt3-pd__rw"><i>P</i><div><b>친구에게 추천하고 적립금 받기</b><u>어떻게 받나요? 자세히 보기 ›</u></div><span class="pt3-pd__copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>링크 복사</span></div></div><div class="pt3-pop"><span class="pt3-pop__star" aria-hidden="true">★</span><b>누군가의 성장이 나의 적립금으로!</b><p>친구가 이 링크로 강의를 결제하면<br>나는 <em>10%</em>, 친구는 <em>5%</em> 적립금을 받아요!</p><div class="pt3-pop__btns"><span class="pt3-pop__ok">링크 복사 완료</span><span class="pt3-pop__kakao">💬 카카오톡 보내기</span></div><u>자세히 보기</u></div></div>
       </div>
       <p class="pt3-note pt3-note--c">화면은 예시예요. 내 홍보 링크는 로그인 후 각 강의 상세 페이지의 [링크 복사]나 마이페이지 › 파트너스에서 받을 수 있어요.</p>
       <div class="pt3-center"><a class="pt3-btn pt3-btn--dark" href="/course">강의 고르러 가기</a></div>
@@ -372,17 +374,17 @@ html:has(.pt2-hero) body{overflow-x:clip}
     <div class="sf-wrap">
       <h2 id="pt-ben" class="pt3-h">시니어퓨처 마케팅 파트너스만의<br>혜택이에요</h2>
       <div class="pt3-ben">
-        <article class="pt3-ben__a"><small>신규 고객 한정</small><b>결제 금액 10% 적립</b><p>추천 링크·코드가 적용된 첫 유료 구매의 <strong>실결제액 10%</strong>가 적립돼요.</p>
-          <div class="pt3-ben__viz" aria-hidden="true"><div class="pt3-bar"><span>결제 금액</span></div><div class="pt3-bar is-on"><em>내 적립금</em><span>10%</span></div></div></article>
-        <article class="pt3-ben__b"><small>파트너 본인에게</small><b>포인트로 바로 수강</b><p>쌓인 포인트는 다음 강의·모임 결제에 <strong>바로</strong> 쓸 수 있어요. 평소 활동에 링크 한 줄 더해 받는 작은 혜택이에요.</p>
-          <div class="pt3-ben__viz is-dark" aria-hidden="true"><div class="pt3-coupons"><div class="pt3-coupon"><small>바로 쓰기</small><b>포인트</b><span>다음 강의·모임 결제에 사용</span></div><div class="pt3-coupon is-cash"><small>모아 쓰기</small><b>포인트</b><span>모아서 원하는 강의에 한 번에</span></div></div></div></article>
+        <article class="pt3-ben__a"><small>신규 고객 첫 구매</small><b>나 10% · 친구 5% 적립</b><p>추천 링크·코드가 적용된 첫 유료 구매의 실결제액 중 <strong>10%는 나에게, 5%는 구매한 친구에게</strong> 적립돼요.</p>
+          <div class="pt3-ben__viz" aria-hidden="true"><div class="pt3-bar"><span>결제 금액</span></div><div class="pt3-bar is-on"><em>내 적립금</em><span>10%</span></div><div class="pt3-bar is-on"><em>친구 적립금</em><span>5%</span></div></div></article>
+        <article class="pt3-ben__b"><small>파트너 본인에게</small><b>적립금으로 바로 수강</b><p>쌓인 적립금은 다음 강의·모임 결제에 <strong>바로</strong> 쓸 수 있어요. 평소 활동에 링크 한 줄 더해 받는 작은 혜택이에요.</p>
+          <div class="pt3-ben__viz is-dark" aria-hidden="true"><div class="pt3-coupons"><div class="pt3-coupon"><small>바로 쓰기</small><b>적립금</b><span>다음 강의·모임 결제에 사용</span></div><div class="pt3-coupon is-cash"><small>모아 쓰기</small><b>적립금</b><span>모아서 원하는 강의에 한 번에</span></div></div></div></article>
       </div>
     </div>
   </section>
   <section class="pt3-sec pt3-sec--cta" id="apply" aria-labelledby="pt-cta">
     <div class="sf-wrap">
       <div class="pt3-final">
-        <h2 id="pt-cta">좋은 강의를 더 많은 사람에게,<br>당신에게는 포인트로</h2>
+        <h2 id="pt-cta">좋은 강의를 더 많은 사람에게,<br>당신에게는 적립금으로</h2>
         <p>신청 없이, 로그인하면 바로 내 추천 링크를 받을 수 있어요.</p>
         <div class="pt3-final__btns"><a class="pt3-btn pt3-btn--ghost" href="#pt-steps">이용 가이드 보기</a><a class="pt3-btn pt3-btn--brand" href="/course">지금 바로 시작하기</a></div>
       </div>
@@ -392,16 +394,17 @@ html:has(.pt2-hero) body{overflow-x:clip}
     <div class="sf-wrap">
       <h2 id="pt-faq" class="pt3-h">자주 묻는 질문</h2>
       <div class="sf-pt-faq pt3-faq" data-sf-accordion data-single>
-        <div data-sf-acc-item class="is-open"><button type="button" data-sf-acc-trigger>마케팅 파트너스는 무엇인가요?</button><div data-sf-acc-panel>신규 고객이 내 추천 링크로 첫 유료 구매를 하고 구매가 확정되면, 실결제액의 10%를 포인트로 받는 프로그램이에요.</div></div>
-        <div data-sf-acc-item><button type="button" data-sf-acc-trigger>누가 참여할 수 있나요? 따로 신청해야 하나요?</button><div data-sf-acc-panel>따로 신청할 필요 없어요. 시니어퓨처 회원가입 때 이용약관에 동의한 회원이면 누구나 로그인만 하면 바로 참여할 수 있어요. 포인트는 다음 강의·모임 결제에 바로 쓸 수 있어요.</div></div>
+        <div data-sf-acc-item class="is-open"><button type="button" data-sf-acc-trigger>마케팅 파트너스는 무엇인가요?</button><div data-sf-acc-panel>신규 고객이 내 추천 링크로 첫 유료 구매를 하면, 환불 기간이 지난 뒤 나는 실결제액의 10%, 구매한 분은 5%를 적립금으로 받는 프로그램이에요.</div></div>
+        <div data-sf-acc-item><button type="button" data-sf-acc-trigger>누가 참여할 수 있나요? 따로 신청해야 하나요?</button><div data-sf-acc-panel>따로 신청할 필요 없어요. 시니어퓨처 회원가입 때 이용약관에 동의한 회원이면 누구나 로그인만 하면 바로 참여할 수 있어요. 적립금은 다음 강의·모임 결제에 바로 쓸 수 있어요.</div></div>
         <div data-sf-acc-item><button type="button" data-sf-acc-trigger>내가 들은 강의만 추천할 수 있나요?</button><div data-sf-acc-panel>아니요, 모든 유료 강의에 쓸 수 있어요. 다만 직접 들어 본 강의를 추천하면 신뢰가 더 높아요.</div></div>
-        <div data-sf-acc-item><button type="button" data-sf-acc-trigger>포인트는 언제, 어떻게 받나요?</button><div data-sf-acc-panel>수강 시작 후 환불 기간이 지나 구매가 확정되면 적립돼요. 취소·환불된 주문은 적립 대상에서 빠지며, 이미 받은 포인트는 취소될 수 있어요.</div></div>
-        <div data-sf-acc-item><button type="button" data-sf-acc-trigger>무료 라이브도 코드가 적용되나요?</button><div data-sf-acc-panel>무료 라이브는 결제 금액이 없어서 포인트가 쌓이지 않아요. 유료 강의에만 적용돼요.</div></div>
+        <div data-sf-acc-item><button type="button" data-sf-acc-trigger>적립금은 언제, 어떻게 받나요?</button><div data-sf-acc-panel>환불 기간이 지난 주문을 모아 다음 달 초에 나와 구매한 분 계정에 함께 넣어 드려요. 취소·환불된 주문은 적립되지 않아요. 구매한 분의 5%는 회원으로 구매했을 때 받을 수 있어요. 받은 적립금은 지급일로부터 6개월 안에 쓰지 않으면 사라져요.</div></div>
+        <div data-sf-acc-item><button type="button" data-sf-acc-trigger>무료 라이브도 코드가 적용되나요?</button><div data-sf-acc-panel>무료 라이브는 결제 금액이 없어서 적립금이 쌓이지 않아요. 유료 강의에만 적용돼요.</div></div>
+        <div data-sf-acc-item><button type="button" data-sf-acc-trigger>내 링크로 내가 구매해도 되나요?</button><div data-sf-acc-panel>본인 구매나 같은 분의 다른 아이디로 한 구매는 적립되지 않아요.</div></div>
       </div>
     </div>
   </section>
-  <section class="pt3-form" id="settle" aria-label="포인트 문의">
-    <div class="sf-wrap"><div class="pt3-join-head"><h2>포인트 문의</h2><p>포인트 적립·사용에 궁금한 점이 있으면 남겨 주세요. 운영팀이 확인 후 안내해 드려요.</p></div><div class="sf-form-slot" id="partners-form" data-sf-form-slot="partners-apply"></div></div>
+  <section class="pt3-form" id="settle" aria-label="적립금 문의">
+    <div class="sf-wrap"><div class="pt3-join-head"><h2>적립금 문의</h2><p>적립금 적립·사용에 궁금한 점이 있으면 남겨 주세요. 운영팀이 확인 후 안내해 드려요.</p></div><div class="sf-form-slot" id="partners-form" data-sf-form-slot="partners-apply"></div></div>
   </section>
 </main>
 </div>

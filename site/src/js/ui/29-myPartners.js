@@ -1,7 +1,7 @@
 // 원본: v1.0.28 (2026-10-25) 마이페이지 › 파트너스
 /* myPartners — 마이페이지 › 파트너스 › 링크 생성하기(?sf=partners) (왼쪽 메뉴 묶음은 r2My 가 만들어요)
    - /course 목록에서 강의를 읽어 표로(새 강의도 자동, 최신순) · 분야 선택 · 홍보 링크 복사(주소?ref=내 코드)
-   - 링크 복사는 상품 페이지 '공유하고 수익받기'와 같은 별 창(shareReward)을 띄워요
+   - 링크 복사는 상품 페이지 '공유하고 적립금 받기'와 같은 별 창(shareReward)을 띄워요
    - (10/25) 수익 내역·정산 내역 화면은 사장님 요청으로 뺐어요(지금 단계에서는 필요 없음) */
 (function () {
   if (window.__sfMyPartners) return;
@@ -49,12 +49,12 @@
     var c = cfg(), cats = SFUI.cats || [], items = SFUI.shopItems ? SFUI.shopItems() : {};
     pane.innerHTML = head() +
       // (10/31 사장님) 코드 바로 옆에 복사
-      '<div class="sf-myp-code"><div><small>내 추천 코드</small><span class="sf-myp-codev"><b>' + esc(c.code || '-') + '</b>' + (c.code ? '<button type="button" class="sf-myp-cp" data-v="' + esc(c.code) + '">복사</button>' : '') + '</span></div><p>교육 링크 뒤에 내 코드가 붙어요. 이 링크로 들어온 분이 결제하면 나는 결제 금액의 <em>' + c.rate + '%</em>, 그분은 5%를 적립금으로 받아요. 환불 기간이 지난 뒤 다음 달 초에 넣어 드려요.</p></div>' +
+      '<div class="sf-myp-code"><div><small>내 추천 코드</small><span class="sf-myp-codev"><b>' + esc(c.code || '-') + '</b>' + (c.code ? '<button type="button" class="sf-myp-cp" data-v="' + esc(c.code) + '">복사</button>' : '') + '</span></div><p>교육 링크 뒤에 내 코드가 붙어요. 이 링크로 처음 유료 강의를 구매한 분이 있으면 나는 결제 금액의 <em>' + c.rate + '%</em>, 그분은 5%를 적립금으로 받아요. 환불 기간이 지난 뒤 다음 달 초에 함께 넣어 드려요.</p></div>' +
       '<div class="sf-myp-flt"><select aria-label="분야"><option value="">전체 분야</option>' + cats.map(function (k) { return '<option value="' + k[0] + '">' + esc(k[1]) + '</option>'; }).join('') + '</select>' +
             '</div>' +
       // (10/31 사장님) 가격 · 예상 포인트를 한 칸으로(수익률은 수익 옆에) — 휴대폰에서는 표가 카드로 바뀌어요(css patch/80)
-      '<div class="sf-myp-wrap"><table class="sf-myp-tb"><thead><tr><th>교육</th><th>가격 · 예상 포인트</th><th>홍보 링크</th></tr></thead><tbody><tr><td colspan="3" class="sf-myp-msg">강의를 불러오는 중…</td></tr></tbody></table></div>' +
-      '<p class="sf-myp-note">예상 포인트는 지금 판매 가격 기준이에요. 실제 포인트는 결제 금액(쿠폰·적립금 사용 등)에 따라 달라지고, 결제가 취소·환불되면 포인트도 취소돼요.</p>';
+      '<div class="sf-myp-wrap"><table class="sf-myp-tb"><thead><tr><th>교육</th><th>가격 · 예상 적립금</th><th>홍보 링크</th></tr></thead><tbody><tr><td colspan="3" class="sf-myp-msg">강의를 불러오는 중…</td></tr></tbody></table></div>' +
+      '<p class="sf-myp-note">예상 적립금은 지금 판매 가격 기준이에요. 실제 적립금은 결제 금액(쿠폰·적립금 사용 등)에 따라 달라지고, 결제가 취소·환불되면 적립되지 않아요.</p>';
     var sel = pane.querySelector('.sf-myp-flt select'), body = pane.querySelector('tbody'), all = [];
     function draw() {
       var cat = sel.value;
@@ -64,11 +64,11 @@
         var earn = Math.floor(x.price * c.rate / 100);
         return '<tr><td><a class="sf-myp-c" href="/course/?idx=' + x.id + '">' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy">' : '<i></i>') + '<b>' + esc(x.name) + '</b></a></td>' +
           '<td class="sf-myp-pe"><span class="sf-myp-pr">' + (x.list && x.list > x.price ? '<s>' + won(x.list) + '</s>' : '') + '<span>' + won(x.price) + '</span></span>' +
-          '<span class="sf-myp-earn">예상 포인트 <strong>' + won(earn) + '</strong> <em class="sf-myp-rate">' + c.rate + '%</em></span></td>' +
+          '<span class="sf-myp-earn">예상 적립금 <strong>' + won(earn) + '</strong> <em class="sf-myp-rate">' + c.rate + '%</em></span></td>' +
           '<td><button type="button" class="sf-myp-lk" data-id="' + x.id + '" data-title="' + esc(x.name) + '" aria-label="' + esc(x.name) + ' 홍보 링크 복사">' + LINK + '<span>링크 복사</span></button></td></tr>';
       }).join('') : '<tr><td colspan="3" class="sf-myp-msg">' + (all.length ? '조건에 맞는 교육이 없어요' : '아직 추천할 수 있는 교육이 없어요') + '</td></tr>';
     }
-    loadCourses().then(function (l) { all = l; draw(); }, function () { body.innerHTML = '<tr><td colspan="3" class="sf-myp-msg">교육 목록을 불러오지 못했어요. <a href="/course">교육 페이지</a>에서 강의를 골라 [공유하고 포인트 받기]를 눌러 주세요.</td></tr>'; });
+    loadCourses().then(function (l) { all = l; draw(); }, function () { body.innerHTML = '<tr><td colspan="3" class="sf-myp-msg">교육 목록을 불러오지 못했어요. <a href="/course">교육 페이지</a>에서 강의를 골라 [링크 복사]를 눌러 주세요.</td></tr>'; });
     sel.addEventListener('change', draw);
     pane.addEventListener('click', function (e) {
       var cp = e.target.closest('.sf-myp-cp');
