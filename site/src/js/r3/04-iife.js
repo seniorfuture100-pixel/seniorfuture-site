@@ -1726,9 +1726,10 @@
       if (t && !t.__r3) {
         t.__r3 = 1;
         var e = n("input[name=marketing_sms_agree]", t), r = n("input[name=marketing_email_agree]", t), s = (e || r) && (e || r).closest(".input_block, .form-group");
-        s && s.classList.add("r2-hide"), a(".sns_login_form", t).forEach((function(t) {
-          t.classList.add("r2-hide");
-        }));
+        // (12/4) 소셜 로그인 연결 칸은 다시 보여요 — 같은 이메일로 이미 가입한 회원이 카카오를 연결할 곳이 이것뿐이에요(숨기면 카카오 가입이 '아이디 정보가 올바르지 않습니다'로 막혀요)
+        s && s.classList.add("r2-hide");
+        var sb = n("._join_btn", t), sg = sb && sb.closest(".input_block, .form-group"), sn = n(".sns_login_form", t);
+        sg && sn && sg.parentNode === sn.parentNode && sg.parentNode.insertBefore(sn, sg); // 저장 단추 아래에 떨어져 있던 것을 위로
         var i = n(".r2-noti input.r2-switch", t);
         if (i && (e || r)) !!(e && e.checked || r && r.checked) && !i.checked && (i.checked = !0, 
         i.dispatchEvent(new Event("change"))), i.setAttribute("aria-checked", String(i.checked)), 
