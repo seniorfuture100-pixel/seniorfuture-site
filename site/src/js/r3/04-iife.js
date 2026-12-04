@@ -1300,6 +1300,12 @@
       !function e() {
         var r = n(".shop-content.mypage .col-md-10");
         if (r) {
+          // (12/4 사장님) 아임웹 주문 상세가 새 화면(제목 '주문 상세 내역' 없음)으로 바뀌어 아래 꾸밈이 안 붙어요 → '방문수령 정보' 칸만은 따로 숨겨요(교육 상품이라 받을 곳 없음)
+          if (!r.sfPickup) {
+            r.sfPickup = 1;
+            var hp = function() { [].forEach.call(r.querySelectorAll("section"), (function(x) { x.style.display !== "none" && /^방문수령\s*정보/.test((x.textContent || "").trim()) && (x.style.display = "none"); })); };
+            hp(); new MutationObserver(hp).observe(r, { childList: !0, subtree: !0 });
+          }
           // (10/31) 높이로 고르면 쿠폰·적립금 같은 다른 칸을 잘못 잡아 주문 상세가 꾸며지지 않을 때가 있었어요 → '주문 상세 내역' 제목이 든 칸으로
           var s = [].filter.call(r.children, (function(t) {
             return !/r2-my-|sf-my-/.test(t.className || "") && /주문\s*상세\s*내역/.test(t.textContent || "");
