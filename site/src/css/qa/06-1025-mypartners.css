@@ -55,4 +55,5 @@
   :root body .sf-myp-earn strong{color:#e8590c}
   :root body .sf-myp-tb td:last-child{grid-column:2;grid-row:2/4;align-self:center}
   :root body .sf-myp-pr s{display:inline;margin-right:6px}
+  :root body .sf-myp-lb{display:inline;margin-right:6px;color:#6b7280;font-size:13px;font-weight:400}
 }
