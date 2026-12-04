@@ -88,7 +88,9 @@
       if (!card || !document.documentElement.classList.contains('sf-pay-ready')) return; // 주문서 꾸밈이 다 끝난 뒤에 걷어요
       var img = card.querySelector('.r3pay-card__thumb img');
       if (card.getAttribute('data-product-id') !== item.id) { discard(); return; }
-      if (window.SFUI && SFUI.checkoutProfile && SFUI.checkoutProfile.pendingBuyer &&
+      // 주문자 칸이 있고 미리 받은 값이 아직 유효할 때만 채워질 때까지 기다려요(칸이 없는 주문서는 8초 내내 덮여 있었어요 — 12/4)
+      var pb = window.SFUI && SFUI.checkoutProfile && SFUI.checkoutProfile.pendingBuyer;
+      if (pb && Date.now() <= pb.expires && root.querySelector('.r3pay-box--buyer') &&
           !root.querySelector('.r3pay-box--buyer[data-sf-buyer-ready]')) return;
       if (!img || img.complete) discard();
     }
