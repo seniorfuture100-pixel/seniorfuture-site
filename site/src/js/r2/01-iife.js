@@ -728,6 +728,13 @@
             n.classList.remove("modal-scroll-control");
           }), e);
         }));
+        // (12/4) 카카오 연결 등으로 돌아오면 아임웹이 '정보 수정' 창을 한 번 더 띄워요 → 폼은 이미 여기 있으니 빈 창·회색 막을 걷어요(전엔 화면 전체가 눌리지 않았어요)
+        window.jQuery && !q.__sfGuard && (q.__sfGuard = 1, jQuery(document).on("shown.bs.modal", "#cocoaModal", (function() {
+          if (!this.classList.contains("modal_site_join") || !document.querySelector(".r2-prof form")) return;
+          o("article.modal_article", this).forEach((function(e) { e.remove(); })); // 같은 id(#join_form) 폼이 두 개가 되지 않게
+          this.style.display = "none", this.classList.remove("in"), o(".modal-backdrop").forEach((function(e) { e.remove(); }));
+          document.body.classList.remove("modal-open"), document.body.style.paddingRight = "", n.classList.remove("modal-scroll-control");
+        })));
         var c = s.querySelector("form");
         if (c) {
           var l = O("input[name=uid]"), d = (O("input[name=passwd_org]"), O("#join_name")), f = O("#join_callnum");
