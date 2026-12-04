@@ -85,7 +85,7 @@
       if (visibleNotice()) { discard(); return; }
       var root = document.getElementById('oms-shop-payment');
       var card = root && root.querySelector('.r3pay-card[data-product-id]');
-      if (!card) return;
+      if (!card || !document.documentElement.classList.contains('sf-pay-ready')) return; // 주문서 꾸밈이 다 끝난 뒤에 걷어요
       var img = card.querySelector('.r3pay-card__thumb img');
       if (card.getAttribute('data-product-id') !== item.id) { discard(); return; }
       if (window.SFUI && SFUI.checkoutProfile && SFUI.checkoutProfile.pendingBuyer &&
@@ -111,7 +111,7 @@
       show();
       observer = new MutationObserver(checkOrder);
       observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true,
-        attributeFilter: ['data-sf-buyer-ready', 'aria-modal'] });
+        attributeFilter: ['data-sf-buyer-ready', 'aria-modal', 'class'] });
       document.addEventListener('load', checkOrder, true);
       document.addEventListener('error', checkOrder, true);
       checkOrder();

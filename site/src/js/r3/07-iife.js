@@ -382,6 +382,7 @@
     [sub].concat(mobile).forEach(function (button) { setPayAction(button, label); });
     // 완료 화면(patch/25)이 '무료'를 쓸지 정하도록 적어 둬요
     try { sessionStorage.setItem('sf-pay-free', prod0 ? '1' : '0'); } catch (x) {}
+    document.documentElement.classList.add('sf-pay-ready'); // 꾸밈 끝 — early.js 가 이때까지 원본을 숨겨요
   }
 
   // (10/27) 쿠폰·적립금 — 아임웹 주문서 기본 기능(쿠폰 선택 창·포인트 입력)을 그대로 쓰고 모양·순서·문구만 정리해요.
