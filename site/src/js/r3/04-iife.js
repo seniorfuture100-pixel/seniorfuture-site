@@ -147,7 +147,7 @@
           t.classList.add("r3-rsh");
           var a = n(".sf-pv-share__btn", t);
           a && (a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.5a4 4 0 0 0 5.7.3l3-3a4 4 0 0 0-5.7-5.6l-1.2 1.1"/><path d="M14 10.5a4 4 0 0 0-5.7-.3l-3 3a4 4 0 0 0 5.7 5.6l1.1-1.1"/></svg><span>링크 복사</span>', 
-          a.setAttribute("aria-label", "내 추천 링크 복사")), e.className = "r3-rsh__t", e.innerHTML = '<i class="r3-rsh__coin" aria-hidden="true">P</i><div><strong>친구에게 추천하고 포인트 받기</strong><a class="r3-rsh__more" href="/partners">어떻게 받나요? 자세히 보기 ›</a></div>';
+          a.setAttribute("aria-label", "내 추천 링크 복사")), e.className = "r3-rsh__t", e.innerHTML = '<i class="r3-rsh__coin" aria-hidden="true">P</i><div><strong>친구에게 추천하고 적립금 받기</strong><a class="r3-rsh__more" href="/partners">어떻게 받나요? 자세히 보기 ›</a></div>';
         }
       }
     }));
@@ -1584,7 +1584,9 @@
       var i = n(".sf-rw-ok", t);
       i && (i.textContent = "링크 복사 완료");
       var o = n(".sf-rw-kakao", t);
-      o && (o.textContent = "카카오톡으로 바로 보내기");
+      o && (o.textContent = "카카오톡 보내기");
+      // (12/4 사장님) 링크 복사 완료 · 카카오톡 보내기를 한 줄에 같은 크기로
+      if (i && o) { var bw = document.createElement("div"); bw.className = "r3-rw-btns"; i.parentNode.insertBefore(bw, i); bw.appendChild(i); bw.appendChild(o); }
       var c = n(".sf-rw-guide-link", t);
       c && (c.textContent = "자세히 보기"), new MutationObserver((function() {
         t.hidden || (setTimeout(l, 0), t.classList.remove("is-pop"), t.offsetWidth, t.classList.add("is-pop"));
