@@ -466,3 +466,19 @@ html:root body .r3-ft-co a:not(#sf-x) {
   text-decoration:underline!important;
   text-underline-offset:2px;
 }
+/* (12/4 사장님) 새 아임웹 주문 상세(r3-od--v2): 휴대폰에서 카드가 화면 끝까지 붙던 것(-15px) → 여백 안으로 · 제목 왼쪽, [상태] 날짜 오른쪽 · 위 거래명세서 단추 작게 */
+html:root body .r3-od.r3-od--v2:not(#sf-x) {
+  margin-left:0!important;
+  margin-right:0!important;
+}
+html:root body .r3-od--v2 .r3-od__ohead > div:has(.r3-od__meta):not(#sf-x) {
+  order:3;
+  flex-basis:auto;
+  margin:0 0 0 auto!important;
+}
+html:root body .r3-od--v2 > .r3-od__head .r3-od__btn:not(#sf-x) {
+  min-height:34px!important;
+  height:34px;
+  padding:0 12px!important;
+  font-size:13px!important;
+}

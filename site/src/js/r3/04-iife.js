@@ -1311,7 +1311,7 @@
             return !/r2-my-|sf-my-/.test(t.className || "") && /주문\s*상세\s*내역|주문번호\s*\d/.test(t.textContent || "");
           }))[0];
           // (12/4) 새 아임웹 화면은 한 겹 더 감싸요(칸 1개 안에 머리·상품·정보) → 안쪽 칸으로
-          for (; s && 1 === s.children.length; ) s = s.children[0];
+          for (var v2 = 0; s && 1 === s.children.length; v2 = 1) s = s.children[0];
           if (!s || s.children.length < 3) t++ < 80 && setTimeout(e, 200); else {
             // (10/29) 아임웹(React)이 칸을 펼치고 접을 때 class 를 새로 써서 우리 표시가 지워져요 → 바뀔 때마다 다시 붙여요(이미 있으면 아무 변화 없음)
             // (11/2 Codex CX-r3-07) 우리가 붙이는 class 도 감시에 걸려 매 프레임 되풀이했어요 → 꾸미는 동안 감시를 잠깐 꺼요
@@ -1323,7 +1323,7 @@
             new MutationObserver((function(m, o) { !s.isConnected && (o.disconnect(), t = 0, e()); })).observe(r, { childList: !0 });
           }
           function tag() {
-            s.classList.add("r3-od");
+            s.classList.add("r3-od"), v2 && s.classList.add("r3-od--v2");
             var i = [].filter.call(s.children, (function(t, e) {
               // (10/29) 온라인 강의라 받을 곳이 없어요 → '방문수령 정보'·'배송지' 칸은 숨기고 카드 모서리 계산에서도 빼요
               if (e > 0 && /^(방문수령|배송지)/.test((t.textContent || "").replace(/\s+/g, " ").trim())) return t.classList.add("r3-od__hide"), !1;
