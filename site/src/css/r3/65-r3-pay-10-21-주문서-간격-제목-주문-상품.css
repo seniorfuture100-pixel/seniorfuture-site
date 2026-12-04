@@ -495,8 +495,15 @@ html.r3pay-on body .r3pay-right .r3pay-box header ~ div > div > div + div > span
 .sf-contact-complete .sf-contact-error { color:#B91C1C!important; }
 .sf-contact-complete .r2-prof { max-width:620px; margin-left:auto; margin-right:auto; }
 .sf-contact-complete .sf-contact-password:not(.r2-hide) { display:block!important; }
-html.r3pay-on body .r3pay-profile-link { margin:12px 0 0; color:#4B5563; font-size:14px; line-height:1.5; }
+html.r3pay-on body .r3pay-profile-link { margin:8px 0 0; color:#4B5563; font-size:14px; line-height:1.5; }
 html.r3pay-on body .r3pay-profile-link a { display:inline-flex; align-items:center; min-height:44px; color:#1F2937; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
-html.r3pay-on body .r3pay-bnote { margin:0 0 16px; color:#4B5563; font-size:14px; line-height:1.5; }
-html.r3pay-on body .r3pay-btoggle { margin:0 0 8px!important; }
+html.r3pay-on body .r3pay-bnote { margin:0 0 20px; color:#4B5563; font-size:14px; line-height:1.5; }
 html.r3pay-on body .r3pay-btoggle span { font:700 21px/1.4 var(--sf-font)!important; color:#111827!important; }
+/* (12/4 사장님) 구매자 정보: 접기 없이 늘 펼침 · 내용은 회색 상자 안에 */
+html.r3pay-on body .r3pay-btoggle { margin:0 0 6px!important; padding:0!important; pointer-events:none; cursor:default; }
+html.r3pay-on body .r3pay-btoggle>span:not(:first-child) { display:none!important; }
+html.r3pay-on body .r3pay-box--buyer>div[id] { display:block!important; height:auto!important; overflow:visible!important; padding:20px!important; border-radius:12px; background:#F7F8FA; }
+html.r3pay-on body .r3pay-box--buyer>div[id]>div:not(form) { display:grid!important; gap:12px!important; margin:0!important; padding:0!important; }
+html.r3pay-on body .r3pay-box--buyer>div[id]>div:not(form)>div { display:grid!important; grid-template-columns:72px 1fr; gap:12px; align-items:start; margin:0!important; padding:0!important; }
+html.r3pay-on body .r3pay-box--buyer>div[id]>div:not(form)>div>span { font:400 16px/1.5 var(--sf-font)!important; color:#111827!important; word-break:break-all; }
+html.r3pay-on body .r3pay-box--buyer>div[id]>div:not(form)>div>span:first-child { color:#6B7280!important; }
