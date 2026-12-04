@@ -14,26 +14,18 @@
   gap:8px;
   margin:0!important;
 }
-:root .sf-pv :is(.like_box,.sf-mwish) {
-  position:relative;
-  flex:none!important;
-  width:44px!important;
-  height:44px!important;
+:root .sf-pv .buy_btns.pc .like_box {
+  order:-1;
+  flex:0 0 58px;
+  width:58px!important;
+  height:46px!important;
   margin:0!important;
-  padding:0;
   display:inline-flex!important;
   align-items:center;
   justify-content:center;
-  border:0!important;
-  background:transparent!important;
-}
-:root .sf-pv :is(.like_box,.sf-mwish)::before {
-  content:"";
-  position:absolute;
-  inset:4px;
-  border:1px solid var(--sf-border);
-  border-radius:10px;
-  pointer-events:none;
+  border:1px solid var(--sf-border)!important;
+  border-radius:12px!important;
+  background:#fff!important;
 }
 :root .sf-pv .buy_btns.pc .like_box .prod_detail_wish_count,
 :root .sf-pv-own.is-empty .shop_view_body {

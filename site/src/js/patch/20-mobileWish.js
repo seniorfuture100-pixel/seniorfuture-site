@@ -9,5 +9,5 @@ SFUI.register('mobileWish', function () {
   var sync = function () { var on = /\b(active|on)\b/.test(src.className); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? '찜 취소' : '찜하기'); };
   sync();
   b.addEventListener('click', function () { src.click(); setTimeout(sync, 900); });
-  bar.appendChild(b);
+  bar.insertBefore(b, bar.firstChild); // 하트는 왼쪽, 신청 버튼은 오른쪽(12/4 사장님: 예전 배치 유지)
 })

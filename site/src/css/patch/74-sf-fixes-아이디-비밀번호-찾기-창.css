@@ -73,13 +73,25 @@
   html.sf-pv-on body ._mobile_action_btn_wrap .pay-box>a.buy:not(.opt) {
     flex:1 1 auto!important;
     width:auto!important;
-    height:48px!important;
+    height:52px!important;
     border-radius:12px!important;
     font:700 16px/1 var(--sf-font)!important;
   }
+  html.sf-pv-on body ._mobile_action_btn_wrap .sf-mwish {
+    flex:none;
+    display:flex;
+    width:52px;
+    height:52px;
+    align-items:center;
+    justify-content:center;
+    padding:0;
+    border:1px solid var(--sf-border);
+    border-radius:12px;
+    background:#fff;
+  }
   html.sf-pv-on body ._mobile_action_btn_wrap .sf-mwish svg {
-    width:18px;
-    height:18px;
+    width:22px;
+    height:22px;
     fill:none;
     stroke:var(--sf-text);
     stroke-width:2;
