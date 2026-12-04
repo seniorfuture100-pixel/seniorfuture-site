@@ -20,7 +20,18 @@
   a && a[1].toUpperCase() !== r && SFUI.store.set(t, JSON.stringify({
     c: a[1],
     t: Date.now()
-  })), SFUI.register("referral", (function(t) {
+  }));
+  // (12/4 사장님) 코드 주인 장부: 로그인 회원의 P코드·아이디·이름을 사장님 구글 설문(→ 연결된 시트)에 기기마다 한 번 남겨요
+  //   관리자는 주문서 추천인 코드 → 시트에서 아이디 → 고객 목록 검색으로 주인을 찾아요
+  var LOG = "https://docs.google.com/forms/d/e/1FAIpQLSfdvfnWgKltyPdIp8nYY0RWbVaqK4fM5zSJzs7-e4R5jBNtcw/formResponse", LK = "sf_ref_log";
+  r && window.fetch && SFUI.store.get(LK) !== r && SFUI.checkoutProfile && SFUI.checkoutProfile.read(function(err, v) {
+    if (err || !v || !v.email) return;
+    var q = function(k, x) { return "entry." + k + "=" + encodeURIComponent(x || ""); };
+    fetch(LOG, { method: "POST", mode: "no-cors", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: [ q(1477333434, r), q(1791665608, v.email), q(701747616, v.name), q(1400005742, location.pathname) ].join("&") })
+      .then(function() { SFUI.store.set(LK, r); }).catch(function() {});
+  });
+  SFUI.register("referral", (function(t) {
     var a = (window.SF_SHARE || {}).endpoint, r = e();
     t.querySelectorAll("[data-sf-ref-report]").forEach((function(t) {
       if (SFUI.once(t, "RefReport") && a && r) {
