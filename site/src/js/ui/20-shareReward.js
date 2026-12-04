@@ -8,18 +8,16 @@
      window.SF_SHARE = {
        member: 'SF-1234',     // 로그인한 회원의 공유 코드. 비로그인이면 null
        rate: '00%',           // 적립 비율 문구
-       partners: '/partners', // 마케팅 파트너스 페이지
-       login: { kakao: '/login?provider=kakao', naver: '/login?provider=naver', google: '/login?provider=google', email: '/login' }
+       partners: '/partners'  // 마케팅 파트너스 페이지
      };
-     ※ 아임웹 소셜 로그인 주소는 사이트 설정에서 확인해 넣어요. 각 주소 뒤에 back=지금 페이지 가 붙어요.
+     ※ 소셜 로그인 주소는 창을 열 때 아임웹 로그인 화면에서 받아 와요(돌아올 주소 포함).
    카카오톡 공유는 카카오 SDK(Kakao.init 완료)가 있으면 카카오 공유, 없으면 휴대폰 공유 창, 그것도 없으면 링크 복사로 대신해요. */
 SFUI.register('shareReward', function (root) {
   var btns = root.querySelectorAll('[data-sf-reward-share]');
   if (!btns.length) return;
   function cfg() {
-    var c = window.SF_SHARE || {}, l = c.login || {};
-    if (typeof l === 'string') l = { kakao: l, naver: l, google: l, email: l };
-    return { member: c.member || null, rate: c.rate || '00%', partners: c.partners || '/partners', login: { kakao: l.kakao || '/login', naver: l.naver || '/login', google: l.google || '/login', email: l.email || '/login' } };
+    var c = window.SF_SHARE || {};
+    return { member: c.member || null, rate: c.rate || '00%', partners: c.partners || '/partners' };
   }
   // 글자 그대로 넣기(본문 텍스트용). 아임웹 공통 코드 칸이 '&amp;' 같은 문자 코드를 풀어 버려서 문자 코드를 직접 쓰지 않아요.
   function esc(s) { var t = document.createElement('div'); t.textContent = String(s); return t.innerHTML; }
@@ -38,7 +36,22 @@ SFUI.register('shareReward', function (root) {
     if (navigator.share) { navigator.share({ title: title || document.title, url: u }).catch(function () {}); return; }
     copy(u).then(function () { toast('카카오톡을 열 수 없어 링크를 복사했어요. 대화창에 붙여 넣어 주세요'); });
   }
-  function back(u) { return u + (u.indexOf('?') < 0 ? '?' : '&') + 'back=' + encodeURIComponent(location.pathname + location.search); }
+  // (12/4) 아임웹 로그인 화면은 back_url(=지금 주소 base64)을 읽어요. 예전 back= 은 무시돼 로그인 화면을 한 번 더 거쳤어요
+  function loginUrl() { return '/login?back_url=' + encodeURIComponent(btoa(unescape(encodeURIComponent(location.pathname + location.search)))); }
+  // 로그인 화면의 카카오·네이버·구글 버튼 주소(돌아올 주소가 state 에 들어 있음)를 몰래 받아 와 창 버튼에 바로 달아요 → 한 번에 소셜 로그인
+  var OAUTH = { kakao: /^https:\/\/kauth\.kakao\.com\//, naver: /^https:\/\/nid\.naver\.com\//, google: /^https:\/\/accounts\.google\.com\// };
+  function direct(u) {
+    var x = new XMLHttpRequest(); x.open('GET', u, true); x.timeout = 8000;
+    x.onload = function () {
+      if (x.status !== 200) return;
+      var doc = new DOMParser().parseFromString(x.responseText, 'text/html');
+      loginBox.querySelectorAll('[data-rw-login]').forEach(function (a) {
+        var k = a.getAttribute('data-rw-login'), src = OAUTH[k] && doc.querySelector('a.btn-' + k), h = src && src.getAttribute('href');
+        if (h && OAUTH[k].test(h)) a.href = h;
+      });
+    };
+    x.send();
+  }
 
   // 창 두 개를 한 번만 만들어 둬요
   var wrap = document.querySelector('.sf-rw');
@@ -84,15 +97,17 @@ SFUI.register('shareReward', function (root) {
     var c = cfg();
     state.opener = btn; state.title = btn.getAttribute('data-title') || document.title;
     if (!c.member) {
-      loginBox.querySelector('.sf-rw-desc').innerHTML = '로그인하면 내 추천 링크가 생겨요.<br>친구가 이 링크로 결제하면 나는 <b>' + esc(c.rate) + '</b>, 친구는 <b>5%</b>를 적립금으로 받아요.';
-      loginBox.querySelectorAll('[data-rw-login]').forEach(function (a) { a.href = back(c.login[a.getAttribute('data-rw-login')]); });
+      loginBox.querySelector('.sf-rw-desc').innerHTML = '로그인하면 내 추천 링크가 생겨요.<br>친구가 이 링크로 강의를 결제하면<br>나는 <b>' + esc(c.rate) + '</b>, 친구는 <b>5%</b> 적립금을 받아요!';
+      var lu = loginUrl();
+      loginBox.querySelectorAll('[data-rw-login]').forEach(function (a) { a.href = lu; });
+      direct(lu);
       show(loginBox, loginBox.querySelector('.sf-rw-x'));
       return;
     }
     var u = new URL(btn.getAttribute('data-url') || location.href); u.hash = ''; u.searchParams.set('ref', c.member); // 남이 준 ref는 내 코드로 바꿔요
     state.url = u.toString();
     copy(state.url).then(function () {
-      doneBox.querySelector('.sf-rw-done-p').innerHTML = '친구가 이 링크로 결제하면<br>나는 결제 금액의 ' + esc(c.rate) + ', 친구는 5%를 적립금으로 받아요.<br><small>환불 기간이 지난 뒤 다음 달 초에 함께 넣어 드려요.</small>';
+      doneBox.querySelector('.sf-rw-done-p').innerHTML = '친구가 이 링크로 강의를 결제하면<br>나는 ' + esc(c.rate) + ', 친구는 5% 적립금을 받아요!<br><small>환불 기간이 지나면 다음 달 초에 함께 넣어 드려요</small>';
       doneBox.querySelector('[data-rw-partners]').href = c.partners;
       show(doneBox, doneBox.querySelector('[data-rw-kakao]'));
     }, function () { toast('복사하지 못했어요. 주소창의 주소를 길게 눌러 복사해 주세요'); });
@@ -101,6 +116,8 @@ SFUI.register('shareReward', function (root) {
   btns.forEach(function (b) { if (SFUI.once(b, 'RewardShare')) b.addEventListener('click', function () { open(b); }); });
   if (!SFUI.once(wrap, 'RewardWrap')) return;
   wrap.addEventListener('click', function (e) {
+    var lg = e.target.closest('[data-rw-login]');
+    if (lg && lg.getAttribute('data-rw-login') !== 'email') document.cookie = 'login_lately=' + lg.getAttribute('data-rw-login') + '; path=/';
     var t = e.target.closest('[data-rw-close],[data-rw-kakao]'); if (!t) return;
     if (t.hasAttribute('data-rw-close')) return close();
     kakao(state.url, state.title);
