@@ -139,9 +139,9 @@
     if (/토스\s*페이|퀵계좌이체/.test(label)) {
       return '<span class="r3pay-toss-icon"></span>';
     }
-    // 삼성페이 공식 앱 아이콘(12/4 사장님 제공 그림, 48px·바깥 투명)
+    // 삼성페이 공식 앱 아이콘(12/4 사장님 제공 그림, 48px·바깥 투명). 안쪽 여백이 있어 다른 아이콘보다 작아 보여 28px
     if (/삼성\s*페이/.test(label)) {
-      return '<img alt="" width="24" height="24" src="https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@1b3980de01d1cc66ad058842274e81954de3874c/site/assets/pay/samsung-pay-48.png">';
+      return '<img alt="" width="28" height="28" style="width:28px;height:28px;margin:-2px" src="https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@1b3980de01d1cc66ad058842274e81954de3874c/site/assets/pay/samsung-pay-48.png">';
     }
     if (/카드/.test(label)) {
       return '<span class="r3pay-card-icon"></span>';
