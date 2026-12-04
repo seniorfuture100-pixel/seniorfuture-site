@@ -11,8 +11,10 @@
   // ② 상품 목록 자리: 꾸밈 전엔 투명하게
   var st = d.createElement('style'); st.id = 'sf-early-css';
   st.textContent = 'html:not(.sf-shop-free) div.js-custom-widget-container:not([data-sf-shop]){visibility:hidden!important}';
-  // Keep the native product layout hidden until its replacement is ready on mobile.
-  st.textContent += '@media(max-width:767px){html:not(.sf-pv-on):not(.sf-product-fallback) body.shop_view .goods_wrapper,html:not(.sf-pv-on):not(.sf-product-fallback) body.shop_view .detail_detail_wrap{visibility:hidden!important}}';
+  // 상품 상세 원본은 꾸민 화면이 준비될 때까지 숨겨요 — (12/4 사장님) PC 에서도 뒤로·앞으로 갈 때 원본이 잠깐 보였어요(전엔 휴대폰만)
+  st.textContent += 'html:not(.sf-pv-on):not(.sf-product-fallback) body.shop_view .goods_wrapper,html:not(.sf-pv-on):not(.sf-product-fallback) body.shop_view .detail_detail_wrap{visibility:hidden!important}';
+  // 결제 화면 원본도 꾸밈 틀(r3pay-grid)이 생길 때까지 숨겨요. :has 를 모르는 옛 브라우저는 이 줄만 건너뛰어요
+  st.textContent += 'html:not(.sf-pay-free) #oms-shop-payment:not(:has(.r3pay-grid))>*{visibility:hidden!important}';
   // Keep the footer anchored when payment or points history changes during loading.
   st.textContent += '.sf-oc-list,.sf-pt-list{overflow-anchor:none}';
   (d.head || html).appendChild(st);
@@ -41,6 +43,7 @@
   mo.observe(html, { childList: true, subtree: true });
   d.addEventListener('DOMContentLoaded', function () {
     if (mo) mo.disconnect();
+    setTimeout(function () { html.classList.add('sf-pay-free'); }, 4000); // 결제 꾸밈이 실패해도 4초 뒤엔 원본을 보여요
     if (!d.body || !d.body.classList.contains('shop_view') || html.classList.contains('sf-pv-on')) return;
     // The listing timeout must not reveal a product while its HTML is still arriving.
     // Restore access to the platform's product only if enhancement fails after parsing.
