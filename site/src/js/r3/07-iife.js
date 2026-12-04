@@ -33,7 +33,7 @@
     if (!$('.r3pay-profile-link', sec) && window.SFUI && SFUI.checkoutProfile) {
       var help = document.createElement('p'); help.className = 'r3pay-profile-link';
       help.appendChild(document.createTextNode('다음 신청에도 사용할 정보는 '));
-      var edit = document.createElement('a'); edit.href = SFUI.checkoutProfile.profileUrl(true); edit.textContent = '회원정보에서 수정';
+      var edit = document.createElement('a'); edit.href = '/shop_mypage/?sf=profile'; // (12/4 사장님) 따로 만든 '신청 기본 정보 수정' 화면 말고 마이페이지 프로필 수정 그대로 edit.textContent = '회원정보에서 수정';
       help.appendChild(edit); sec.appendChild(help);
     }
     if (!$('.r3pay-bnote', sec)) {
