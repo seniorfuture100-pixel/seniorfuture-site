@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+Disallow: /site_join
+Disallow: /site_join_agree
+Disallow: /shop_cart
+Disallow: /?mode*
+Disallow: /admin
+Disallow: /login
+Disallow: /classroom
+Disallow: /class-ltc
+Disallow: /shop_payment
+Disallow: /shop_mypage
+Disallow: /dialog/
+Disallow: /search
+Disallow: /*?*preview_mode
+Disallow: /*?*bmode=write
+#DaumWebMasterTool:b62a7a5be6b831abd2de44eb5cbbcf05334f7cb73ecfdca3665098ae5c3980c7:bBY3xhlFAprgQb834vQqzA==
+Sitemap: https://seniorfuture.kr/sitemap.xml
