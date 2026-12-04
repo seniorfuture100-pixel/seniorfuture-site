@@ -47,7 +47,7 @@
     if (!inputs.length) return;
     if (buyerSaved) {
       var sig = inputs.map(function (i) { return i.name + '=' + clean(i.value); }).join('|');
-      if (!mine) { mine = document.createElement('div'); mine.className = 'r3pay-bsum r3pay-bsum--mine'; sec.appendChild(mine); }
+      if (!mine) { mine = document.createElement('div'); mine.className = 'r3pay-bsum r3pay-bsum--mine'; sec.insertBefore(mine, $('.r3pay-profile-link', sec)); } // 저장 요약은 안내 링크 위(회색 상자 자리)
       if (mine.getAttribute('data-sig') !== sig) {
         mine.setAttribute('data-sig', sig);
         mine.innerHTML = inputs.map(function (i) { return '<p data-label="' + BUYER[i.name] + '">' + txt(clean(i.value)) + '</p>'; }).join('') + '<button type="button" class="r3pay-bsum__edit">수정</button>';
