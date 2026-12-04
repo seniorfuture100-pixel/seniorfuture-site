@@ -507,3 +507,4 @@ html.r3pay-on body .r3pay-box--buyer>div[id]>div:not(form) { display:grid!import
 html.r3pay-on body .r3pay-box--buyer>div[id]>div:not(form)>div { display:grid!important; grid-template-columns:72px 1fr; gap:12px; align-items:start; margin:0!important; padding:0!important; }
 html.r3pay-on body .r3pay-box--buyer>div[id]>div:not(form)>div>span { font:400 16px/1.5 var(--sf-font)!important; color:#111827!important; word-break:break-all; }
 html.r3pay-on body .r3pay-box--buyer>div[id]>div:not(form)>div>span:first-child { color:#6B7280!important; }
+html.r3pay-on body .r3pay-box--buyer button[aria-expanded]:not(.r3pay-btoggle):has(>img) { display:none!important; }
