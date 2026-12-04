@@ -279,6 +279,12 @@
       //   연락처·이메일이 비어 있으면(예전 간편 로그인 가입자 등) 아임웹 '수정'을 한 번 눌러 입력칸을 열어요 → 위 필수 확인이 채우게 해요
       var sum = $$('button', secBuy).filter(function (b) { return clean(b.textContent) === '수정'; })[0], sb = sum && sum.parentElement;
       var has = null;
+      // 새 주문서: 제목 줄(header)에 '수정'이 있고, 그 아래에 같은 제목 한 줄이 또 있어요 → 제목 줄은 꾸미지 않고 겹친 제목은 숨겨요
+      if (sb && sb.tagName === 'HEADER') {
+        var dup = sb.nextElementSibling;
+        if (dup && !$('input', dup) && clean(dup.textContent) === clean(hBuy.textContent).replace(/\s*수정$/, '')) dup.classList.add('r3pay-hide');
+        sb = null;
+      }
       if (sb && !$('input', sb)) {
         sb.classList.add('r3pay-bsum'); sum.classList.add('r3pay-bsum__edit');
         has = { n: 0, c: 0, e: 0 };
