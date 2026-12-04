@@ -109,7 +109,9 @@
     function hasState(re) { return receipt.labels.some(function (label) { return re.test(label); }); }
     var success = hasState(/^(결제|구매|승인)(가|이)?(정상적으로)?(승인|완료)(되었(습니다|어요)|됐(습니다|어요)|되었습니다|입니다)?[.!]?$/);
     var orderConfirmed = hasState(/^(주문|신청|수강신청)(이)?(정상적으로)?완료(되었(습니다|어요)|됐(습니다|어요)|입니다)?[.!]?$/);
-    if (value === 0) success = success || orderConfirmed;
+    // (12/4 사장님) 교육 상품은 '방문수령'으로 등록돼 있어 완료 화면에 결제 승인 문구 없이 '주문 완료'만 나와요 → 주문 완료를 결제 완료로 봐요
+    var pickup = hasState(/^방문수령정보$/);
+    if (value === 0 || kind !== 'order' || pickup) success = success || orderConfirmed;
     var waiting = /입금\s*(계좌|기한|은행|대기)|계좌\s*번호/.test(host.textContent) ||
       hasState(/^(?:(?:카드)?결제|주문|승인|구매)?(?:가|이)?(?:취소|실패|거절|오류|대기|처리중)(?:되었습니다|됐어요)?[.!]?$/);
     function showNative() {
@@ -143,7 +145,8 @@
       });
     }
     // 실물 주문의 배송 정보는 아임웹 영수증에 그대로 표시한다.
-    if (hasState(/^(배송지|배송지정보|배송정보|배송주소|받는분|방문수령정보)$/)) return showNative();
+    //   방문수령(교육 상품 설정)은 주소가 필요 없어 카드로 바꿔요
+    if (hasState(/^(배송지|배송지정보|배송정보|배송주소|받는분)$/)) return showNative();
     // (10/30) 0원은 '무료' — 단, 쿠폰·적립금으로 0원이 된 유료 주문은 '0원'(주문서 r3/07 이 적어 둔 값)
     /^(0\s*원|무료)$/.test(amt) && (amt = paid0 === '0' ? '0원' : '무료');
     var rows = [['주문번호', no], ['결제 금액', amt + (how && !/^무료/.test(how) ? ' · ' + how : '')]].filter(function (r) { return r[1]; });
