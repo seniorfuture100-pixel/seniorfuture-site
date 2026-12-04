@@ -496,3 +496,4 @@ html.r3pay-on body .r3pay-right .r3pay-box header ~ div > div > div + div > span
 .sf-contact-complete .sf-contact-password:not(.r2-hide) { display:block!important; }
 html.r3pay-on body .r3pay-profile-link { margin:12px 0 0; color:#4B5563; font-size:14px; line-height:1.5; }
 html.r3pay-on body .r3pay-profile-link a { display:inline-flex; align-items:center; min-height:44px; color:#1F2937; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+html.r3pay-on body .r3pay-bnote { margin:4px 0 10px; color:#4B5563; font-size:14px; line-height:1.5; }

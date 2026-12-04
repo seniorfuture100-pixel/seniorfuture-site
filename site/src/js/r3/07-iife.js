@@ -36,6 +36,11 @@
       var edit = document.createElement('a'); edit.href = SFUI.checkoutProfile.profileUrl(true); edit.textContent = '회원정보에서 수정';
       help.appendChild(edit); sec.appendChild(help);
     }
+    if (!$('.r3pay-bnote', sec)) {
+      var note = document.createElement('p'); note.className = 'r3pay-bnote';
+      note.textContent = '주문·수강 안내는 이 연락처와 이메일로 보내드려요.';
+      var top = $('header', sec); if (top && top.nextSibling) sec.insertBefore(note, top.nextSibling.nextSibling); else sec.appendChild(note);
+    }
     sec.classList.toggle('r3pay-bsaved', buyerSaved && inputs.length > 0);
     var mine = $('.r3pay-bsum--mine', sec);
     if (!buyerSaved || !inputs.length) { if (mine) mine.remove(); }
@@ -51,7 +56,7 @@
       return;
     }
     if ($('.r3pay-bsave', form)) return;
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'r3pay-bsave'; b.textContent = '이번 주문에 적용';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'r3pay-bsave'; b.textContent = '저장';
     b.addEventListener('click', function () {
       var first = null;
       buyerFields(sec).forEach(function (i) {
@@ -261,7 +266,8 @@
 
     // 주문자 정보: (11/6 사장님) 늘 보여요 — 예전엔 값이 다 채워지면 숨겨서, 회원이 '수정'을 누르면 칸이 사라졌어요
     //   입력칸마다 위에 이름표(이름·연락처·이메일 · 필수 *)를 달아요(아임웹 칸 감싸개에 data-label + CSS ::before)
-    var hBuy = hd(root, '주문자 정보'), secBuy = box(hBuy);
+    // (12/4) 새 주문서는 제목이 '구매자 정보' — 예전 '주문자 정보'만 찾아서 저장 버튼·안내가 안 붙었어요
+    var hBuy = hd(root, '주문자 정보') || hd(root, '구매자 정보'), secBuy = box(hBuy);
     if (secBuy) {
       secBuy.classList.remove('r3pay-hide'); secBuy.classList.add('r3pay-box--buyer');
       $$('blockquote', secBuy).forEach(function (q) { q.classList.add('r3pay-hide'); });
