@@ -230,6 +230,11 @@
       if (title.parentElement && title.parentElement.children.length === 1) title.parentElement.classList.add('r3pay-titlewrap');
     }
     var hProd = hd(root, '주문 상품'), hSum = hd(root, '주문 요약') || hd(root, '결제 금액');
+    // (12/4 사장님) 새 주문서의 '구매자 정보'는 접힌 채(이름 / 연락처 한 줄) 나와요 → 처음 한 번 펼쳐서 이름·연락처·이메일이 다 보이게
+    //   한 번만 눌러요(손님이 다시 접으면 그대로 둬요)
+    $$('button[aria-expanded="false"]', root).forEach(function (b) {
+      if (!b.__sfOpen && /^구매자\s*정보/.test(clean(b.textContent))) { b.__sfOpen = 1; b.click(); }
+    });
     if (!hProd) return;
     var secProd = box(hProd), left = secProd.parentElement && secProd.parentElement.parentElement;
     var flex = left && left.parentElement;
