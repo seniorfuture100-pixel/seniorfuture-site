@@ -511,6 +511,7 @@ html.r3pay-on body .r3pay-box--buyer button[aria-expanded]:not(.r3pay-btoggle):h
 html.r3pay-on body .r3pay-box--buyer>div[id]>div:not(form)>div::before { content:none!important; display:none!important; }
 /* (12/4) '수정 → 저장' 뒤: 빈 회색 상자 대신 저장 요약을 같은 회색 상자로 */
 html.r3pay-on body .r3pay-box--buyer.r3pay-bsaved>div[id] { display:none!important; }
-html.r3pay-on body .r3pay-box--buyer .r3pay-bsum--mine { gap:12px; padding:20px 76px 20px 20px!important; border-radius:12px; background:#F7F8FA; }
+html.r3pay-on body .r3pay-box--buyer .r3pay-bsum--mine { gap:12px; padding:20px!important; border-radius:12px; background:#F7F8FA; }
 html.r3pay-on body .r3pay-box--buyer .r3pay-bsum--mine>p { grid-template-columns:72px 1fr; }
 html.r3pay-on body .r3pay-box--buyer .r3pay-bsum--mine .r3pay-bsum__edit { top:16px; right:16px; }
+html.r3pay-on body .r3pay-box--buyer .r3pay-bsum--mine>p:first-child { padding-right:64px; }
