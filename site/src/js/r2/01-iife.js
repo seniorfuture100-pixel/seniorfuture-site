@@ -470,7 +470,7 @@
         var a = r.get("m2") || "", c = r.get("sf") || (a ? "" : "orders"), l = document.getElementById("mypage-summary"), f = l && (l.textContent.match(/([^\s]+)\s*님/) || [])[1] || "", u = (l && (l.textContent.match(/([\d,]+)\s*원/) || [])[1], 
         c ? "sf=" + c : "m2=" + a), p = o(".shop-content.mypage .left-menu a").filter((function(e) {
           return /탈퇴/.test(e.textContent);
-        }))[0], m = p && p.getAttribute("href") || "#", h = [ [ "학습", [ [ "나의 강의실", "/shop_mypage/?sf=room", "sf=room" ], [ "결제 내역", "/shop_mypage/?sf=orders", "sf=orders" ], [ "찜한 내역", "/shop_mypage/?m2=wish_list", "m2=wish_list" ], [ "열람 내역", "/shop_mypage/?sf=recent", "sf=recent" ] ] ], [ "파트너스", [ [ "포인트 받기", "/shop_mypage/?sf=partners", "sf=partners" ] ] ], [ "혜택", [ [ "쿠폰함", "/shop_mypage/?m2=coupon_list", "m2=coupon_list" ], [ "적립금", "/shop_mypage/?m2=point_list", "m2=point_list" ] ] ], [ "계정", [ [ "로그아웃", "/logout.cm?back_url=Lw==", "out" ], [ "회원탈퇴", m, "leave" ] ] ] ], v = [];
+        }))[0], m = p && p.getAttribute("href") || "#", h = [ [ "학습", [ [ "나의 강의실", "/shop_mypage/?sf=room", "sf=room" ], [ "결제 내역", "/shop_mypage/?sf=orders", "sf=orders" ], [ "찜한 내역", "/shop_mypage/?m2=wish_list", "m2=wish_list" ], [ "열람 내역", "/shop_mypage/?sf=recent", "sf=recent" ] ] ], [ "파트너스", [ [ "적립금 받기", "/shop_mypage/?sf=partners", "sf=partners" ] ] ], [ "혜택", [ [ "쿠폰함", "/shop_mypage/?m2=coupon_list", "m2=coupon_list" ], [ "적립금", "/shop_mypage/?m2=point_list", "m2=point_list" ] ] ], [ "계정", [ [ "로그아웃", "/logout.cm?back_url=Lw==", "out" ], [ "회원탈퇴", m, "leave" ] ] ] ], v = [];
         window.SF_PG_HIDE && (h = h.filter((function(e) { return e[0] !== "파트너스"; })));   // (11/2) PG 재심사 스위치(blocks/config.js) — 끄면 다시 보여요
         h.forEach((function(e) {
           e[1].forEach((function(e) {
@@ -494,7 +494,7 @@
         // (10/31 사장님) 휴대폰: 메뉴 5개가 두 줄로 깨져서 → 위에 쿠폰 · 적립금 · 마케팅 파트너스 3칸, 아래 메뉴 4개
         //   개수는 아임웹 요약(#mypage-summary '포인트 973,390 · 쿠폰 보유 1')에서 읽어요
         var sumT = (l && l.textContent || "").replace(/\s+/g, " "), cpN = (sumT.match(/쿠폰\s*보유\s*([\d,]+)/) || [])[1] || "0", ptN = (sumT.match(/포인트\s*([\d,]+)/) || [])[1] || "0";
-        y = '<nav class="r2-my-perks" aria-label="혜택">' + [ [ "내 쿠폰", cpN + "장", "/shop_mypage/?m2=coupon_list", "m2=coupon_list", '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M15 6v12" stroke-dasharray="2 2"/>' ], [ "적립금", ptN + "원", "/shop_mypage/?m2=point_list", "m2=point_list", '<circle cx="12" cy="12" r="9"/><path d="M10 16V8h3a2.5 2.5 0 010 5h-3"/>' ], [ "마케팅 파트너스", "포인트 받기", "/shop_mypage/?sf=partners", "sf=partners", b.link ] ].map((function(e) {
+        y = '<nav class="r2-my-perks" aria-label="혜택">' + [ [ "내 쿠폰", cpN + "장", "/shop_mypage/?m2=coupon_list", "m2=coupon_list", '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M15 6v12" stroke-dasharray="2 2"/>' ], [ "적립금", ptN + "원", "/shop_mypage/?m2=point_list", "m2=point_list", '<circle cx="12" cy="12" r="9"/><path d="M10 16V8h3a2.5 2.5 0 010 5h-3"/>' ], [ "마케팅 파트너스", "적립금 받기", "/shop_mypage/?sf=partners", "sf=partners", b.link ] ].map((function(e) {
           return '<a href="' + e[2] + '"' + (e[3] === u ? ' aria-current="page"' : "") + '><svg viewBox="0 0 24 24" aria-hidden="true">' + e[4] + "</svg><span>" + e[0] + "</span><b>" + s(e[1]) + "</b></a>";
         })).join("") + "</nav>" + y;
         // (10/31 사장님) PC 옆 메뉴는 '쿠폰함'·'적립금' 이름만(장 수·금액은 휴대폰 위 3칸에서만)
@@ -670,6 +670,16 @@
           var j = null;
           try { j = JSON.parse(this.responseText); } catch (x) {}
           if (SFUI.__joinDone) return SFUI.__joinDone(j);
+          // (12/4 사장님) 같은 이메일로 이미 가입한 회원이 카카오(카카오싱크)로 들어오면 아임웹이 '아이디 정보가 올바르지 않습니다'만 띄워요 → 할 일을 알려 줘요
+          //   이 듣기는 아임웹 응답 처리(onload)보다 먼저 불려요 → 바로 다음 알림 한 번만 바꿔 끼워요
+          if (j && /아이디 정보가 올바르지/.test(j.msg || "")) {
+            j.msg = "이미 같은 이메일로 가입된 계정이 있어요.\n\n원래 쓰던 방법(네이버·구글·이메일)으로 로그인한 뒤, 마이페이지 › 프로필 설정 맨 아래 '카카오 연결'을 눌러 주세요.\n그다음부터는 카카오로도 같은 계정에 로그인돼요.";
+            var wa = window.alert, nm = j.msg;
+            window.alert = function() { window.alert = wa; return wa.call(window, nm); };
+            setTimeout((function() { window.alert === wa || (window.alert = wa); }), 1000);
+            if (!(j.code > 0)) return void setTimeout((function() { alert(nm); }), 300);
+            return;
+          }
           // (12/4) 가입 창(소셜 추가정보 포함): 아임웹은 실패 이유를 그 칸(._msg)에만 적는데, 창에 없는 칸이면 아무것도 안 보여 '가입이 안 돼요'가 됐어요 → 안 보이면 안내창으로
           if (j && j.msg && j.msg !== "SUCCESS" && !(j.code > 0)) setTimeout((function() {
             var shown = [].some.call(document.querySelectorAll("#join_form ._item.triangle ._msg"), (function(m) { return m.offsetHeight && m.textContent.trim(); }));
