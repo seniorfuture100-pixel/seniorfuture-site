@@ -7,7 +7,6 @@
      </div> …
    </div> */
 SFUI.register('accordion', function (root) {
-  var uid = 0;
   root.querySelectorAll('[data-sf-accordion]').forEach(function (acc) {
     if (!SFUI.once(acc, 'Acc')) return;
     var single = acc.hasAttribute('data-single');
@@ -19,7 +18,7 @@ SFUI.register('accordion', function (root) {
     items.forEach(function (item) {
       var btn = item.querySelector('[data-sf-acc-trigger]'), panel = item.querySelector('[data-sf-acc-panel]');
       if (!btn || !panel) return;
-      var id = 'sf-acc-' + (++uid); panel.id = id; btn.setAttribute('aria-controls', id); btn.setAttribute('type', 'button');
+      var id = 'sf-acc-' + (SFUI._accUid = (SFUI._accUid || 0) + 1); // init 이 여러 번 돌아도 id 가 겹치지 않게 panel.id = id; btn.setAttribute('aria-controls', id); btn.setAttribute('type', 'button');
       set(item, item.classList.contains('is-open'));
       btn.addEventListener('click', function () {
         var open = !item.classList.contains('is-open');

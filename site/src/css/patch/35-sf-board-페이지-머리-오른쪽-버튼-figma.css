@@ -13,6 +13,7 @@
   font:700 15px/1 var(--sf-font);
 }
 html:has(.sf-page--review) [data-widget-type="board"] .list-style.type_grid {
+  min-height:100vh; /* (12/4 QA) 카드가 숨겨진 첫 0.25초에도 자리를 잡아 푸터가 밀리지 않게 */
   display:grid!important;
   grid-template-columns:repeat(3,minmax(0,1fr));
   gap:16px 0;
