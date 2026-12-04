@@ -1308,8 +1308,10 @@
           }
           // (10/31) 높이로 고르면 쿠폰·적립금 같은 다른 칸을 잘못 잡아 주문 상세가 꾸며지지 않을 때가 있었어요 → '주문 상세 내역' 제목이 든 칸으로
           var s = [].filter.call(r.children, (function(t) {
-            return !/r2-my-|sf-my-/.test(t.className || "") && /주문\s*상세\s*내역/.test(t.textContent || "");
+            return !/r2-my-|sf-my-/.test(t.className || "") && /주문\s*상세\s*내역|주문번호\s*\d/.test(t.textContent || "");
           }))[0];
+          // (12/4) 새 아임웹 화면은 한 겹 더 감싸요(칸 1개 안에 머리·상품·정보) → 안쪽 칸으로
+          for (; s && 1 === s.children.length; ) s = s.children[0];
           if (!s || s.children.length < 3) t++ < 80 && setTimeout(e, 200); else {
             // (10/29) 아임웹(React)이 칸을 펼치고 접을 때 class 를 새로 써서 우리 표시가 지워져요 → 바뀔 때마다 다시 붙여요(이미 있으면 아무 변화 없음)
             // (11/2 Codex CX-r3-07) 우리가 붙이는 class 도 감시에 걸려 매 프레임 되풀이했어요 → 꾸미는 동안 감시를 잠깐 꺼요
@@ -1330,14 +1332,16 @@
             i.forEach((function(t, e) {
               t.classList.add("r3-od__sec"), 0 === e && t.classList.add("is-first"), e === i.length - 1 && t.classList.add("is-last");
             })), s.children[0] && s.children[0].classList.add("r3-od__head"), a(".r3-od__sec *", s).forEach((function(t) {
-              !t.children.length && /^(주문자|배송지|결제정보|결제 정보|주문 상품|할인정보|할인 정보|환불정보|환불 정보|취소정보|취소 정보)$/.test(t.textContent.trim()) && t.classList.add("r3-od__t"); // (10/31) 할인·환불·취소 정보 제목도 18px 로 같게
+              !t.children.length && /^(주문자|배송지|결제정보|결제 정보|주문 상품|주문 상품 정보|상세 구매 정보|할인정보|할인 정보|환불정보|환불 정보|취소정보|취소 정보)$/.test(t.textContent.trim()) && t.classList.add("r3-od__t"); // (10/31) 할인·환불·취소 정보 제목도 18px 로 같게
             }));
             // (10/29) 디자인 기준에 맞춰 역할 표시 → CSS(r3/23): 제목 28px · 날짜 연한 회색 · 상태 꼬리표(주황) · 옵션 회색 · 금액 이름 회색 · 버튼 모양 통일
             a(".r3-od *", s).forEach((function(t) {
               if (t.children.length) return;
               var x = t.textContent.replace(/\s+/g, " ").trim();
               "주문 상세 내역" === x && t.classList.add("r3-od__title");
-              "상품준비" === x && t.firstChild && (t.firstChild.nodeValue = "접수 완료", x = "접수 완료"); // 다시 그려지면 아임웹 글자로 돌아가요(r3OrderWords 와 같은 말)
+              /^상품 ?준비$/.test(x) && t.firstChild && (t.firstChild.nodeValue = "접수 완료", x = "접수 완료"); // 다시 그려지면 아임웹 글자로 돌아가요(r3OrderWords 와 같은 말)
+              // (12/4) 새 화면의 '배송 1' 줄 — 교육 상품이라 배송 묶음 표시가 필요 없어요
+              /^배송 \d+$/.test(x) && t.parentElement && (t.parentElement.style.display = "none");
               /^\d{4}[-.]\d{2}[-.]\d{2}$/.test(x) && t.classList.add("r3-od__meta");
               /^(접수 완료|결제 완료|결제완료|입금 대기|입금대기|상품준비|구매 확정|구매확정|배송\S*|취소\S*|환불\S*|반품\S*|교환\S*)$/.test(x) && !t.closest("a[href*=cancel], button") && t.classList.add("r3-od__status");
               /:$/.test(x) && (t.classList.add("r3-od__opt"), t.nextElementSibling && t.nextElementSibling.classList.add("r3-od__opt"));
