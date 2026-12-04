@@ -63,7 +63,7 @@
       body.innerHTML = rows.length ? rows.map(function (x) {
         var earn = Math.floor(x.price * c.rate / 100);
         return '<tr><td><a class="sf-myp-c" href="/course/?idx=' + x.id + '">' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy">' : '<i></i>') + '<b>' + esc(x.name) + '</b></a></td>' +
-          '<td class="sf-myp-pe"><span class="sf-myp-pr">' + (x.list && x.list > x.price ? '<s>' + won(x.list) + '</s>' : '') + '<span>' + won(x.price) + '</span></span>' +
+          '<td class="sf-myp-pe"><span class="sf-myp-pr"><small class="sf-myp-lb">가격</small>' + (x.list && x.list > x.price ? '<s>' + won(x.list) + '</s>' : '') + '<span>' + won(x.price) + '</span></span>' +
           '<span class="sf-myp-earn">예상 적립금 <strong>' + won(earn) + '</strong> <em class="sf-myp-rate">' + c.rate + '%</em></span></td>' +
           '<td><button type="button" class="sf-myp-lk" data-id="' + x.id + '" data-title="' + esc(x.name) + '" aria-label="' + esc(x.name) + ' 홍보 링크 복사">' + LINK + '<span>링크 복사</span></button></td></tr>';
       }).join('') : '<tr><td colspan="3" class="sf-myp-msg">' + (all.length ? '조건에 맞는 교육이 없어요' : '아직 추천할 수 있는 교육이 없어요') + '</td></tr>';

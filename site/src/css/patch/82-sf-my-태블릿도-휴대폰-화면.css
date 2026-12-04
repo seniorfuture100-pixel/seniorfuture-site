@@ -924,6 +924,13 @@
     grid-row:2/4;
     align-self:center;
   }
+  :root body .sf-myp-pr .sf-myp-lb:not(#sf-tab) {
+    display:inline;
+    margin-right:6px;
+    color:#6b7280;
+    font-size:13px;
+    font-weight:400;
+  }
   :root body .sf-myp-pr s:not(#sf-tab) {
     display:inline;
     margin-right:6px;
