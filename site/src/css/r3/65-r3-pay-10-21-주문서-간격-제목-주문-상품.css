@@ -508,3 +508,4 @@ html.r3pay-on body .r3pay-box--buyer>div[id]>div:not(form)>div { display:grid!im
 html.r3pay-on body .r3pay-box--buyer>div[id]>div:not(form)>div>span { font:400 16px/1.5 var(--sf-font)!important; color:#111827!important; word-break:break-all; }
 html.r3pay-on body .r3pay-box--buyer>div[id]>div:not(form)>div>span:first-child { color:#6B7280!important; }
 html.r3pay-on body .r3pay-box--buyer button[aria-expanded]:not(.r3pay-btoggle):has(>img) { display:none!important; }
+html.r3pay-on body .r3pay-box--buyer>div[id]>div:not(form)>div::before { content:none!important; display:none!important; }
