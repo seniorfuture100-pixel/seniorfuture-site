@@ -1,9 +1,9 @@
-// 원본: src/share-reward.js
+﻿// 원본: src/share-reward.js
 /* share-reward.js — 결제란 '공유하고 포인트 받기' · 제목 옆 공유(↗)
    <button type="button" data-sf-reward-share data-title="강의 이름">공유하고 포인트 받기</button>
    - 로그인 회원: 고르는 창 없이 내 코드 링크(주소?ref=내 코드)를 바로 복사 → '링크를 복사했어요!' 창
                  (카카오톡에 바로 공유 / 확인 / 마케팅 파트너스 보러 가기)
-   - 비로그인: '로그인이 필요해요' 창 — 카카오·네이버·구글 + 이메일(작게). 로그인 후 지금 페이지로 돌아와요.
+   - 비로그인: '로그인하고 적립금 받기' 창 — 카카오·네이버·구글 + 이메일(작게). 로그인 후 지금 페이지로 돌아와요.
    설정(사이트 공통 코드에서 한 번):
      window.SF_SHARE = {
        member: 'SF-1234',     // 로그인한 회원의 공유 코드. 비로그인이면 null
@@ -47,7 +47,7 @@ SFUI.register('shareReward', function (root) {
     wrap.innerHTML =
       '<div class="sf-rw-dim" data-rw-close></div>' +
       '<div class="sf-rw-box sf-rw-login" role="dialog" aria-modal="true" aria-labelledby="sf-rw-h" data-rw="login">' +
-        '<div class="sf-rw-head"><h2 id="sf-rw-h">로그인이 필요해요</h2><button type="button" class="sf-rw-x" data-rw-close aria-label="닫기">✕</button></div>' +
+        '<div class="sf-rw-head"><h2 id="sf-rw-h">로그인하고 적립금 받기</h2><button type="button" class="sf-rw-x" data-rw-close aria-label="닫기">✕</button></div>' +
         '<p class="sf-rw-desc"></p>' +
         '<a class="sf-rw-social is-kakao" data-rw-login="kakao">' +
           '<svg class="sf-rw-social__logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 3.5C6.75 3.5 2.5 6.86 2.5 11c0 2.66 1.76 5 4.41 6.33l-.9 3.3c-.08.3.26.54.52.37l3.93-2.6c.5.07 1.02.1 1.54.1 5.25 0 9.5-3.36 9.5-7.5S17.25 3.5 12 3.5z"/></svg>' +
@@ -84,7 +84,7 @@ SFUI.register('shareReward', function (root) {
     var c = cfg();
     state.opener = btn; state.title = btn.getAttribute('data-title') || document.title;
     if (!c.member) {
-      loginBox.querySelector('.sf-rw-desc').innerHTML = '로그인하면 내 링크로 친구가 구매를 확정하면<br>결제 금액의 ' + esc(c.rate) + '를 포인트로 받을 수 있어요.';
+      loginBox.querySelector('.sf-rw-desc').innerHTML = '로그인하면 내 추천 링크가 생겨요.<br>친구가 이 링크로 결제하면 나는 <b>' + esc(c.rate) + '</b>, 친구는 <b>5%</b>를 적립금으로 받아요.';
       loginBox.querySelectorAll('[data-rw-login]').forEach(function (a) { a.href = back(c.login[a.getAttribute('data-rw-login')]); });
       show(loginBox, loginBox.querySelector('.sf-rw-x'));
       return;
@@ -92,7 +92,7 @@ SFUI.register('shareReward', function (root) {
     var u = new URL(btn.getAttribute('data-url') || location.href); u.hash = ''; u.searchParams.set('ref', c.member); // 남이 준 ref는 내 코드로 바꿔요
     state.url = u.toString();
     copy(state.url).then(function () {
-      doneBox.querySelector('.sf-rw-done-p').innerHTML = '이 링크로 들어온 친구가 구매를 확정하면<br>결제 금액의 ' + esc(c.rate) + '가 적립금으로 쌓여요.';
+      doneBox.querySelector('.sf-rw-done-p').innerHTML = '친구가 이 링크로 결제하면<br>나는 결제 금액의 ' + esc(c.rate) + ', 친구는 5%를 적립금으로 받아요.<br><small>환불 기간이 지난 뒤 다음 달 초에 함께 넣어 드려요.</small>';
       doneBox.querySelector('[data-rw-partners]').href = c.partners;
       show(doneBox, doneBox.querySelector('[data-rw-kakao]'));
     }, function () { toast('복사하지 못했어요. 주소창의 주소를 길게 눌러 복사해 주세요'); });
