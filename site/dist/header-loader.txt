@@ -56,6 +56,8 @@ section[aria-labelledby="h-live"] + section.sf-sec--cards > ul.sf-cards4 > li.sf
    모든 주소·수치는 공식 채널(apply.seniorfuture.kr · 링크트리)에서 확인한 값이에요. (2026-10-19) */
 window.SF_SITE = Object.assign(window.SF_SITE || {}, {
   kakao: 'https://pf.kakao.com/_ZYaLG/chat',
+  // (12/6) 자체 강의실: /learn-run 과 상품 화면 [수강하기]. 이 줄을 지우면 예전(런런 칸)으로 돌아가요. ref = lms/web 만 담은 태그
+  lms: { api: 'https://txcwkfjikcizvhjbzrax.supabase.co/functions/v1/lms', ref: 'lms-1206a' },
   topbanner: { key: '2026-11-platform-renewal', text: '🎉 시니어 산업 플랫폼 시니어퓨처 리뉴얼! 교육 · 무료 라이브 · 인사이트 · 커뮤니티를 한곳에서!', href: '/course' },   // (11/2 사장님) 오픈 → 리뉴얼 안내(key 바꿔 닫은 분께도 다시 보여요)
   // (11/3 사장님) 홈 '시니어퓨처 전문가 네트워크' 16명(PC 4×4) 순서 — 옛 페이지 '기업·기관·학계 연사 초청' 순서 기준,
   //   안정기·황규만·김현미·박동명·최학희·이보람 빼고(김용근 교수는 전문가 게시판 글이 없어 뺌), 박재병(케어닥)·김견원(케어네이션)·이은정·정한나·신승준 추가,
