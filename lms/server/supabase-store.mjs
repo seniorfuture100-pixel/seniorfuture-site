@@ -1,4 +1,4 @@
-// 운영 DB(Supabase PostgREST). ⚠ 미검증: Supabase 프로젝트를 만든 뒤 실제로 돌려 봐야 해요.
+// 운영 DB(Supabase PostgREST). 12/5 실제 서버에서 읽기·쓰기·파일 올리기 확인(파일 내려받기 주소는 관리자 화면에서 확인 필요).
 // env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (서버 환경 변수에만 — 저장소·브라우저에 넣지 않아요)
 export function supabaseStore(env) {
   const base = env.SUPABASE_URL + '/rest/v1/';

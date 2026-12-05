@@ -107,7 +107,7 @@ async function courseView(id) {
     <div><label for="days">수강 기간(일) — 비우면 제한 없음</label><input id="days" inputmode="numeric" value="${c.days ?? ''}"></div></div>
     <div class="grid2"><div><label for="section">노출 섹션 — 강좌 목록에서 묶어 보여 줄 제목 (예: 추천 강좌)</label><input id="section" maxlength="30" value="${esc(c.section || '')}"></div>
     <div><label for="capacity">정원(명) — 비우면 제한 없음. 차면 '승인 대기'로 받아요</label><input id="capacity" inputmode="numeric" value="${c.capacity ?? ''}"></div></div>
-    <label for="groups">공개 대상 회원 그룹 — 쉼표로 여러 개. 비우면 모두에게 (아임웹 연결 뒤부터 적용)</label><input id="groups" value="${esc((c.groups || []).join(', '))}">
+    <label for="groups">공개 대상 회원 그룹 코드(아임웹 그룹 코드, g로 시작) — 쉼표로 여러 개. 비우면 모두에게</label><input id="groups" value="${esc((c.groups || []).join(', '))}">
     <p style="margin:16px 0 0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="approval" ${c.approval ? 'checked' : ''}>관리자 승인 뒤 수강 시작 (결제해도 '승인 대기' → 수강생 관리에서 승인)</label></p>
     <p style="margin:16px 0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="published" ${c.published ? 'checked' : ''}>손님에게 공개</label></p>
     <label for="open_at">예약 공개 — 날짜·시각을 넣으면 그때부터 보여요 (비우면 바로 공개)</label><input id="open_at" type="datetime-local" value="${local(c.open_at)}">

@@ -113,6 +113,8 @@ create table if not exists material_opens (
   primary key (member_code, course_id, title)
 );
 alter table material_opens enable row level security;
+-- SQL 편집기로 만든 새 표는 서버 역할에 권한이 안 붙는 경우가 있어요(12/5 실제 서버에서 저장 500 → 이 줄로 해결)
+grant all on material_opens to service_role;
 
 create table if not exists quiz_results (
   member_code text not null references members(code),
