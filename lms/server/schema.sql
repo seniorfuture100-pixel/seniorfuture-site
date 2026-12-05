@@ -92,6 +92,8 @@ alter table courses add column if not exists pass_score int not null default 60;
 
 -- 강의 자료: materials = [{ "title": "자료 이름", "url": "https://…" }] (수강 중인 사람에게만 내려가요)
 alter table courses add column if not exists materials jsonb;
+-- 강좌 카테고리(한 강좌에 하나, 비우면 없음). 손님 강좌 목록에서 골라 볼 수 있어요
+alter table courses add column if not exists category text;
 
 create table if not exists quiz_results (
   member_code text not null references members(code),

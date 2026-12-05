@@ -105,7 +105,7 @@ async function courseView(store, course, code) {
   const recent = lessons.filter((l) => pmap[l.id] && !pmap[l.id].done).sort((a, b) => (pmap[b.id].updated_at > pmap[a.id].updated_at ? 1 : -1))[0];
   const next = recent || lessons.find((l) => !(pmap[l.id] && pmap[l.id].done)) || lessons[0];
   return {
-    id: course.id, title: course.title, summary: course.summary, thumb: course.thumb, productNo: course.product_no,
+    id: course.id, title: course.title, category: course.category || '', summary: course.summary, thumb: course.thumb, productNo: course.product_no,
     enrolled: !!enroll, endsAt: enroll ? enroll.ends_at : null,
     lessonCount: lessons.length, doneCount: done, percent: lessons.length ? Math.round(done / lessons.length * 100) : 0,
     resumeLessonId: next ? next.id : null,
@@ -166,7 +166,8 @@ async function admin(store, env, req, path, body) {
   }
   let mm;
   if ((mm = path.match(/^\/admin\/courses\/([\w-]+)$/)) && m === 'PATCH') {
-    const patch = pick(body, ['title', 'summary', 'thumb', 'product_no', 'days', 'published', 'sort', 'quiz', 'pass_score', 'materials']);
+    const patch = pick(body, ['title', 'summary', 'thumb', 'product_no', 'days', 'published', 'sort', 'quiz', 'pass_score', 'materials', 'category']);
+    if ('category' in patch) patch.category = String(patch.category || '').trim().slice(0, 30) || null;
     if ('materials' in patch) { // shortcut: 자료는 파일이 아니라 주소(구글 드라이브 등)로 받아요, 파일 올리기가 필요해지면 Supabase Storage 로
       if (!Array.isArray(patch.materials) || patch.materials.length > 30 || patch.materials.some((x) => !x || !x.title || !/^https?:\/\//i.test(x.url))) bad(400, '자료는 이름과 http 로 시작하는 주소가 있어야 해요(최대 30개)');
       patch.materials = patch.materials.map((x) => ({ title: String(x.title).slice(0, 100), url: String(x.url).slice(0, 500) }));

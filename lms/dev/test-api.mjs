@@ -113,6 +113,9 @@ await call('PATCH', '/admin/config', { singlePlay: true }, 'dev-admin');
 assert.equal((await call('PATCH', '/admin/courses/' + C1, { materials: [{ title: '나쁜 주소', url: 'javascript:1' }] }, 'dev-admin')).status, 400);
 for (const c of [C1, C2]) await call('PATCH', '/admin/courses/' + c, { materials: [{ title: '강의안', url: 'https://example.com/a.pdf' }] }, 'dev-admin');
 assert.equal((await call('GET', '/student/courses/' + C1, null, token)).data.materials[0].title, '강의안');
+// 카테고리: 저장하면 손님 강좌 목록에 내려가요
+await call('PATCH', '/admin/courses/' + C1, { category: ' 창업 ' }, 'dev-admin');
+assert.equal((await call('GET', '/student/courses', null, token)).data.find((c) => c.id === C1).category, '창업');
 assert.deepEqual((await call('GET', '/student/courses/' + C2, null, token)).data.materials, []); // 수강 전 강좌
 
 // 대시보드 숫자

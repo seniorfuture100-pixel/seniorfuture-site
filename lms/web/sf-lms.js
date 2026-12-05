@@ -119,16 +119,17 @@
     loading();
     api('GET', '/student/courses', null, function (st, list) {
       if (st !== 200) return fail(st, list);
-      var h = '';
+      var h = '', cats = [], opts = '';
       for (var i = 0; i < list.length; i++) {
         var c = list[i];
-        if ((filter === 'on' && !c.enrolled) || (filter === 'off' && c.enrolled)) continue;
+        if (c.category && cats.indexOf(c.category) < 0) { cats.push(c.category); opts += '<option value="cat:' + esc(c.category) + '">' + esc(c.category) + '</option>'; }
+        if ((filter === 'on' && !c.enrolled) || (filter === 'off' && c.enrolled) || (filter.indexOf('cat:') === 0 && filter !== 'cat:' + c.category)) continue;
         h += '<a class="lms-card" href="#/courses/' + c.id + '">' + thumb(c) + '<div class="lms-card__body"><span class="lms-chip' + (c.enrolled ? ' is-on' : '') + '">' + (c.enrolled ? '수강 중' : '수강 전') + '</span>' +
           '<h2 class="lms-card__title">' + esc(c.title) + '</h2><p class="lms-card__desc">' + esc(c.summary) + '</p>' +
           '<p class="lms-meta">' + ico('book') + (c.enrolled ? c.doneCount + ' / ' : '') + c.lessonCount + ' 레슨<span class="lms-gap"></span>' + ico('users') + c.students + '명 수강중</p></div></a>';
       }
       set('<p class="lms-crumb"><a href="/" aria-label="홈">' + ico('home') + '</a> ›</p><div class="lms-head"><h1 class="lms-h1">강좌 목록</h1>' +
-        '<label class="lms-select"><span class="lms-sr">강좌 고르기</span><select data-act="filter"><option value="all">전체</option><option value="on">수강 중</option><option value="off">수강 전</option></select></label></div>' +
+        '<label class="lms-select"><span class="lms-sr">강좌 고르기</span><select data-act="filter"><option value="all">전체</option><option value="on">수강 중</option><option value="off">수강 전</option>' + opts + '</select></label></div>' +
         (h ? '<div class="lms-grid">' + h + '</div>' : '<div class="lms-empty"><p>해당하는 강좌가 없어요.</p></div>'));
       $('select', view).value = filter;
     });
