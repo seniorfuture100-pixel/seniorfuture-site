@@ -1,5 +1,5 @@
 // Supabase Edge Function 들머리(Deno). 배포되는 index.ts 는 이 파일을 커밋 고정 주소로 불러오는 한 줄이에요:
-//   import 'https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@<커밋>/lms/server/supabase-entry.mjs';
+//   import 'https://raw.githubusercontent.com/seniorfuture100-pixel/seniorfuture-site/<커밋>/lms/server/supabase-entry.mjs';
 // 코드를 바꾸면 그 한 줄의 <커밋>만 새 것으로 바꿔 다시 배포해요. (JWT 확인은 끔 — 인증은 app.mjs 의 세션 토큰·관리자 암호가 해요)
 // SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 는 Supabase 가 자동으로 넣어 줘요.
 // SESSION_SECRET·CRON_SECRET 은 처음 켜질 때 서버가 스스로 만들어 DB(settings 'secrets')에 둬요 — 사람이 볼 일이 없어요.

@@ -24,7 +24,7 @@ node lms/dev/test-ui.mjs <캡처폴더>   # 화면: PC·휴대폰 (시험 서버
 
 ## 운영에 올릴 때 (사장님 로그인·승인이 필요해요)
 1. **Supabase**: 프로젝트(서울) 만들기 → SQL 편집기에 `server/schema.sql` 실행.
-2. `server/` 의 `app.mjs`·`imweb.mjs`·`supabase-store.mjs`·`supabase-entry.mjs` 를 Edge Function `lms` 로 배포(배포 파일은 이 저장소 커밋을 가리키는 import 한 줄 — `supabase-entry.mjs` 머리말 참고)(JWT 확인 끔 — 인증은 우리 세션 토큰·관리자 암호가 해요).
+2. `server/` 의 `app.mjs`·`imweb.mjs`·`supabase-store.mjs`·`supabase-entry.mjs` 를 Edge Function `lms` 로 배포(배포 파일은 이 저장소 커밋을 가리키는 import 한 줄 — `supabase-entry.mjs` 머리말 참고. jsDelivr 는 저장소가 50MB 를 넘어 새 커밋을 거절해서 raw.githubusercontent.com 주소를 써요)(JWT 확인 끔 — 인증은 우리 세션 토큰·관리자 암호가 해요).
 3. 환경 변수(서버에만): `SESSION_SECRET`, `ADMIN_TOKEN`, `CRON_SECRET`, `ALLOW_ORIGINS=https://seniorfuture.kr,관리자 화면 주소`,
    `IMWEB_CLIENT_ID`, `IMWEB_CLIENT_SECRET`, `IMWEB_REDIRECT_URI=…/lms/oauth/imweb/callback`, `IMWEB_SITE_CODE`.
 4. **아임웹 개발자센터**(developers.imweb.me): 앱 만들기 → 권한 `site-info:read member-info:read order:read` → Redirect URI 에 3의 주소 → 시니어퓨처 사이트를 테스트 사이트로 연동.
