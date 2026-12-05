@@ -2,6 +2,7 @@
 // 웹 표준(Request/Response/fetch/WebCrypto)만 써서 Node(시험용 dev-server.mjs)와 Supabase Edge(Deno) 양쪽에서 같은 코드가 돌아요.
 // handle(request, env, store) — env: 비밀값·설정, store: DB(memory-store 또는 supabase-store)
 import * as imweb from './imweb.mjs';
+import * as vimeo from './vimeo.mjs';
 
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -165,6 +166,24 @@ async function admin(store, env, req, path, body) {
   if (path === '/admin/products' && m === 'GET') { // 상품 동기화: 아임웹 상품 목록(번호·이름)
     if (!(await imweb.ready(env, store))) bad(400, '아임웹 연결이 먼저 필요해요 (주문 연동 기록 › 아임웹 연결)');
     return (await imweb.products(env, store)) || bad(502, '상품 목록을 받지 못했어요. 아임웹 앱 권한에 상품 읽기(product:read)를 넣고 [다시 연결]해 주세요');
+  }
+  // 영상 라이브러리(런런과 같은 흐름): 관리자 화면이 자리를 받아 Vimeo 로 바로 올리고, 목록에서 처리 상태를 봐요
+  if (path.startsWith('/admin/videos')) {
+    if (!vimeo.configured(env)) bad(400, '서버에 Vimeo 토큰(VIMEO_TOKEN)이 아직 없어요');
+    try {
+      if (path === '/admin/videos' && m === 'GET') return { videos: await vimeo.list(env), domains: vimeo.domains(env) };
+      if (path === '/admin/videos' && m === 'POST') {
+        const name = String(body.name || '').trim().slice(0, 128), size = Math.floor(+body.size);
+        if (!name || !(size > 0 && size <= 50 * 1024 ** 3)) bad(400, '영상 이름과 크기(50GB 까지)가 필요해요');
+        const v = await vimeo.create(env, name, size);
+        await log(store, 'video', { id: v.id, name, size });
+        return v;
+      }
+      if (path === '/admin/videos/domains' && m === 'POST') return vimeo.resync(env);
+    } catch (e) {
+      if (!e.vimeo) throw e;
+      bad(502, e.vimeo === 401 ? 'Vimeo 토큰이 틀렸거나 권한(upload·edit)이 없어요' : e.vimeo === 403 ? 'Vimeo 요금제에서 허용되지 않는 설정이에요(숨김·도메인 제한은 유료 요금제)' : '영상 서버(Vimeo) 응답 오류: ' + e.message);
+    }
   }
   if (path === '/admin/config' && m === 'PATCH') {
     const patch = pick(body, ['singlePlay', 'staff', 'cert']);

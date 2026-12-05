@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { handle, enrollByOrder, cancelByOrder } from '../server/app.mjs';
 import { memoryStore } from '../server/memory-store.mjs';
 import { ENV, MEMBER, seed } from './seed.mjs';
+import { fakeVimeo } from './fake-vimeo.mjs';
 
 const store = memoryStore(seed());
 const call = async (method, path, body, token) => {
@@ -239,6 +240,29 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal((await adm('PATCH', '/admin/config', { cert: { title: '수료증', org: '시니어퓨처 아카데미', x: 1 } })).data.cert.org, '시니어퓨처 아카데미');
   assert.equal((await adm('GET', '/admin/config')).data.staff[0].role, 'admin');
   assert.equal((await adm('GET', '/admin/products')).status, 400);
+}
+
+// 영상 라이브러리: 토큰 없으면 안내, 있으면 Vimeo 에 자리 만들기 → tus 로 이어 올리기 → 목록 상태 → 재생 허용 도메인
+{
+  const st = memoryStore(seed()), fv = fakeVimeo('http://up');
+  const venv = { ...ENV, ALLOW_ORIGINS: 'https://seniorfuture.kr,http://localhost:4610', VIMEO_TOKEN: 'dev-vimeo', VIMEO_API: 'http://vimeo', VIMEO_FETCH: fv };
+  const va = async (method, path, body, env) => { const r = await handle(new Request('http://x' + path, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer dev-admin' }, body: body ? JSON.stringify(body) : undefined }), env || venv, st); return { status: r.status, data: await r.json() }; };
+  assert.equal((await va('GET', '/admin/videos', null, ENV)).status, 400);                                   // 토큰 없음
+  assert.equal((await va('GET', '/admin/videos', null, { ...venv, VIMEO_TOKEN: 'wrong' })).status, 502);    // 토큰 틀림
+  assert.equal((await va('POST', '/admin/videos', { name: '1강', size: 0 })).status, 400);
+  const v = (await va('POST', '/admin/videos', { name: '1강 오리엔테이션', size: 10 })).data;
+  assert.ok(v.id && v.uploadLink.startsWith('http://up/tus/'));
+  let d = (await va('GET', '/admin/videos')).data;
+  assert.deepEqual(d.domains, ['seniorfuture.kr']);                                                        // localhost 는 빼요
+  assert.equal(d.videos[0].state, 'uploading');
+  const tus = (method, off, bytes) => fv(new Request(v.uploadLink, { method, headers: { 'tus-resumable': '1.0.0', 'upload-offset': String(off) }, body: bytes }));
+  assert.equal((await tus('PATCH', 0, new Uint8Array(4))).headers.get('upload-offset'), '4');
+  assert.equal((await tus('HEAD')).headers.get('upload-offset'), '4');                                    // 끊겨도 4바이트부터 이어서
+  assert.equal((await tus('PATCH', 0, new Uint8Array(6))).status, 409);                                    // 틀린 위치는 거절
+  assert.equal((await tus('PATCH', 4, new Uint8Array(6))).headers.get('upload-offset'), '10');
+  d = (await va('GET', '/admin/videos')).data;
+  assert.equal(d.videos[0].state, 'ready');
+  assert.equal((await va('POST', '/admin/videos/domains')).data.videos, 1);
 }
 
 console.log('✓ 서버 본체 점검 통과');

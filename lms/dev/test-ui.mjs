@@ -101,6 +101,17 @@ await pg.locator('tr[data-l]').nth(1).dragTo(pg.locator('tr[data-l]').nth(0), { 
 await pg.waitForFunction((t) => { const i = document.querySelector('tr[data-l] [data-f=title]'); return i && i.value !== t; }, before);
 await pg.locator('tr[data-l]').nth(1).dragTo(pg.locator('tr[data-l]').nth(0), { targetPosition: { x: 20, y: 5 } }); // 되돌려 놓기
 await pg.waitForFunction((t) => { const i = document.querySelector('tr[data-l] [data-f=title]'); return i && i.value === t; }, before);
+// 영상 라이브러리: 파일 고르기 → 가짜 Vimeo 로 tus 전송 → 목록에 '재생 가능' → 레슨 영상 칸에서 골라 저장하면 길이도 채워져요
+await pg.click('[data-tab=videos]'); await pg.waitForSelector('#vf', { state: 'attached' });
+await pg.setInputFiles('#vf', { name: '3강 시니어 창업 사례.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(200000, 1) });
+await pg.waitForSelector('#ups >> text=전송 완료');
+await pg.waitForSelector('td >> text=3강 시니어 창업 사례'); await pg.waitForSelector('.chip.on >> text=재생 가능');
+await pg.screenshot({ path: path.join(out, 'lms-admin-6-videos.png'), fullPage: true });
+const vid = await pg.locator('tbody tr td:nth-child(3)').first().innerText();
+await pg.click('[data-tab=courses]'); await pg.locator('[data-edit]').first().click(); await pg.waitForSelector('#cf');
+assert.equal(await pg.locator('#vids option[value="' + vid + '"]').count(), 1);
+await pg.locator('tr[data-l] [data-f=vimeo]').first().fill(vid); await pg.locator('tr[data-l] [data-save]').first().click();
+await pg.waitForFunction((v) => { const i = document.querySelector('tr[data-l] [data-f=vimeo]'); return i && i.value === v && i.closest('td').innerText.includes('1분'); }, vid);
 await pg.click('[data-tab=settings]'); await pg.waitForSelector('#sf');
 await pg.fill('#scode', 'm20261205testmember001'); await pg.click('#sf button'); await pg.waitForSelector('[data-del]');
 await pg.screenshot({ path: path.join(out, 'lms-admin-5-settings.png'), fullPage: true });
