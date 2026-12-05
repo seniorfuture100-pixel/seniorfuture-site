@@ -116,6 +116,11 @@ alter table material_opens enable row level security;
 -- SQL 편집기로 만든 새 표는 서버 역할에 권한이 안 붙는 경우가 있어요(12/5 실제 서버에서 저장 500 → 이 줄로 해결)
 grant all on material_opens to service_role;
 
+-- 런런과 같게(12/6): 기수(강좌의 '지금 기수'가 새 수강 등록에 붙어요), 수강 신청형 강좌. enrollments.source 에 group(그룹 자동)·apply(신청)가 더해져요
+alter table courses add column if not exists cohort text;
+alter table courses add column if not exists apply_open boolean not null default false;
+alter table enrollments add column if not exists cohort text;
+-- 강의 자료 파일은 과제 파일과 같은 비공개 버킷(lms-tasks)의 materials/ 아래에 둬요(PDF·사진, 10MB 까지)
 create table if not exists quiz_results (
   member_code text not null references members(code),
   course_id uuid not null references courses(id),

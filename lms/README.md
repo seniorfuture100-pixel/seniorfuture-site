@@ -4,8 +4,8 @@
 
 | 폴더 | 내용 |
 |---|---|
-| `web/` | 손님 강의실 화면 `sf-lms.js`·`sf-lms.css` (옛 브라우저용 ES5). `/learn-run` 에서만 불러와요 |
-| `admin/` | 관리자 화면 `index.html` (대시보드·강좌·레슨·강의 자료·수강생·댓글·과제·주문 연동 기록, 동시 재생 제한 켜고 끄기, 설정: 운영진 권한·수료증 틀) |
+| `web/` | 손님 강의실 화면 `sf-lms.js`·`sf-lms.css` (옛 브라우저용 ES5). `/learn-run` 과 상품 화면(수강 중이면 [수강하기] 버튼)에서 불러와요 |
+| `admin/` | 관리자 화면 `index.html` — 왼쪽 메뉴 4묶음(런런과 같은 이름): 대시보드 / 콘텐츠 관리(강좌 관리·강좌 노출 관리·과제 관리·자료 관리·영상 라이브러리) / 회원(수강생 관리·그룹 관리·강사·조교 관리) / 소통(Q&A 관리·댓글 관리) / 설정(환경설정·수료증 템플릿·주문 연동 기록) |
 | `server/` | 서버 본체 `app.mjs` (Node·Supabase Edge 공용), DB 표 `schema.sql`, 아임웹 연결 `imweb.mjs`, DB 연결 `supabase-store.mjs` |
 | `dev/` | 시험용 서버·자료·점검 |
 
@@ -13,7 +13,7 @@
 ```
 node lms/dev/dev-server.mjs
 ```
-- 강의실: http://localhost:4610/ (로그인 안 한 손님 화면은 `/guest`)
+- 강의실: http://localhost:4610/ (로그인 안 한 손님 화면은 `/guest`, 상품 화면 흉내는 `/shop_view/?idx=103`). 포트가 겹치면 `PORT=4611` 처럼 바꿔 켜고 화면 점검은 `LMS_URL=http://localhost:4611`
 - 관리자: http://localhost:4610/admin/?api=/api — 암호 `dev-admin` (시험용)
 
 ## 점검
@@ -48,5 +48,13 @@ node lms/dev/test-ui.mjs <캡처폴더>   # 화면: PC·휴대폰 (시험 서버
 - 그래서 ① 손님이 강의실에 들어올 때 그 회원의 주문을 바로 맞추고 ② 5분마다 최근 90일 주문을 다시 맞춰요(환불·취소 반영).
 - 웹훅 받는 주소(`/webhooks/imweb`)에 주문 생성·입금 완료·취소 완료·반품 완료 4개를 등록했고 시험 전송은 도착해요(12/5). 실제 이벤트는 앱 승인 뒤부터 와요.
 - 비회원 주문은 회원 코드가 없어 자동 등록이 안 돼요 → 관리자 화면에서 손으로 등록.
+
+## 12/6 추가 (런런과 같게)
+- **그룹 = 자동 수강**: 강좌에 연결한 회원 그룹의 회원은 들어올 때(`/auth/session`) 자동 등록(enrollments.source = group), 그룹에서 빠지면 그 줄만 해제.
+- **수강 신청형**: 강좌 `apply_open` → 손님 [수강 신청] → pending(source = apply) → 관리자 승인. 상품·그룹이 연결된 강좌는 제외.
+- **기수**: courses.cohort(지금 기수)가 새 수강 등록의 enrollments.cohort 로 붙어요.
+- **자료 파일**: 과제 파일과 같은 비공개 버킷의 `materials/강좌ID/` 아래(PDF·사진 10MB). 수강생에게는 누를 때 10분짜리 주소만.
+- **환경설정**: 테마(대표 색·너비·커스텀 CSS)·상품 페이지 수강하기 버튼 → `/student/config`, `/student/product/상품번호`. **수료증 템플릿** 그림은 settings 의 `cert_img` 줄에 따로.
+- 실제 서버에 올릴 때: `schema.sql` 의 12/6 `alter table` 3줄 실행 → Edge Function 의 커밋 주소 바꿔 다시 배포.
 
 비밀값(토큰·암호)은 이 저장소에 넣지 않아요. `dev/seed.mjs` 의 값은 시험용이에요.

@@ -265,4 +265,72 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal((await va('POST', '/admin/videos/domains')).data.videos, 1);
 }
 
+// ── 12/6 런런과 같게: 그룹 = 자동 수강, 수강 신청형, 기수, 자료 파일, 테마·수료증, 상품 화면 [수강하기] ──
+{
+  const s = memoryStore(seed());
+  const c = async (method, path, body, token) => { const r = await handle(new Request('http://x' + path, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }), ENV, s); return { status: r.status, data: await r.json() }; };
+  const a = (method, path, body) => c(method, path, body, 'dev-admin');
+  const login = async () => (await c('POST', '/auth/session', { memberCode: MEMBER })).data.token;
+  // 그룹: 강좌 2 에 그룹을 걸면 그 그룹 회원은 들어올 때 자동 등록, 그룹에서 빠지면 해제
+  await a('PATCH', '/admin/courses/' + C2, { groups: ['g1'], cohort: '12기' });
+  let tk = await login();
+  assert.equal((await c('GET', '/student/courses/' + C2, null, tk)).status, 404);          // 그룹 밖 회원에게는 안 보여요
+  s.db.members[0].groups = ['g1'];
+  tk = await login();
+  let v = (await c('GET', '/student/courses/' + C2, null, tk)).data;
+  assert.equal(v.enrolled, true);
+  let row = s.db.enrollments.find((e) => e.course_id === C2);
+  assert.equal(row.source, 'group'); assert.equal(row.cohort, '12기');
+  await login();
+  assert.equal(s.db.enrollments.filter((e) => e.course_id === C2).length, 1);              // 두 번 들어와도 한 줄
+  assert.deepEqual((await a('GET', '/admin/groups')).data, [{ code: 'g1', members: 1, courses: [{ id: C2, title: s.db.courses[1].title }] }]);
+  s.db.members[0].groups = [];
+  await login();
+  assert.equal(s.db.enrollments.find((e) => e.course_id === C2).status, 'canceled');
+  s.db.members[0].groups = ['g1'];
+  await login();
+  assert.equal(s.db.enrollments.find((e) => e.course_id === C2).status, 'active');         // 다시 들어오면 같은 줄을 되살려요
+  // 기수만 바꾸기
+  assert.equal((await a('PATCH', '/admin/enrollments/' + row.id, { cohort: '13기' })).data.cohort, '13기');
+  // 수강 신청형: 상품·그룹이 없는 강좌만. 신청 → 승인 대기 → 승인
+  const C3 = '33333333-3333-4333-8333-333333333333';
+  await a('PATCH', '/admin/courses/' + C3, { published: true, apply_open: true, capacity: 1 });
+  tk = await login();
+  assert.equal((await c('GET', '/student/courses/' + C3, null, tk)).data.apply, true);
+  assert.equal((await c('POST', '/student/courses/' + C1 + '/apply', {}, tk)).status, 404); // 상품에 묶인 강좌는 신청 불가
+  assert.equal((await c('POST', '/student/courses/' + C3 + '/apply', {}, tk)).status, 200);
+  assert.equal((await c('POST', '/student/courses/' + C3 + '/apply', {}, tk)).status, 409);
+  v = (await c('GET', '/student/courses/' + C3, null, tk)).data;
+  assert.equal(v.pending, true); assert.equal(v.enrolled, false);
+  row = s.db.enrollments.find((e) => e.course_id === C3);
+  await a('PATCH', '/admin/enrollments/' + row.id, { status: 'active' });
+  assert.equal((await c('GET', '/student/courses/' + C3, null, tk)).data.enrolled, true);
+  // 자료 파일: 관리자가 올릴 자리를 받고, 수강생은 누를 때 10분짜리 주소를 받아요(경로는 안 내려가요)
+  assert.equal((await a('POST', '/admin/courses/' + C1 + '/materials/upload', { type: 'text/html', size: 10 })).status, 400);
+  const up = (await a('POST', '/admin/courses/' + C1 + '/materials/upload', { type: 'application/pdf', size: 1000 })).data;
+  assert.match(up.file, new RegExp('^materials/' + C1 + '/[\\w-]+\\.pdf$'));
+  assert.equal((await a('PATCH', '/admin/courses/' + C2, { materials: [{ title: '남의 자리', file: up.file }] })).status, 400); // 다른 강좌 자리의 파일은 거절
+  assert.equal((await a('PATCH', '/admin/courses/' + C1, { materials: [{ title: '강의안', file: up.file }, { title: '링크', url: 'https://example.com/a' }] })).status, 200);
+  v = (await c('GET', '/student/courses/' + C1, null, tk)).data;
+  assert.deepEqual(v.materials, [{ title: '강의안', url: '', file: true }, { title: '링크', url: 'https://example.com/a', file: false }]);
+  assert.equal((await c('POST', '/student/courses/' + C1 + '/materials', { title: '강의안' }, tk)).data.url, '/dev-upload/' + up.file);
+  assert.equal((await c('POST', '/student/courses/' + C1 + '/materials', { title: '링크' }, tk)).data.url, 'https://example.com/a');
+  // 테마·수료증·상품 화면 버튼 설정
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  await a('PATCH', '/admin/config', { theme: { preset: 'blue', color: '#1d4ed8', width: 1200, css: '.x{color:red}</style><script>' }, cert: { title: '수료증', template: 'B', color: '#123456', logo: png, seal: 'javascript:alert(1)' } });
+  let cfg = (await a('GET', '/admin/config')).data;
+  assert.equal(cfg.theme.css, '.x{color:red}/style>script>');                               // 태그는 못 넣어요
+  assert.equal(cfg.cert.logo, png); assert.equal(cfg.cert.seal, ''); assert.equal(cfg.cert.template, 'B');
+  assert.equal(s.db.settings.find((x) => x.key === 'config').value.cert.logo, undefined);   // 그림은 설정과 따로 둬요
+  assert.deepEqual((await c('GET', '/student/config', null, tk)).data.theme, { preset: 'blue', color: '#1d4ed8', width: 1200, css: '.x{color:red}/style>script>' });
+  assert.deepEqual((await c('GET', '/student/product/103', null, tk)).data, { button: true, courseId: C1 });
+  assert.equal((await c('GET', '/student/product/999', null, tk)).data.button, false);
+  await a('PATCH', '/admin/config', { productButton: false });
+  assert.equal((await c('GET', '/student/product/103', null, tk)).data.button, false);
+  // 대시보드 추가 숫자
+  const d = (await a('GET', '/admin/dashboard')).data;
+  assert.ok(d.setup.course && d.setup.video && d.setup.product);
+  assert.equal(typeof d.perCourse[0].doing, 'number'); assert.equal(typeof d.tasks.submitted, 'number');
+}
+
 console.log('✓ 서버 본체 점검 통과');

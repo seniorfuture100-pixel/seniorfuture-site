@@ -1,5 +1,6 @@
 /* 시니어퓨처 자체 강의실 화면 (/learn-run 에서만 불러와요). 옛 브라우저용 ES5 문법.
    설정: window.SF_LMS = { api: '서버 주소' }  · 화면 구성은 docs/자체LMS/01-런런-분석.md 의 화면 목록과 1:1.
+   상품 화면(/shop_view)에서는 SF_LMS.product = 상품 번호 로 불러와, 수강 중인 회원에게 구매 대신 [수강하기]만 보여 줘요.
    화면 주소: #/my 내 학습 · #/courses 강좌목록 · #/courses/ID · #/learn/강좌ID/레슨ID · #/qna · #/assignments · #/quiz/강좌ID · #/certificates */
 (function () {
   var CFG = window.SF_LMS || {};
@@ -89,6 +90,7 @@
   function join(c, no) {
     if (c.pending) return '<p class="lms-meta">신청이 접수됐어요. 관리자 승인 뒤 수강이 시작돼요.</p>';
     if (c.full) return '<p class="lms-meta">정원이 모두 찼어요.</p>';
+    if (c.apply) return '<button type="button" class="lms-btn lms-btn--main" data-act="apply" data-id="' + esc(c.id) + '">수강 신청</button>';
     return (c.expired ? '<p class="lms-meta">수강 기간이 끝났어요. 다시 신청하면 이어서 볼 수 있어요.</p>' : '') + buyLink(no);
   }
   // 수료까지 남은 것(수료 시험·과제가 있는 강좌만 보여요)
@@ -206,7 +208,7 @@
   }
   function materials(c) {
     var h = '';
-    for (var i = 0; i < (c.materials || []).length; i++) h += '<li><a data-c="' + c.id + '" href="' + esc(c.materials[i].url) + '" target="_blank" rel="noopener noreferrer">' + esc(c.materials[i].title) + '</a></li>';
+    for (var i = 0; i < (c.materials || []).length; i++) h += '<li><a data-c="' + c.id + '"' + (c.materials[i].file ? ' data-file="1" href="#"' : ' href="' + esc(c.materials[i].url) + '" target="_blank" rel="noopener noreferrer"') + '>' + esc(c.materials[i].title) + '</a></li>';
     return h ? '<section class="lms-intro lms-files"><h2 class="lms-h3">강의 자료</h2><ul>' + h + '</ul></section>' : '';
   }
   // 실제 본 시간 세기: 이어서 재생된 구간(0~2초 차이)만 더해요. 건너뛴 구간은 세지 않아요.
@@ -317,19 +319,24 @@
         '<form class="lms-quiz" data-id="' + courseId + '">' + h + '<p class="lms-quiz__msg" role="status"></p><button type="submit" class="lms-btn lms-btn--main">답안 내기</button></form>');
     });
   }
+  var certs = [];
   function pageCerts() {
     loading();
     api('GET', '/student/certificates', null, function (st, list) {
       if (st !== 200) return fail(st, list);
       var h = '';
-      for (var i = 0; i < list.length; i++) h += '<li class="lms-cert"><div><h2 class="lms-card__title">' + esc(list[i].title) + '</h2><p class="lms-meta">수료일 ' + day(list[i].doneAt) + '</p></div><button type="button" class="lms-btn" data-act="cert" data-title="' + esc(list[i].title) + '" data-name="' + esc(list[i].name) + '" data-day="' + day(list[i].doneAt) + '" data-ct="' + esc((list[i].cert || {}).title) + '" data-cb="' + esc((list[i].cert || {}).body) + '" data-co="' + esc((list[i].cert || {}).org) + '">수료증 보기</button></li>';
+      certs = list;
+      for (var i = 0; i < list.length; i++) h += '<li class="lms-cert"><div><h2 class="lms-card__title">' + esc(list[i].title) + '</h2><p class="lms-meta">수료일 ' + day(list[i].doneAt) + '</p></div><button type="button" class="lms-btn" data-act="cert" data-i="' + i + '">수료증 보기</button></li>';
       set('<h1 class="lms-h1">내 수료증</h1>' + (h ? '<ul class="lms-certs">' + h + '</ul>' : '<div class="lms-empty"><p>아직 수료한 강좌가 없어요.</p><p>강좌의 모든 강의를 끝까지 보고, 수료 시험·과제가 있으면 마치면 수료증이 나와요.</p></div>'));
     });
   }
   function showCert(b) {
-    var d = document.createElement('div');
+    var c = certs[+b.getAttribute('data-i')] || {}, k = c.cert || {}, d = document.createElement('div');
+    var img = function (v, cls, alt) { return /^data:image\//.test(v || '') ? '<img class="' + cls + '" src="' + esc(v) + '" alt="' + alt + '">' : ''; };
     d.className = 'lms-certview';
-    d.innerHTML = '<div class="lms-certview__paper" role="dialog" aria-label="수료증"><p class="lms-certview__k">' + esc(b.getAttribute('data-ct') || '수 료 증') + '</p><p class="lms-certview__name">' + esc(b.getAttribute('data-name') || '수강생') + '</p><p>' + esc(b.getAttribute('data-cb') || '위 사람은 아래 과정을 성실히 수료하였기에 이 증서를 드립니다.') + '</p><p class="lms-certview__course">' + esc(b.getAttribute('data-title')) + '</p><p>' + esc(b.getAttribute('data-day')) + '</p><p class="lms-certview__org">' + esc(b.getAttribute('data-co') || '시니어퓨처') + '</p><div class="lms-certview__btns"><button type="button" class="lms-btn lms-btn--main" data-act="print">인쇄·PDF 저장</button><button type="button" class="lms-btn" data-act="certclose">닫기</button></div></div>';
+    d.innerHTML = '<div class="lms-certview__paper lms-certview__paper--' + (/^[ABC]$/.test(k.template) ? k.template : 'A') + '" role="dialog" aria-label="수료증"' + (/^#[0-9a-fA-F]{6}$/.test(k.color || '') ? ' style="--cc:' + k.color + '"' : '') + '>' + img(k.logo, 'lms-certview__logo', '로고') +
+      '<p class="lms-certview__k">' + esc(k.title || '수 료 증') + '</p><p class="lms-certview__name">' + esc(c.name || '수강생') + '</p><p>' + esc(k.body || '위 사람은 아래 과정을 성실히 수료하였기에 이 증서를 드립니다.') + '</p><p class="lms-certview__course">' + esc(c.title) + '</p><p>' + day(c.doneAt) + (c.no ? ' · 제 ' + esc(c.no) + ' 호' : '') + '</p>' +
+      '<p class="lms-certview__org">' + esc(k.org || '시니어퓨처') + img(k.seal, 'lms-certview__seal', '직인') + '</p><div class="lms-certview__btns"><button type="button" class="lms-btn lms-btn--main" data-act="print">인쇄·PDF 저장</button><button type="button" class="lms-btn" data-act="certclose">닫기</button></div></div>';
     app.appendChild(d);
   }
 
@@ -349,7 +356,34 @@
     else location.replace('#/my');
   }
 
+  // 환경설정의 테마: 대표 색 · 콘텐츠 최대 너비 · 커스텀 CSS
+  function theme() {
+    api('GET', '/student/config', null, function (st, d) {
+      var th = (st === 200 && d.theme) || {};
+      if (/^#[0-9a-fA-F]{6}$/.test(th.color || '')) { app.style.setProperty('--o', th.color); app.style.setProperty('--ot', th.color); }
+      if (th.width) app.style.maxWidth = th.width + 'px';
+      if (th.css) { var s = document.createElement('style'); s.id = 'sf-lms-theme'; s.textContent = th.css; document.head.appendChild(s); }
+    });
+  }
+  // 상품 화면: 이 상품의 강좌를 수강 중이면 구매 버튼 줄 대신 [수강하기] (런런 '상품 페이지 수강하기 버튼'과 같은 동작)
+  function productButton() {
+    if (!memberCode()) return;
+    api('GET', '/student/product/' + (+CFG.product), null, function (st, d) {
+      if (st !== 200 || !d.button) return;
+      var put = function () {
+        var box = document.querySelectorAll(CFG.buy || '.buy_btns');
+        for (var i = 0; i < box.length; i++) {
+          if (box[i].querySelector('.lms-go')) continue;
+          var a = document.createElement('a');
+          a.className = 'lms-go'; a.href = '/learn-run#/courses/' + d.courseId; a.textContent = '수강하기';
+          box[i].classList.add('lms-enrolled'); box[i].appendChild(a);
+        }
+      };
+      put(); setTimeout(put, 1500); setTimeout(put, 4000); // 아임웹이 버튼 줄을 늦게 그리는 경우
+    });
+  }
   function start() {
+    if (CFG.product) return productButton();
     app = document.getElementById('sf-lms-app');
     var old = document.getElementById('learnrun-app');
     if (!app) { // 런런 자리(#learnrun-app) 앞에 우리 강의실을 놓고 런런 칸은 숨겨요
@@ -363,7 +397,15 @@
     app.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('[data-act]') : null;
       var mf = e.target.closest ? e.target.closest('.lms-files a') : null;
-      if (mf) api('POST', '/student/courses/' + mf.getAttribute('data-c') + '/materials', { title: mf.textContent }, function () {}); // 자료를 열어 본 기록
+      if (mf) { // 자료를 열어 본 기록 + 올린 파일이면 받은 주소로 새 창을 열어요(창은 누른 순간에 먼저 열어야 막히지 않아요)
+        var w = mf.getAttribute('data-file') ? window.open('', '_blank') : null;
+        if (mf.getAttribute('data-file')) e.preventDefault();
+        api('POST', '/student/courses/' + mf.getAttribute('data-c') + '/materials', { title: mf.textContent }, function (st, d) {
+          if (!w) return;
+          if (st === 200 && d.url) w.location = d.url; else { w.close(); alert(d.error || '자료를 열지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
+        });
+        return;
+      }
       if (!t) return;
       var a = t.getAttribute('data-act');
       if (a === 'answer') {
@@ -373,6 +415,13 @@
           api('GET', '/student/lessons/' + state.lesson + '/comments', null, function (s3, list) { if (s3 === 200) comments(state.lesson, 'qa', list); });
         });
         return;
+      }
+      if (a === 'apply') {
+        t.disabled = true;
+        return api('POST', '/student/courses/' + t.getAttribute('data-id') + '/apply', {}, function (st, d) {
+          if (st !== 200) { t.disabled = false; return alert(d.error || '신청하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
+          route();
+        });
       }
       if (a === 'reload') route();
       else if (a === 'sheet') $('.lms-learn').classList.toggle('is-sheet');
@@ -432,6 +481,7 @@
     window.addEventListener('hashchange', route);
     window.addEventListener('pagehide', save);
     route();
+    if (memberCode()) theme();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

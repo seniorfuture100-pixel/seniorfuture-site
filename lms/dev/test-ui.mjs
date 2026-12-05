@@ -6,7 +6,7 @@ import path from 'node:path';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH || 'playwright');
 const out = process.argv[2] || '.';
-const B = 'http://localhost:4610';
+const B = process.env.LMS_URL || 'http://localhost:4610';
 const C1 = '11111111-1111-4111-8111-111111111111', C2 = '22222222-2222-4222-8222-222222222222';
 const L = (n) => 'aaaaaaaa-aaaa-4aaa-8aaa-00000000000' + n;
 
@@ -83,7 +83,7 @@ const pg = await ctx.newPage();
 const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
 await pg.goto(B + '/admin/?api=/api');
 await pg.fill('#pw', 'dev-admin'); await pg.click('#login button');
-await pg.waitForSelector('#single');                                // 첫 화면 = 대시보드
+await pg.waitForSelector('.steps');                                // 첫 화면 = 대시보드
 await pg.screenshot({ path: path.join(out, 'lms-admin-0-dash.png'), fullPage: true });
 await pg.click('[data-tab=courses]'); await pg.waitForSelector('[data-edit]');
 await pg.screenshot({ path: path.join(out, 'lms-admin-1-courses.png'), fullPage: true });
@@ -112,17 +112,36 @@ await pg.click('[data-tab=courses]'); await pg.locator('[data-edit]').first().cl
 assert.equal(await pg.locator('#vids option[value="' + vid + '"]').count(), 1);
 await pg.locator('tr[data-l] [data-f=vimeo]').first().fill(vid); await pg.locator('tr[data-l] [data-save]').first().click();
 await pg.waitForFunction((v) => { const i = document.querySelector('tr[data-l] [data-f=vimeo]'); return i && i.value === v && i.closest('td').innerText.includes('1분'); }, vid);
-await pg.click('[data-tab=settings]'); await pg.waitForSelector('#sf');
+await pg.click('[data-tab=staff]'); await pg.waitForSelector('#sf');
 await pg.fill('#scode', 'm20261205testmember001'); await pg.click('#sf button'); await pg.waitForSelector('[data-del]');
 await pg.screenshot({ path: path.join(out, 'lms-admin-5-settings.png'), fullPage: true });
 await pg.click('[data-del]'); await pg.waitForFunction(() => !document.querySelector('[data-del]') && document.querySelector('#sf'));
 await pg.click('[data-tab=students]'); await pg.waitForSelector('#ef');
 await pg.screenshot({ path: path.join(out, 'lms-admin-3-students.png'), fullPage: true });
-await pg.click('[data-tab=posts]'); await pg.waitForSelector('h2');
+await pg.click('[data-tab=qa]'); await pg.waitForSelector('#st'); await pg.click('[data-tab=comments]'); await pg.waitForSelector('#st');
 await pg.click('[data-tab=tasks]'); await pg.waitForSelector('[data-s=passed]');
 const [fw] = await Promise.all([ctx.waitForEvent('page'), pg.locator('[data-file]').first().click()]); await fw.waitForURL(/dev-upload\/tasks\//); await fw.close(); // 올린 파일 보기
 await pg.screenshot({ path: path.join(out, 'lms-admin-4-tasks.png'), fullPage: true });
 await pg.click('[data-tab=events]'); await pg.waitForSelector('#imc');
+// 12/6 런런과 같게: 왼쪽 메뉴 4묶음 14개 + 새 화면(노출·자료·그룹·환경설정·수료증 템플릿), 손님 화면 반영
+assert.deepEqual(await pg.locator('#nav h2').allInnerTexts(), ['콘텐츠 관리', '회원', '소통', '설정']);
+assert.equal(await pg.locator('#nav [data-tab]').count(), 14);
+await pg.click('[data-tab=expose]'); await pg.waitForSelector('#xprev');
+await pg.click('[data-tab=materials]'); await pg.waitForSelector('#mf');
+await pg.fill('#mt', '점검 자료'); await pg.setInputFiles('#mfile', { name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await pg.click('#mf button'); await pg.waitForSelector('[data-file^="materials/"]');
+await pg.screenshot({ path: path.join(out, 'lms-admin-7-materials.png'), fullPage: true });
+await pg.click('[data-tab=groups]'); await pg.waitForSelector('#gf'); await pg.fill('#gcode', 'gtest1'); await pg.selectOption('#cs', C2); await pg.click('#gf button'); await pg.waitForSelector('[data-ung=gtest1]');
+await pg.screenshot({ path: path.join(out, 'lms-admin-8-groups.png'), fullPage: true });
+await pg.click('[data-ung=gtest1]'); await pg.waitForFunction(() => document.querySelector('#gf') && !document.querySelector('[data-c]'));
+await pg.click('[data-tab=settings]'); await pg.waitForSelector('#thf'); await pg.check('[name=th][value=green]'); await pg.click('#thf button.main'); await pg.waitForSelector('.msg');
+await pg.screenshot({ path: path.join(out, 'lms-admin-9-settings.png'), fullPage: true });
+await pg.click('[data-tab=cert]'); await pg.waitForSelector('#pv'); await pg.check('[name=tp][value=C]'); assert.match(await pg.locator('#pv').getAttribute('class'), /C/); await pg.click('#tf button.main');
+await pg.screenshot({ path: path.join(out, 'lms-admin-10-cert.png'), fullPage: true });
+await pg.goto(B + '/#/courses/' + C1); await pg.waitForSelector('.lms-files a[data-file]');
+await pg.waitForFunction(() => document.getElementById('sf-lms-app').style.getPropertyValue('--o') === '#0a7a4b'); // 테마 색이 손님 화면에
+const [mw] = await Promise.all([ctx.waitForEvent('page'), pg.click('.lms-files a[data-file]')]); await mw.waitForURL(/dev-upload\/materials\//); await mw.close(); // 올린 자료 파일 열기
+await pg.goto(B + '/shop_view/?idx=103'); await pg.waitForSelector('.buy_btns .lms-go');                   // 상품 화면: 수강 중이면 [수강하기]만
+assert.equal(await pg.locator('._btn_buy').isVisible(), false);
 assert.deepEqual(errs, []);
 await b.close();
 console.log('✓ 화면 점검 통과');
