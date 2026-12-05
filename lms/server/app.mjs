@@ -94,6 +94,8 @@ async function finish(store, course, code, lessonCount, doneCount) {
 
 // ── 화면에 내려 줄 모양 ────────────────────────────────────
 // 영상 번호(vimeo_id)는 여기서 절대 내려 주지 않아요 — 수강 확인 뒤 /student/lessons/:id 에서만.
+// 손님에게 열린 강좌: 공개 + (예약 공개 시각이 없거나 지났음)
+const isOpen = (c) => !!(c && c.published && (!c.open_at || Date.parse(c.open_at) <= Date.now()));
 const lessonPublic = (l, p) => ({ id: l.id, sort: l.sort, title: l.title, summary: l.summary, duration: l.duration, preview: l.preview, done: !!(p && p.done), position: p ? p.position : 0 });
 async function courseView(store, course, code) {
   const lessons = (await store.list('lessons', { course_id: course.id })).filter((l) => l.published).sort((a, b) => a.sort - b.sort);
@@ -166,7 +168,8 @@ async function admin(store, env, req, path, body) {
   }
   let mm;
   if ((mm = path.match(/^\/admin\/courses\/([\w-]+)$/)) && m === 'PATCH') {
-    const patch = pick(body, ['title', 'summary', 'thumb', 'product_no', 'days', 'published', 'sort', 'quiz', 'pass_score', 'materials', 'category']);
+    const patch = pick(body, ['title', 'summary', 'thumb', 'product_no', 'days', 'published', 'sort', 'quiz', 'pass_score', 'materials', 'category', 'open_at']);
+    if ('open_at' in patch) { if (patch.open_at && isNaN(Date.parse(patch.open_at))) bad(400, '예약 공개 시각을 다시 확인해 주세요'); patch.open_at = patch.open_at ? new Date(patch.open_at).toISOString() : null; }
     if ('category' in patch) patch.category = String(patch.category || '').trim().slice(0, 30) || null;
     if ('materials' in patch) { // shortcut: 자료는 파일이 아니라 주소(구글 드라이브 등)로 받아요, 파일 올리기가 필요해지면 Supabase Storage 로
       if (!Array.isArray(patch.materials) || patch.materials.length > 30 || patch.materials.some((x) => !x || !x.title || !/^https?:\/\//i.test(x.url))) bad(400, '자료는 이름과 http 로 시작하는 주소가 있어야 해요(최대 30개)');
@@ -330,7 +333,7 @@ export async function handle(req, env, store) {
       if (!code) bad(401, '로그인이 필요해요');
       let mm;
       if (path === '/student/courses' || path === '/student/me/courses') {
-        const courses = (await store.list('courses')).filter((c) => c.published).sort((a, b) => a.sort - b.sort);
+        const courses = (await store.list('courses')).filter(isOpen).sort((a, b) => a.sort - b.sort);
         const enrolls = await store.list('enrollments');
         const views = [];
         for (const c of courses) {
@@ -343,7 +346,7 @@ export async function handle(req, env, store) {
       }
       if ((mm = path.match(/^\/student\/courses\/([\w-]+)\/quiz$/))) { // 수료 시험: 정답은 내려 주지 않고 서버가 채점해요
         const c = await store.get('courses', { id: mm[1] });
-        if (!c || !c.published || !quizOf(c).length) bad(404, '수료 시험이 없어요');
+        if (!isOpen(c) || !quizOf(c).length) bad(404, '수료 시험이 없어요');
         if (!(await activeEnroll(store, code, c.id))) bad(403, '수강 등록이 필요합니다');
         const v = await courseView(store, c, code);
         if (!v.finish.lessonsDone) bad(403, '모든 강의를 다 본 뒤에 시험을 볼 수 있어요');
@@ -381,7 +384,7 @@ export async function handle(req, env, store) {
       }
       if ((mm = path.match(/^\/student\/courses\/([\w-]+)$/))) {
         const c = await store.get('courses', { id: mm[1] });
-        if (!c || !c.published) bad(404, '강좌를 찾지 못했어요');
+        if (!isOpen(c)) bad(404, '강좌를 찾지 못했어요');
         return out(await courseView(store, c, code));
       }
       if ((mm = path.match(/^\/student\/lessons\/([\w-]+)$/))) {
@@ -431,7 +434,7 @@ export async function handle(req, env, store) {
       if (path === '/student/certificates') { // 모든 레슨을 마친 강좌
         const me = await store.get('members', { code });
         const res = [];
-        for (const c of (await store.list('courses')).filter((x) => x.published)) {
+        for (const c of (await store.list('courses')).filter(isOpen)) {
           const v = await courseView(store, c, code);
           if (v.finish && v.finish.done) {
             const prog = await store.list('progress', { member_code: code });

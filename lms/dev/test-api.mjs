@@ -113,6 +113,13 @@ await call('PATCH', '/admin/config', { singlePlay: true }, 'dev-admin');
 assert.equal((await call('PATCH', '/admin/courses/' + C1, { materials: [{ title: '나쁜 주소', url: 'javascript:1' }] }, 'dev-admin')).status, 400);
 for (const c of [C1, C2]) await call('PATCH', '/admin/courses/' + c, { materials: [{ title: '강의안', url: 'https://example.com/a.pdf' }] }, 'dev-admin');
 assert.equal((await call('GET', '/student/courses/' + C1, null, token)).data.materials[0].title, '강의안');
+// 예약 공개: 시각이 안 됐으면 손님 목록에서 빠지고, 지우면 다시 보여요
+await call('PATCH', '/admin/courses/' + C2, { open_at: new Date(Date.now() + 3600e3).toISOString() }, 'dev-admin');
+assert.equal((await call('GET', '/student/courses', null, token)).data.some((c) => c.id === C2), false);
+assert.equal((await call('GET', '/student/courses/' + C2, null, token)).status, 404);
+assert.equal((await call('PATCH', '/admin/courses/' + C2, { open_at: '엉뚱한 값' }, 'dev-admin')).status, 400);
+await call('PATCH', '/admin/courses/' + C2, { open_at: null }, 'dev-admin');
+assert.equal((await call('GET', '/student/courses', null, token)).data.some((c) => c.id === C2), true);
 // 카테고리: 저장하면 손님 강좌 목록에 내려가요
 await call('PATCH', '/admin/courses/' + C1, { category: ' 창업 ' }, 'dev-admin');
 assert.equal((await call('GET', '/student/courses', null, token)).data.find((c) => c.id === C1).category, '창업');

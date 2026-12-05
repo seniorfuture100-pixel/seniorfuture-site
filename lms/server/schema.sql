@@ -94,6 +94,8 @@ alter table courses add column if not exists pass_score int not null default 60;
 alter table courses add column if not exists materials jsonb;
 -- 강좌 카테고리(한 강좌에 하나, 비우면 없음). 손님 강좌 목록에서 골라 볼 수 있어요
 alter table courses add column if not exists category text;
+-- 예약 공개: 공개로 해 두고 이 시각을 넣으면 그때부터 손님에게 보여요(비우면 바로 공개)
+alter table courses add column if not exists open_at timestamptz;
 
 create table if not exists quiz_results (
   member_code text not null references members(code),

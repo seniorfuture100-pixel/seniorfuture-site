@@ -88,7 +88,7 @@ async function dashView() {
 async function coursesView() {
   courses = await api('GET', '/admin/courses');
   main.innerHTML = `<div class="row" style="margin-bottom:16px"><h2>강좌 관리</h2><button class="btn main" id="new">+ 새 강좌</button></div>
-  <div class="card scroll"><table><thead><tr><th>강좌명</th><th>아임웹 상품</th><th>상태</th><th>레슨</th><th>수강생</th><th></th></tr></thead><tbody>${courses.map((c) => `<tr><td><b>${esc(c.title)}</b>${c.category ? ` <span class="muted">${esc(c.category)}</span>` : ''}</td><td>${c.product_no ?? '-'}</td><td><span class="chip ${c.published ? 'on' : ''}">${c.published ? '공개' : '비공개'}</span></td><td>${c.lessons.length}개</td><td>${c.students}명</td><td><button class="btn sm" data-edit="${c.id}">편집</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">강좌가 없어요. \'새 강좌\'를 눌러 만들어 주세요.</td></tr>'}</tbody></table></div>`;
+  <div class="card scroll"><table><thead><tr><th>강좌명</th><th>아임웹 상품</th><th>상태</th><th>레슨</th><th>수강생</th><th></th></tr></thead><tbody>${courses.map((c) => `<tr><td><b>${esc(c.title)}</b>${c.category ? ` <span class="muted">${esc(c.category)}</span>` : ''}</td><td>${c.product_no ?? '-'}</td><td><span class="chip ${c.published ? 'on' : ''}">${c.published ? (c.open_at && Date.parse(c.open_at) > Date.now() ? '예약 공개' : '공개') : '비공개'}</span></td><td>${c.lessons.length}개</td><td>${c.students}명</td><td><button class="btn sm" data-edit="${c.id}">편집</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">강좌가 없어요. \'새 강좌\'를 눌러 만들어 주세요.</td></tr>'}</tbody></table></div>`;
   document.getElementById('new').onclick = async () => { const title = prompt('새 강좌 이름 (상품 이름과 같게)'); if (!title) return; const c = await api('POST', '/admin/courses', { title }); go('course', c.id); };
   main.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => go('course', b.dataset.edit));
 }
@@ -104,6 +104,7 @@ async function courseView(id) {
     <div class="grid2"><div><label for="product_no">아임웹 상품 번호 (결제하면 자동 등록)</label><input id="product_no" inputmode="numeric" value="${c.product_no ?? ''}"></div>
     <div><label for="days">수강 기간(일) — 비우면 제한 없음</label><input id="days" inputmode="numeric" value="${c.days ?? ''}"></div></div>
     <p style="margin:16px 0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="published" ${c.published ? 'checked' : ''}>손님에게 공개</label></p>
+    <label for="open_at">예약 공개 — 날짜·시각을 넣으면 그때부터 보여요 (비우면 바로 공개)</label><input id="open_at" type="datetime-local" value="${c.open_at ? new Date(Date.parse(c.open_at) - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''}">
     <button class="btn main">강좌 정보 저장</button></form>
   <div class="card"><div class="row"><h3 style="margin:0">레슨 (${c.lessons.length})</h3><button class="btn" id="addl">+ 레슨 추가</button></div>
     <p class="muted">Vimeo 영상 주소를 그대로 붙여 넣으면 돼요. 길이를 비워 두면 처음 재생될 때 자동으로 채워져요.</p>
@@ -135,7 +136,7 @@ async function courseView(id) {
   document.getElementById('adda').onclick = async () => { const title = prompt('과제 이름'); if (!title) return; await api('POST', '/admin/courses/' + id + '/assignments', { title }); go('course', id); };
   main.querySelectorAll('[data-asave]').forEach((b) => b.onclick = async () => { const tr = b.closest('tr'), f = (k) => tr.querySelector(`[data-f=${k}]`); await api('PATCH', '/admin/assignments/' + tr.dataset.a, { title: f('title').value, body: f('body').value, published: f('published').checked }); toast('저장했어요'); });
   document.getElementById('back').onclick = () => go('courses');
-  document.getElementById('cf').onsubmit = async (e) => { e.preventDefault(); const v = (k) => document.getElementById(k).value; await api('PATCH', '/admin/courses/' + id, { title: v('title'), category: v('category'), summary: v('summary'), thumb: v('thumb'), product_no: v('product_no'), days: v('days'), published: document.getElementById('published').checked }); toast('저장했어요'); };
+  document.getElementById('cf').onsubmit = async (e) => { e.preventDefault(); const v = (k) => document.getElementById(k).value; await api('PATCH', '/admin/courses/' + id, { title: v('title'), category: v('category'), summary: v('summary'), thumb: v('thumb'), product_no: v('product_no'), days: v('days'), published: document.getElementById('published').checked, open_at: v('open_at') ? new Date(v('open_at')).toISOString() : null }); toast('저장했어요'); };
   document.getElementById('addl').onclick = async () => { const title = prompt('레슨 이름 (예: 1강. ○○○)'); if (!title) return; const vimeo = prompt('Vimeo 영상 주소 (나중에 넣어도 돼요)') || ''; await api('POST', '/admin/courses/' + id + '/lessons', { title, vimeo }); go('course', id); };
   main.querySelectorAll('[data-save]').forEach((b) => b.onclick = async () => { const tr = b.closest('tr'), f = (k) => tr.querySelector(`[data-f=${k}]`); await api('PATCH', '/admin/lessons/' + tr.dataset.l, { sort: +f('sort').value || 0, title: f('title').value, summary: f('summary').value, vimeo: f('vimeo').value, published: f('published').checked }); toast('저장했어요'); go('course', id); });
 }
