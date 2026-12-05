@@ -43,7 +43,7 @@ window.SF_SITE = Object.assign(window.SF_SITE || {}, {
   pressHref: 'https://apply.seniorfuture.kr/press',
   press: [
     { o: '머니투데이', t: '"돌봄 공백, 기술로 메운다"…경기도 창업 \'에이지테크\'로 회춘', d: '2026-10-14', href: 'https://n.news.naver.com/mnews/article/008/0005426331', g: 'g-o' },
-    { o: '브라보마이라이프', t: '시니어퓨처, 내달 부산서 \'에이지테크 포럼\' 개최', d: '2026-08-24', href: 'https://bravo.etoday.co.kr/view/atc_view/19889', g: 'g-g' },
+    { o: '브라보마이라이프', t: '시니어퓨처, 내달 부산서 \'에이지테크 포럼\' 개최', d: '2026-08-24', href: 'https://bravo.etoday.co.kr/view/atc_view/19889', img: 'https://img.etoday.co.kr/pto_db/2026/08/20260824100004_2377043_500_625.png' },
     { o: '브라보마이라이프', t: '"복지 넘어 산업으로"… AI 시대 시니어 비즈니스 해법', d: '2026-03-23', href: 'https://bravo.etoday.co.kr/view/atc_view/18837', g: 'g-o' },
     { o: '서울경제', t: '"에이지테크부터 창업까지…커리어로 잇는 시니어 산업 함께해요"', d: '2026-01-12', href: 'https://www.sedaily.com/NewsView/2K79WADYVP', g: 'g-b' },
     { o: '서울경제', t: '"초고령사회는 위기이자 기회…AI·실행력 갖춘 청년이 시니어 산업 주역"', d: '2025-12-17', href: 'https://n.news.naver.com/mnews/article/011/0004568306', g: 'g-g' },

@@ -43,6 +43,7 @@ SFUI.register('boardView', function () {
     var avatar = sum && sum.querySelector('.avatar img') ? '<img src="' + esc(sum.querySelector('.avatar img').getAttribute('src')) + '" alt="">' : '';
     // 모든 게시물에 작성자를 표시하고 날짜와 읽기 시간은 생략합니다.
     if (!name || name === '관리자') name = '시니어퓨처';
+    if (isReview) { name = '시니어퓨처'; avatar = ''; } // (12/5 사장님) 참가자 후기는 올린 계정(이름·사진)과 상관없이 모두 시니어퓨처가 쓴 글로
     if (!avatar) avatar = '<img src="https://cdn.imweb.me/upload/S20261016dceb77aecc2e2/5500ff3d4826c.png" alt="">';
     head.innerHTML = '<nav class="sf-bv-crumb" aria-label="현재 위치"><a href="' + listHref + '">' + esc(boardName.trim()) + '</a>' + (cat ? '<span aria-hidden="true">›</span>' + (isFaq ? '<span class="is-cat">' + esc(cat) + '</span>' : '<a class="is-cat" href="' + path + '?tab=' + encodeURIComponent(cat) + '">' + esc(cat) + '</a>') : '') + '</nav><h1>' + esc(title) + '</h1>'
       + '<div class="sf-bv-by"><span class="sf-bv-avatar">' + avatar + '</span><span class="sf-bv-who"><strong>' + esc(name) + '</strong></span>'

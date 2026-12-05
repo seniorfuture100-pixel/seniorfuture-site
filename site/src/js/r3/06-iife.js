@@ -72,7 +72,7 @@
       panel.querySelector('strong').textContent = item.name;
       panel.style.top = item.top + 'px';
       (document.body || document.documentElement).appendChild(panel);
-      expiry = setTimeout(discard, checkout ? 8000 : 4000);
+      expiry = setTimeout(discard, checkout ? 12000 : 4000); // (12/5) 느린 휴대폰은 8초 안에 주문서가 안 떠서 원본이 비쳤어요 → r3/07 의 12초와 맞춤
       if (!checkout) {
         observer = new MutationObserver(function () {
           if (visibleNotice()) discard();

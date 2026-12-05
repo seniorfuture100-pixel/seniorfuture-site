@@ -227,3 +227,16 @@ html:not(.sf-inited) body {
   opacity:0;
   animation:sfReadyLate 0s 8s forwards;
 }
+
+/* (12/5 사장님) 휴대폰 썸네일 하트가 작아 누르기 힘들었어요 — 누르는 자리 44→48px, 하트 그림 18→24px */
+@media (max-width:767.98px) {
+  :root body .sf-ccard__thumb .sf-wish {
+    width:48px;
+    height:48px;
+    inset:auto 2px 2px auto;
+  }
+  :root body .sf-wish svg {
+    width:24px;
+    height:24px;
+  }
+}

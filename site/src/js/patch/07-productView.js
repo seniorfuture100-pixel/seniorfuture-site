@@ -397,7 +397,9 @@ SFUI.register('productView', SFUI.__pv = function() {
           if (sameDay && startTime.slice(0, 2) === endTime.slice(0, 2)) endTime = endTime.slice(3);
           var when = '<span>' + startDay + '</span> <span>' + startTime + (sameDay ? ' ~ ' + endTime : '') + '</span>';
           if (E && !sameDay) when += ' <span>~ ' + endDay + ' ' + endTime + '</span>';
-          S.insertBefore(pe("p", "sf-pv-when sf-pv-mobile-when", h + '<span class="sf-pv-mobile-when__text">' + when + '</span>'), S.firstChild);
+          // (12/5 사장님) 휴대폰 무료 라이브: 날짜·남은 시간보다 제목이 먼저 — 날짜 줄을 맨 위가 아니라 제목 바로 아래에 넣어요(순서는 css r3/46)
+          var mw = pe("p", "sf-pv-when sf-pv-mobile-when", h + '<span class="sf-pv-mobile-when__text">' + when + '</span>');
+          if (U && d && d.parentNode === U) U.insertBefore(mw, d.nextSibling); else S.insertBefore(mw, S.firstChild);
         }
         var Z = s.querySelector(".sf-pv-sharebtn");
         Z && (Z.type = "button", Z.setAttribute("data-sf-share-link", "")), M && z && (z.textContent = "신청이 마감되었어요", 

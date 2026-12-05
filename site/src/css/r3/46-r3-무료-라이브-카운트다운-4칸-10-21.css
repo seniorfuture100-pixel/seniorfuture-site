@@ -182,3 +182,19 @@ h5,
 :root body .sf-tag--closed {
   color:#5b616e;
 }
+
+/* (12/5 사장님) 휴대폰 무료 라이브 상세: 뱃지 → 제목 → 날짜·시간(오른쪽 공유) → 남은 시간. 예전엔 날짜와 남은 시간이 제목보다 위였어요 */
+@media (max-width:767.98px) {
+  :root body .sf-pv.sf-pv--live .goods_form header .view_tit {
+    grid-row:2;
+  }
+  :root body .sf-pv.sf-pv--live .goods_form header .sf-pv-mobile-when {
+    display:flex;
+    grid-row:3;
+    grid-column:1;
+    align-self:center;
+  }
+  :root body .sf-pv.sf-pv--live .goods_form header .sf-pv-cd {
+    grid-row:4;
+  }
+}

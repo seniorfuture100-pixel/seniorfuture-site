@@ -228,7 +228,7 @@
         }), s.addEventListener("pointerdown", b), s.addEventListener("mouseenter", b), s.addEventListener("mouseleave", _), 
         s.addEventListener("focusin", b), s.addEventListener("focusout", _), s.addEventListener("scroll", (function() {
           m && (s.scrollLeft >= d ? s.scrollLeft -= d : s.scrollLeft <= 0 && (s.scrollLeft += d), 
-          p = s.scrollLeft);
+          p = s.scrollLeft, u && _());
         }), {
           passive: !0
         }), !f) {
@@ -243,10 +243,13 @@
       }
     }
     function b() {
-      m = !0, clearTimeout(u);
+      m = !0, clearTimeout(u), u = 0;
     }
+    // (12/5 사장님) 휴대폰에서 후기를 넘기면 흔들렸어요 — 손을 떼자마자 자동 흐름이 다시 돌아 손으로 민 관성과 부딪혔어요 → 멈춘 뒤 1.5초 지나면 다시 흘러요
     function _() {
-      clearTimeout(u), m = !1, p = s.scrollLeft;
+      clearTimeout(u), u = setTimeout((function() {
+        u = 0, m = !1, p = s.scrollLeft;
+      }), 1500);
     }
   })), SFUI.register("r3InsightAll", (function() {
     if (!/^\/insight\/?$/.test(location.pathname) || new URLSearchParams(location.search).has('bmode')) return;

@@ -19,5 +19,9 @@ SFUI.register('tabbar', function (root) {
     });
     if (document.querySelector('[data-sf-hide-tabbar]')) { bar.classList.add('sf-hidden'); return; }
     document.documentElement.classList.add('sf-has-tabbar');
+    // (12/5) 글자를 입력하는 동안(키보드가 올라옴)엔 탭바를 숨겨요 — 입력칸과 버튼을 가리지 않게
+    function typing(e) { return e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !/^(checkbox|radio|button|submit|range|file)$/.test(e.target.type); }
+    document.addEventListener('focusin', function (e) { if (typing(e)) bar.classList.add('sf-hidden'); });
+    document.addEventListener('focusout', function (e) { if (typing(e)) bar.classList.remove('sf-hidden'); });
   });
 })

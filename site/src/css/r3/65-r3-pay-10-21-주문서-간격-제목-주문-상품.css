@@ -515,3 +515,55 @@ html.r3pay-on body .r3pay-box--buyer .r3pay-bsum--mine { gap:12px; padding:20px!
 html.r3pay-on body .r3pay-box--buyer .r3pay-bsum--mine>p { grid-template-columns:72px 1fr; }
 html.r3pay-on body .r3pay-box--buyer .r3pay-bsum--mine .r3pay-bsum__edit { top:16px; right:16px; }
 html.r3pay-on body .r3pay-box--buyer .r3pay-bsum--mine>p:first-child { padding-right:64px; }
+
+/* (12/5 사장님) 휴대폰에서 주문결제가 한참 빈 화면이다가 떴어요 — 아임웹 주문서 프로그램이 그려지는 동안(꾸밈 끝 = html.sf-pay-ready 전) 빈 틀을 먼저 보여요.
+   원본은 그동안 계속 숨겨요. early.js 는 6초 뒤 숨김을 풀지만 느린 휴대폰은 그보다 늦어 원본이 비쳤어요 → 12초까지(r3/07 이 html.sf-pay-late 를 붙임) */
+html.r3pay-on:not(.sf-pay-ready):not(.sf-pay-late) body #oms-shop-payment>* {
+  visibility:hidden!important;
+}
+html.r3pay-on:not(.sf-pay-ready):not(.sf-pay-late) body #oms-shop-payment {
+  position:relative;
+  min-height:720px;
+}
+html.r3pay-on:not(.sf-pay-ready):not(.sf-pay-late) body #oms-shop-payment::after {
+  content:"주문결제";
+  position:absolute;
+  top:0;
+  right:0;
+  bottom:0;
+  left:0;
+  z-index:2;
+  padding:inherit;
+  font:800 32px/1.3 var(--sf-font);
+  letter-spacing:-.02em;
+  color:var(--sf-text);
+  text-align:left;
+  --sk:linear-gradient(#F1F3F5,#F1F3F5);
+  --sk-t:74px;
+  --sk-w:calc(100% - 416px);
+  --sk-r:360px;
+  background:
+    var(--sk) 0 var(--sk-t)/96px 24px,
+    var(--sk) 0 calc(var(--sk-t) + 40px)/var(--sk-w) 150px,
+    var(--sk) 0 calc(var(--sk-t) + 238px)/96px 24px,
+    var(--sk) 0 calc(var(--sk-t) + 278px)/var(--sk-w) 50px,
+    var(--sk) 0 calc(var(--sk-t) + 340px)/var(--sk-w) 50px,
+    var(--sk) 0 calc(var(--sk-t) + 438px)/96px 24px,
+    var(--sk) 0 calc(var(--sk-t) + 478px)/var(--sk-w) 56px,
+    var(--sk) 100% var(--sk-t)/var(--sk-r) 300px,
+    #fff;
+  background-repeat:no-repeat;
+  background-origin:content-box;
+}
+@media (max-width:1023.98px) {
+  html.r3pay-on:not(.sf-pay-ready):not(.sf-pay-late) body #oms-shop-payment::after {
+    --sk-w:100%;
+    --sk-r:0px;
+  }
+}
+@media (max-width:767.98px) {
+  html.r3pay-on:not(.sf-pay-ready):not(.sf-pay-late) body #oms-shop-payment::after {
+    --sk-t:55px;
+    font-size:24px;
+  }
+}

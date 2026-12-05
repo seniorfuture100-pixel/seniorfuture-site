@@ -402,6 +402,9 @@
     [sub].concat(mobile).forEach(function (button) { setPayAction(button, label); });
     // 완료 화면(patch/25)이 '무료'를 쓸지 정하도록 적어 둬요
     try { sessionStorage.setItem('sf-pay-free', prod0 ? '1' : '0'); } catch (x) {}
+    // (12/5 사장님) 쿠폰·적립금 칸은 아임웹이 결제 금액보다 조금 늦게 그려서 따로 튀어나왔어요 → 같이 보이게 최대 2초 기다려요(무료·비회원 주문은 안 기다림)
+    if (!sumAt) sumAt = Date.now();
+    if (!prod0 && window.MEMBER_HASH && Date.now() - sumAt < 2000 && !(hd(root, '쿠폰') && (hd(root, '포인트') || hd(root, '적립금')))) { clearTimeout(t); t = setTimeout(run, 200); return; }
     document.documentElement.classList.add('sf-pay-ready'); // 꾸밈 끝 — early.js 가 이때까지 원본을 숨겨요
   }
 
@@ -536,7 +539,9 @@
   document.addEventListener('click', buyerCheck, true);
   document.addEventListener('input', function (e) { var w = e.target && e.target.parentElement; if (w && w.classList.contains('is-err') && !buyerBad(e.target)) { w.classList.remove('is-err'); w.setAttribute('data-err', ''); e.target.setAttribute('aria-invalid', 'false'); e.target.removeAttribute('aria-description'); } }, true);
 
-  var busy = false, checkoutSeen = false, summarySeen = false, t = 0;
+  var busy = false, checkoutSeen = false, summarySeen = false, t = 0, sumAt = 0;
+  // (12/5) 꾸밈이 끝나기 전엔 빈 틀(css r3/65)만 보여요. 12초가 지나도 못 끝내면 원본을 그대로 보여요(결제를 막지 않게)
+  setTimeout(function () { document.documentElement.classList.add('sf-pay-late'); }, 12000);
   function run() {
     if (busy) return;
     busy = true;
