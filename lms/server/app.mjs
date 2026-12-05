@@ -62,9 +62,22 @@ export async function enrollByOrder(store, order) {
   }
   return out;
 }
-export async function cancelByOrder(store, orderNo) {
-  const rows = await store.update('enrollments', { order_no: orderNo, status: 'active' }, { status: 'canceled' });
-  return rows.length + '건 제외';
+// productNos 를 주면 그 상품의 강좌만(부분 취소), 안 주면 그 주문 전부를 제외해요
+export async function cancelByOrder(store, orderNo, productNos) {
+  let n = 0;
+  for (const e of await store.list('enrollments', { order_no: orderNo, status: 'active' })) {
+    if (productNos) { const c = await store.get('courses', { id: e.course_id }); if (!c || !productNos.includes(c.product_no)) continue; }
+    await store.update('enrollments', { id: e.id }, { status: 'canceled' }); n++;
+  }
+  return n + '건 제외';
+}
+// 아임웹 주문 하나를 수강 상태에 맞춰요: 결제된 상품은 등록, 취소·환불된 상품은 제외
+async function syncOrder(store, o) {
+  const r = [];
+  if (o.paid && o.productNos.length) r.push(...await enrollByOrder(store, o));
+  if (o.canceled) r.push(await cancelByOrder(store, o.orderNo));
+  else if (o.canceledNos.length) r.push(await cancelByOrder(store, o.orderNo, o.canceledNos));
+  return r.join(' / ') || '결제 전 주문 — 건너뜀';
 }
 
 // ── 수료 조건: 모든 레슨 완료 + (있으면) 수료 시험 통과 + (있으면) 과제 모두 제출 ──
@@ -195,6 +208,11 @@ async function admin(store, env, req, path, body) {
     return cs.sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 200).map((c) => ({ ...c, lesson: (ls.find((l) => l.id === c.lesson_id) || {}).title, name: (ms.find((x) => x.code === c.member_code) || {}).name }));
   }
   if ((mm = path.match(/^\/admin\/comments\/([\w-]+)$/)) && m === 'PATCH') return (await store.update('comments', { id: mm[1] }, pick(body, ['hidden', 'answer'])))[0] || bad(404, '글이 없어요');
+  if (path === '/admin/imweb' && m === 'GET') return imweb.status(env, store);
+  if (path === '/admin/imweb/connect' && m === 'POST') { // 사장님이 열 동의 화면 주소(15분 동안만 유효한 서명 포함)
+    if (!imweb.configured(env) || !env.IMWEB_REDIRECT_URI) bad(400, '서버에 아임웹 앱 정보(IMWEB_CLIENT_ID 등)가 아직 없어요');
+    return { url: imweb.authorizeUrl(env, await signToken(env, 'imweb-connect', 0.25)) };
+  }
   if (path === '/admin/events' && m === 'GET') return (await store.list('order_events')).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 100);
   bad(404, '없는 주소예요');
 }
@@ -205,12 +223,20 @@ export async function handle(req, env, store) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   try {
     const url = new URL(req.url);
-    const path = url.pathname.replace(/^.*?(?=\/(auth|student|admin|webhooks|cron|health)(\/|$))/, '');
+    const path = url.pathname.replace(/^.*?(?=\/(auth|student|admin|webhooks|cron|oauth|health)(\/|$))/, '');
     const body = /POST|PATCH/.test(req.method) ? await req.json().catch(() => ({})) : {};
     const bearer = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     const out = (d, s) => json(d, s, headers);
 
     if (path === '/health') return out({ ok: true });
+
+    // 0) 아임웹 연결 동의 뒤 돌아오는 주소 — 관리자 화면이 만든 서명(state)이 있어야만 받아요
+    if (path === '/oauth/imweb/callback') {
+      const ok = (await readToken(env, url.searchParams.get('state'))) === 'imweb-connect' && url.searchParams.get('code');
+      let msg = '연결하지 못했어요. 관리자 화면에서 [아임웹 연결]을 다시 눌러 주세요.';
+      if (ok) try { await imweb.connect(env, store, url.searchParams.get('code')); msg = '아임웹 연결이 끝났어요. 이 창은 닫아도 돼요.'; } catch (e) { msg = '연결하지 못했어요: ' + e.message; }
+      return new Response(msg, { status: ok ? 200 : 400, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    }
 
     // 1) 로그인 회원 확인 → 세션 토큰
     if (path === '/auth/session' && req.method === 'POST') {
@@ -218,8 +244,11 @@ export async function handle(req, env, store) {
       if (!/^m[0-9a-zA-Z]{8,40}$/.test(code)) bad(401, '로그인이 필요해요');
       // 아임웹 API 가 연결돼 있으면 실제 회원인지 서버가 직접 확인해요. 연결 전(시험)에는 형식만 봐요.
       let info = null;
-      if (imweb.ready(env)) info = await imweb.getMember(env, code) || bad(401, '회원을 확인하지 못했어요');
+      const linked = await imweb.ready(env, store);
+      if (linked) info = await imweb.getMember(env, store, code) || bad(401, '회원을 확인하지 못했어요');
       await store.upsert('members', { code, name: (info && info.name) || body.name || null, email: (info && info.email) || null, phone: (info && info.phone) || null, created_at: now() }, ['code']);
+      // 방금 결제한 사람도 바로 볼 수 있게, 들어올 때 이 회원의 주문을 맞춰요(실패해도 로그인은 돼요)
+      if (linked) try { for (const o of await imweb.memberOrders(env, store, code)) await syncOrder(store, o); } catch (e) { console.error('주문 맞추기 실패', e); }
       return out({ token: await signToken(env, code), name: (info && info.name) || body.name || '' });
     }
 
@@ -227,14 +256,11 @@ export async function handle(req, env, store) {
     if (path === '/webhooks/imweb' && req.method === 'POST') {
       const ev = { id: uid(), payload: body, result: '', created_at: now() };
       try {
-        if (!imweb.ready(env)) ev.result = '아임웹 API 미연결 — 기록만 함';
+        if (!(await imweb.ready(env, store))) ev.result = '아임웹 API 미연결 — 기록만 함';
         else {
           const orderNo = imweb.orderNoOf(body);
-          const order = orderNo && await imweb.getOrder(env, orderNo);
-          if (!order) ev.result = '주문 조회 실패';
-          else if (order.paid && !order.canceled) ev.result = (await enrollByOrder(store, order)).join(' / ');
-          else if (order.canceled) ev.result = await cancelByOrder(store, order.orderNo);
-          else ev.result = '결제 전 주문 — 건너뜀';
+          const order = orderNo && await imweb.getOrder(env, store, orderNo);
+          ev.result = order ? await syncOrder(store, order) : '주문 조회 실패';
         }
       } catch (e) { ev.result = '오류: ' + e.message; }
       await store.insert('order_events', ev);
@@ -248,9 +274,12 @@ export async function handle(req, env, store) {
       for (const e of await store.list('enrollments', { status: 'active' })) {
         if (e.ends_at && e.ends_at <= now()) { await store.update('enrollments', { id: e.id }, { status: 'expired' }); res.expired++; }
       }
-      if (imweb.ready(env)) for (const order of await imweb.recentOrders(env)) {
-        if (order.canceled) res.orders.push(order.orderNo + ': ' + await cancelByOrder(store, order.orderNo));
-        else if (order.paid) res.orders.push(order.orderNo + ': ' + (await enrollByOrder(store, order)).join(' / '));
+      if (await imweb.ready(env, store)) {
+        await imweb.refresh(env, store, 60); // 토큰은 여기서 미리 새로 받아 둬요
+        for (const order of await imweb.recentOrders(env, store)) {
+          const r = await syncOrder(store, order);
+          if (/: 등록|[1-9]\d*건 제외/.test(r)) { res.orders.push(order.orderNo + ': ' + r); await store.insert('order_events', { id: uid(), payload: { orderNo: order.orderNo, via: 'sync' }, result: r, created_at: now() }); }
+        }
       }
       return out(res);
     }

@@ -143,8 +143,9 @@ async function tasksView() {
 }
 // ── 주문 연동 기록 ──
 async function eventsView() {
-  const list = await api('GET', '/admin/events');
-  main.innerHTML = `<h2 style="margin-bottom:16px">주문 연동 기록</h2><p class="muted">아임웹에서 온 결제·취소 알림과 처리 결과예요. '오류'나 '조회 실패'가 있으면 수강생 관리에서 손으로 등록해 주세요.</p><div class="card scroll"><table><thead><tr><th>시각</th><th>주문 번호</th><th>처리 결과</th></tr></thead><tbody>${list.map((e) => `<tr><td>${esc(e.created_at.replace('T', ' ').slice(0, 16))}</td><td>${esc((e.payload && (e.payload.orderNo || (e.payload.data && e.payload.data.orderNo))) || '-')}</td><td>${esc(e.result)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">기록이 없어요.</td></tr>'}</tbody></table></div>`;
+  const [list, im] = await Promise.all([api('GET', '/admin/events'), api('GET', '/admin/imweb')]);
+  main.innerHTML = `<h2 style="margin-bottom:16px">주문 연동 기록</h2><div class="card row"><p style="margin:0"><b>아임웹 연결</b> <span class="chip ${im.connected ? 'on' : 'off'}">${im.connected ? '연결됨' : im.configured ? '동의 필요' : '앱 정보 없음'}</span> <span class="muted">${im.refreshedAt ? '마지막 토큰 갱신 ' + esc(im.refreshedAt.replace('T', ' ').slice(0, 16)) : '결제하면 자동으로 수강 등록되려면 연결이 필요해요.'}</span></p><button class="btn" id="imc">${im.connected ? '다시 연결' : '아임웹 연결'}</button></div><p class="muted">아임웹에서 온 결제·취소 알림과 처리 결과예요. '오류'나 '조회 실패'가 있으면 수강생 관리에서 손으로 등록해 주세요.</p><div class="card scroll"><table><thead><tr><th>시각</th><th>주문 번호</th><th>처리 결과</th></tr></thead><tbody>${list.map((e) => `<tr><td>${esc(e.created_at.replace('T', ' ').slice(0, 16))}</td><td>${esc(String(e.payload && (e.payload.orderNo || (e.payload.data && e.payload.data.orderNo)) || '-'))}</td><td>${esc(e.result)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">기록이 없어요.</td></tr>'}</tbody></table></div>`;
+  document.getElementById('imc').onclick = async () => { const r = await api('POST', '/admin/imweb/connect'); window.open(r.url, '_blank', 'noopener'); toast('새 창에서 아임웹 동의를 마친 뒤 이 화면을 새로 고쳐 주세요'); };
 }
 sessionStorage.getItem('sf_lms_admin') && API ? go('courses') : loginView();
 </script>

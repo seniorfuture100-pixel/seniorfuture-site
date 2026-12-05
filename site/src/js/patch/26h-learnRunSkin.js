@@ -8,8 +8,19 @@
 // '레슨을 불러오지 못했습니다' 창에서 멈추고, 아니어도 레슨 → 내 학습으로 화면이 한 번 바뀌어 보여요(11/5 측정).
 // 위젯이 뜨기 전(이 파일은 위젯 스크립트보다 먼저 실행)에 '내 학습'으로 바꿔 둬요.
 if (/^\/learn-run\/?$/.test(location.pathname)) try { sessionStorage.setItem('widget_last_path', '/student/my-learning'); } catch (e) {}
+// (12/5) 자체 강의실(lms/): Header Code 의 SF_SITE.lms = { api: '서버 주소', ref: '태그 또는 커밋' } 가 있을 때만 /learn-run 에서 불러와요.
+//  설정이 없으면 아무 일도 안 해요(런런 그대로). 켜면 lms/web/sf-lms.js 가 런런 칸(#learnrun-app)을 숨기고 그 자리에 떠요.
+SFUI.register('ownLms', function () {
+  var c = (window.SF_SITE || {}).lms;
+  if (!c || !c.api || !c.ref || !/^\/learn-run\/?$/.test(location.pathname) || document.getElementById('sf-lms-js')) return;
+  var base = 'https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@' + c.ref + '/lms/web/';
+  window.SF_LMS = { api: c.api };
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = base + 'sf-lms.css'; document.head.appendChild(l);
+  var s = document.createElement('script'); s.id = 'sf-lms-js'; s.src = base + 'sf-lms.js'; document.head.appendChild(s);
+});
 SFUI.register('learnRunSkin', function () {
   if (!/^\/learn-run\/?$/.test(location.pathname)) return;
+  if (window.SF_SITE && window.SF_SITE.lms && window.SF_SITE.lms.api) return; // 자체 강의실이 켜지면 런런 덧칠은 쉬어요
   var ID = 'sf-lr-skin';
   // 떠 있는 '1:1 문의' 버튼이 휴대폰에서 영상 조작줄·카드 버튼을 가려요(11/4 점검) → 강의실에선 숨겨요(푸터 '1:1 문의하기'는 그대로)
   var fabCss = document.createElement('style');

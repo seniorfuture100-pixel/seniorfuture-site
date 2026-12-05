@@ -22,12 +22,22 @@ node lms/dev/test-api.mjs            # 서버: 로그인·잠김·진도·주문
 node lms/dev/test-ui.mjs <캡처폴더>   # 화면: PC·휴대폰 (시험 서버를 켠 상태에서)
 ```
 
-## 운영에 올릴 때 (아직 안 했어요 — 사장님 계정·승인이 필요해요)
-1. Supabase 프로젝트(서울) 만들기 → SQL 편집기에 `server/schema.sql` 실행.
-2. `server/` 의 `app.mjs`·`imweb.mjs`·`supabase-store.mjs`·`supabase-function.ts`(→ `index.ts`)를 Edge Function `lms` 로 배포.
-3. 환경 변수(서버에만): `SESSION_SECRET`, `ADMIN_TOKEN`, `CRON_SECRET`, `ALLOW_ORIGINS=https://seniorfuture.kr,관리자 화면 주소`, `IMWEB_ACCESS_TOKEN`.
-4. 아임웹 개발자센터 앱 등록 → 웹훅 주소를 `…/lms/webhooks/imweb` 으로, `imweb.mjs` 를 실제 응답에 맞춰 확인.
-5. 5분마다 `POST …/lms/cron/sync` (Authorization: Bearer CRON_SECRET) 호출 예약.
-6. `/learn-run` 에서 `window.SF_LMS = { api: '서버 주소' }` 와 `web/sf-lms.js`·`sf-lms.css` 를 불러오기(Header Code 변경 = 사장님 승인 뒤).
+## 운영에 올릴 때 (사장님 로그인·승인이 필요해요)
+1. **Supabase**: 프로젝트(서울) 만들기 → SQL 편집기에 `server/schema.sql` 실행.
+2. `server/` 의 `app.mjs`·`imweb.mjs`·`supabase-store.mjs`·`supabase-function.ts`(→ `index.ts`)를 Edge Function `lms` 로 배포(JWT 확인 끔 — 인증은 우리 세션 토큰·관리자 암호가 해요).
+3. 환경 변수(서버에만): `SESSION_SECRET`, `ADMIN_TOKEN`, `CRON_SECRET`, `ALLOW_ORIGINS=https://seniorfuture.kr,관리자 화면 주소`,
+   `IMWEB_CLIENT_ID`, `IMWEB_CLIENT_SECRET`, `IMWEB_REDIRECT_URI=…/lms/oauth/imweb/callback`, `IMWEB_SITE_CODE`.
+4. **아임웹 개발자센터**(developers.imweb.me): 앱 만들기 → 권한 `site-info:read member-info:read order:read` → Redirect URI 에 3의 주소 → 시니어퓨처 사이트를 테스트 사이트로 연동.
+   관리자 화면 [주문 연동 기록] → [아임웹 연결] → 동의하면 토큰이 DB(`settings`)에 저장되고 그 뒤로는 자동 갱신돼요.
+5. 5분마다 정기 점검(주문 맞추기·기간 만료·토큰 갱신). Supabase SQL 편집기에서 (pg_cron·pg_net 확장 켠 뒤):
+   `select cron.schedule('lms-sync','*/5 * * * *', $$select net.http_post(url:='…/lms/cron/sync', headers:='{"authorization":"Bearer <CRON_SECRET>","content-type":"application/json"}'::jsonb, body:='{}'::jsonb)$$);`
+6. 사이트 연결: Header Code 의 `SF_SITE` 에 `lms: { api: '…/lms', ref: '태그' }` 추가(= 운영 반영, 사장님 승인 뒤). 빼면 바로 원래대로 돌아가요.
+   `/learn-run` 화면의 코드 위젯은 `<div id="sf-lms-app"></div>` 만 남기면 돼요(런런 스크립트는 지워도 돼요).
+
+## 주문이 수강으로 이어지는 길 [아임웹 공식 문서 12/5 확인]
+- 한 사이트만 쓰는 앱은 아임웹 승인 대상이 아니라 **테스트 연동**으로 써요. 테스트 연동은 API 는 되지만 **웹훅이 오지 않아요.**
+- 그래서 ① 손님이 강의실에 들어올 때 그 회원의 주문을 바로 맞추고 ② 5분마다 최근 90일 주문을 다시 맞춰요(환불·취소 반영).
+- 웹훅 받는 주소(`/webhooks/imweb`)는 나중에 승인 앱이 되면 쓸 수 있게 남겨 뒀어요.
+- 비회원 주문은 회원 코드가 없어 자동 등록이 안 돼요 → 관리자 화면에서 손으로 등록.
 
 비밀값(토큰·암호)은 이 저장소에 넣지 않아요. `dev/seed.mjs` 의 값은 시험용이에요.

@@ -122,6 +122,13 @@ create table if not exists submissions (
   primary key (assignment_id, member_code)
 );
 
+-- 서버 설정·아임웹 토큰(갱신할 때마다 바뀌어 DB 에 둬요). 브라우저에서는 못 읽어요.
+create table if not exists settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table settings enable row level security;
 alter table quiz_results enable row level security;
 alter table assignments enable row level security;
 alter table submissions enable row level security;

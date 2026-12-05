@@ -1,43 +1,89 @@
-// 아임웹 Open API 연결 — ⚠ 미검증: 아임웹 개발자센터에 앱을 등록한 뒤 실제 응답을 보고 맞춰야 해요.
-// 주소·필드 이름은 developers-docs.imweb.me 문서(11/2 조사) 기준 추정이라, 바뀌는 부분을 이 파일 한 곳에 모았어요.
-// app.mjs 는 아래 4개 함수가 돌려주는 '정리된 모양'만 써요:
+// 아임웹 Open API 연결. 주소·필드 이름은 공식 문서(developers-docs.imweb.me/reference/openapi.json, 12/5 확인) 기준이에요.
+// ⚠ 실제 호출은 아직 못 해 봤어요(개발자센터 앱 등록 뒤 확인). 바뀌는 부분은 이 파일 한 곳에 모았어요.
+// app.mjs 는 아래 함수가 돌려주는 '정리된 모양'만 써요:
 //   getMember → { name, email, phone } | null
-//   getOrder  → { orderNo, memberCode, name, email, phone, productNos:[번호], paid:bool, canceled:bool } | null
-//   recentOrders → 위 모양의 배열 (최근 주문)
-//   orderNoOf(webhookBody) → 주문 번호
-// 필요한 env: IMWEB_API_BASE(기본 https://openapi.imweb.me), IMWEB_ACCESS_TOKEN
-// shortcut: 토큰 자동 갱신 없음(Access 2시간·Refresh 90일) — 운영 전에 갱신 토큰 저장·교체를 넣어야 해요.
+//   주문 → { orderNo, memberCode, name, email, phone, productNos:[살아 있는 상품], canceledNos:[취소·반품 끝난 상품], paid, canceled }
+// env(서버에만): IMWEB_CLIENT_ID, IMWEB_CLIENT_SECRET, IMWEB_REDIRECT_URI, IMWEB_SITE_CODE, (선택) IMWEB_UNIT_CODE, IMWEB_API_BASE
+// 토큰(Access 2시간·Refresh 90일, 갱신할 때마다 둘 다 바뀜)은 DB settings 표의 'imweb' 줄에 둬요.
 
-export const ready = (env) => !!env.IMWEB_ACCESS_TOKEN;
+const BASE = (env) => env.IMWEB_API_BASE || 'https://openapi.imweb.me';
+const SCOPE = 'site-info:read member-info:read order:read';
+const conf = async (store) => { const r = await store.get('settings', { key: 'imweb' }); return r ? r.value : null; };
+const save = (store, value) => store.upsert('settings', { key: 'imweb', value, updated_at: new Date().toISOString() }, ['key']);
 
-async function call(env, path) {
-  const r = await fetch((env.IMWEB_API_BASE || 'https://openapi.imweb.me') + path, { headers: { authorization: 'Bearer ' + env.IMWEB_ACCESS_TOKEN } });
+export const configured = (env) => !!(env.IMWEB_CLIENT_ID && env.IMWEB_CLIENT_SECRET);
+export async function status(env, store) { const c = await conf(store); return { configured: configured(env), connected: !!(c && c.refreshToken), refreshedAt: c && c.at ? new Date(c.at).toISOString() : null }; }
+export async function ready(env, store) { return configured(env) && !!((await conf(store)) || {}).refreshToken; }
+export const authorizeUrl = (env, state) => BASE(env) + '/oauth2/authorize?' + new URLSearchParams({ responseType: 'code', clientId: env.IMWEB_CLIENT_ID, redirectUri: env.IMWEB_REDIRECT_URI, scope: SCOPE, siteCode: env.IMWEB_SITE_CODE || '', state });
+
+async function token(env, store, body) {
+  const r = await fetch(BASE(env) + '/oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ clientId: env.IMWEB_CLIENT_ID, clientSecret: env.IMWEB_CLIENT_SECRET, ...body }) });
+  const j = await r.json().catch(() => ({}));
+  const d = j.data || j;
+  if (!r.ok || !d.accessToken) throw new Error('아임웹 토큰 발급 실패 ' + r.status + ' ' + (j.message || ''));
+  const c = { ...((await conf(store)) || {}), accessToken: d.accessToken, refreshToken: d.refreshToken, at: Date.now() };
+  await save(store, c);
+  return c;
+}
+// 사장님이 '아임웹 연결'에서 동의하면 돌아오는 인가 코드 → 토큰 저장
+export const connect = (env, store, code) => token(env, store, { grantType: 'authorization_code', redirectUri: env.IMWEB_REDIRECT_URI, code });
+// shortcut: 동시에 두 요청이 갱신하면 한쪽 Refresh Token 이 죽을 수 있어요 → 평소 갱신은 5분마다 도는 정기 점검(maxAge 60분)이 맡고, 요청 쪽은 110분이 지났거나 401 일 때만 해요. 접속이 많아지면 DB 잠금으로 바꿔요.
+export async function refresh(env, store, maxAgeMin) {
+  const c = await conf(store);
+  if (!c || !c.refreshToken) return null;
+  return c.accessToken && Date.now() - c.at < maxAgeMin * 60e3 ? c : token(env, store, { grantType: 'refresh_token', refreshToken: c.refreshToken });
+}
+async function call(env, store, path, retried) {
+  const c = await refresh(env, store, 110);
+  if (!c) return null;
+  const r = await fetch(BASE(env) + path, { headers: { authorization: 'Bearer ' + c.accessToken } });
+  if (r.status === 401 && !retried) { await refresh(env, store, 0); return call(env, store, path, true); }
   if (!r.ok) return null;
   const j = await r.json();
   return j && j.data !== undefined ? j.data : j;
 }
-
-export async function getMember(env, code) {
-  const d = await call(env, '/member-info/members/' + encodeURIComponent(code));
-  return d ? { name: d.name || '', email: d.email || '', phone: d.callnum || d.phone || '' } : null;
+async function unit(env, store) {
+  if (env.IMWEB_UNIT_CODE) return env.IMWEB_UNIT_CODE;
+  const c = await conf(store);
+  if (c && c.unitCode) return c.unitCode;
+  const d = await call(env, store, '/site-info');
+  const u = d && (((d.unitList || d.units || [])[0] || {}).unitCode || d.unitCode);
+  if (u) await save(store, { ...((await conf(store)) || {}), unitCode: u });
+  return u || '';
 }
 
-const PAID = /PAY_COMPLETE|PAYMENT_COMPLETE|DEPOSIT_COMPLETE|PRODUCT_PREPARATION|STANDBY|SHIPPING|COMPLETE|TRADE_END/i;
-const CANCELED = /CANCEL|REFUND|RETURN/i;
-function shape(o) {
-  if (!o) return null;
-  const items = [].concat(...(o.sections || o.orderSections || []).map((s) => s.sectionItems || s.items || []), o.items || []);
-  const status = String(o.orderStatus || o.status || '') + ' ' + (o.sections || []).map((s) => s.orderSectionStatus || '').join(' ');
+export async function getMember(env, store, code) {
+  const d = await call(env, store, '/member-info/members?' + new URLSearchParams({ page: 1, limit: 1, unitCode: await unit(env, store), memberCode: code }));
+  const m = d && (d.list || [])[0];
+  return m && m.memberCode === code ? { name: m.name || '', email: m.email || '', phone: m.callnum || '' } : null;
+}
+
+const DEAD = /^(CANCEL_COMPLETE|RETURN_COMPLETE)$/;
+const prodNos = (sections) => [].concat(...sections.map((s) => (s.sectionItems || []).map((i) => +((i.productInfo || {}).prodNo) || 0))).filter(Boolean);
+export function shape(o) {
+  if (!o || !o.orderNo) return null;
+  const pays = o.payments || [], secs = o.sections || [];
+  const refunded = pays.length > 0 && pays.every((p) => /^(REFUND_COMPLETE|CANCELLED_BEFORE_DEPOSIT)$/.test(p.paymentStatus));
   return {
-    orderNo: String(o.orderNo || o.order_no || ''), memberCode: o.memberCode || o.memberUid || (o.orderer && o.orderer.memberCode) || '',
-    name: o.ordererName || (o.orderer && o.orderer.name) || '', email: o.ordererEmail || (o.orderer && o.orderer.email) || '', phone: o.ordererCall || (o.orderer && o.orderer.call) || '',
-    productNos: items.map((i) => +(i.prodNo || (i.productInfo && i.productInfo.prodNo) || 0)).filter(Boolean),
-    canceled: CANCELED.test(status), paid: PAID.test(status) && !/DEPOSIT_WAIT|PAY_WAIT/i.test(status)
+    orderNo: String(o.orderNo), memberCode: o.memberCode || '', name: o.ordererName || '', email: o.ordererEmail || '', phone: o.ordererCall || '',
+    productNos: prodNos(secs.filter((s) => !DEAD.test(s.orderSectionStatus))), canceledNos: prodNos(secs.filter((s) => DEAD.test(s.orderSectionStatus))),
+    paid: !refunded && pays.some((p) => /^(PAYMENT_COMPLETE|PARTIAL_REFUND_COMPLETE)$/.test(p.paymentStatus)), canceled: refunded
   };
 }
-export const getOrder = async (env, orderNo) => shape(await call(env, '/orders/' + encodeURIComponent(orderNo)));
-export async function recentOrders(env) {
-  const d = await call(env, '/orders?page=1&limit=50');
-  return ((d && (d.list || d)) || []).map(shape).filter((o) => o && o.memberCode);
+export const getOrder = async (env, store, orderNo) => shape(await call(env, store, '/orders/' + encodeURIComponent(orderNo)));
+// 한 회원의 주문(강의실에 들어올 때 바로 맞춰요)
+export async function memberOrders(env, store, code) {
+  const d = await call(env, store, '/orders?' + new URLSearchParams({ page: 1, limit: 50, memberCode: code }));
+  return ((d && d.list) || []).map(shape).filter((o) => o && o.memberCode === code);
+}
+// 최근 90일 주문(정기 점검). 테스트 연동 앱은 웹훅이 오지 않아서 이 길이 주문 연동의 본선이에요.
+export async function recentOrders(env, store) {
+  const out = [], startWtime = new Date(Date.now() - 90 * 864e5).toISOString();
+  for (let page = 1; page <= 4; page++) {
+    const d = await call(env, store, '/orders?' + new URLSearchParams({ page, limit: 50, startWtime }));
+    out.push(...((d && d.list) || []));
+    if (!d || page >= (d.totalPage || 1)) break;
+  }
+  return out.map(shape).filter((o) => o && o.memberCode);
 }
 export const orderNoOf = (body) => String((body && (body.orderNo || (body.data && body.data.orderNo))) || '');

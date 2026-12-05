@@ -90,6 +90,7 @@ await pg.screenshot({ path: path.join(out, 'lms-admin-3-students.png'), fullPage
 await pg.click('[data-tab=posts]'); await pg.waitForSelector('h2');
 await pg.click('[data-tab=tasks]'); await pg.waitForSelector('[data-s=passed]');
 await pg.screenshot({ path: path.join(out, 'lms-admin-4-tasks.png'), fullPage: true });
+await pg.click('[data-tab=events]'); await pg.waitForSelector('#imc');
 assert.deepEqual(errs, []);
 await b.close();
 console.log('✓ 화면 점검 통과');

@@ -98,4 +98,35 @@ assert.equal((await call('GET', '/student/certificates', null, token)).data.leng
 assert.equal((await call('GET', '/admin/submissions', null, 'dev-admin')).data[0].assignment, '소감 쓰기');
 assert.equal((await call('GET', '/student/courses/' + C2 + '/quiz', null, token)).status, 404);
 
+// 아임웹 연동(가짜 아임웹으로): 연결 동의 → 들어올 때 회원 확인·주문 등록 → 환불되면 정기 점검이 제외
+{
+  const E2 = { ...ENV, IMWEB_CLIENT_ID: 'cid', IMWEB_CLIENT_SECRET: 'cs', IMWEB_REDIRECT_URI: 'http://x/oauth/imweb/callback', IMWEB_SITE_CODE: 'S1' };
+  const call2 = async (method, p, body, tok) => { const r = await handle(new Request('http://x' + p, { method, headers: { 'content-type': 'application/json', ...(tok ? { authorization: 'Bearer ' + tok } : {}) }, body: body ? JSON.stringify(body) : undefined }), E2, store); return { status: r.status, data: await r.json().catch(() => null) }; };
+  const BUYER = 'm20261205buyer00000001';
+  let payStatus = 'PAYMENT_COMPLETE', refreshes = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, init) => {
+    const url = new URL(u), J = (d, st) => new Response(JSON.stringify({ statusCode: st || 200, data: d }), { status: st || 200 });
+    if (url.pathname === '/oauth2/token') { refreshes++; return J({ accessToken: 'at' + refreshes, refreshToken: 'rt' + refreshes }); }
+    if (init.headers.authorization !== 'Bearer at' + refreshes) return J(null, 401);
+    if (url.pathname === '/site-info') return J({ unitList: [{ unitCode: 'u1' }] });
+    if (url.pathname === '/member-info/members') return J({ list: url.searchParams.get('memberCode') === BUYER && url.searchParams.get('unitCode') === 'u1' ? [{ memberCode: BUYER, name: '박구매', email: 'b@example.com', callnum: '' }] : [] });
+    if (url.pathname === '/orders') return J({ totalPage: 1, list: [{ orderNo: 2026120599, memberCode: BUYER, ordererName: '박구매', payments: [{ paymentStatus: payStatus }], sections: [{ orderSectionStatus: 'PRODUCT_PREPARATION', sectionItems: [{ productInfo: { prodNo: 82 } }] }] }] });
+    return J(null, 404);
+  };
+  assert.equal((await call2('POST', '/auth/session', { memberCode: BUYER })).status, 200);           // 연결 전에는 형식만 봐요
+  const link = (await call2('POST', '/admin/imweb/connect', {}, 'dev-admin')).data.url;
+  assert.match(link, /^https:\/\/openapi\.imweb\.me\/oauth2\/authorize\?.*clientId=cid.*siteCode=S1/);
+  assert.equal((await handle(new Request('http://x/oauth/imweb/callback?code=abc&state=bad'), E2, store)).status, 400);
+  assert.equal((await handle(new Request('http://x/oauth/imweb/callback?code=abc&state=' + new URL(link).searchParams.get('state')), E2, store)).status, 200);
+  assert.equal((await call2('GET', '/admin/imweb', null, 'dev-admin')).data.connected, true);
+  assert.equal((await call2('POST', '/auth/session', { memberCode: 'm20261205nobody0000001' })).status, 401); // 아임웹에 없는 회원
+  const bt = (await call2('POST', '/auth/session', { memberCode: BUYER })).data.token;
+  assert.equal((await call2('GET', '/student/lessons/' + L(4), null, bt)).status, 200);             // 들어오자마자 주문이 등록돼요
+  payStatus = 'REFUND_COMPLETE';
+  assert.match((await call2('POST', '/cron/sync', {}, 'dev-cron')).data.orders[0], /1건 제외/);
+  assert.equal((await call2('GET', '/student/lessons/' + L(4), null, bt)).status, 403);
+  globalThis.fetch = realFetch;
+}
+
 console.log('✓ 서버 본체 점검 통과');
