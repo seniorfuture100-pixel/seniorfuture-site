@@ -76,7 +76,23 @@ SFUI.register('partnerLogos', function () {
     m.style.backgroundPosition = (b[0] / (1280 - w) * 100) + '% ' + ((b[1] - 72.5) / (575 - h) * 100) + '%';
     return m;
   }
-  document.querySelectorAll('.r3-logowall').forEach(function (wall) {
+  var walls = document.querySelectorAll('.r3-logowall');
+  // 그리드 모양은 그리드를 만드는 이 코드와 함께 넣어요 — 공통 CSS 가 늦게 오거나 실패해도 로고가 크게 쏟아지지 않게.
+  if (walls.length && !document.getElementById('sf-partner-logos-css')) {
+    var st = document.createElement('style');
+    st.id = 'sf-partner-logos-css';
+    st.textContent = '.sf-partner-logos{--sf-logo-columns:8;--sf-logo-height:38px;display:grid;grid-template-columns:repeat(var(--sf-logo-columns),minmax(0,1fr));gap:8px;width:100%;margin:0;padding:0;list-style:none}' +
+      '.sf-logos-title+.sf-partner-logos{margin-top:24px}' +
+      '.sf-partner-logos>li{display:grid;place-items:center;min-height:76px;margin:0;padding:0;border-radius:8px;background:#fff;box-shadow:inset 0 0 0 1px #e8eaee;overflow:hidden}' +
+      '.sf-partner-logos>li>img{display:block;width:86%;max-width:86%;height:var(--sf-logo-height);object-fit:contain}' +
+      '.sf-partner-logos>li>img,.sf-partner-logos>li>.sf-partner-logos__mark{transform:var(--sf-logo-transform,none)}' +
+      '.sf-partner-logos__mark{position:relative;width:86%;width:min(86%,calc(var(--sf-mark-ratio) * var(--sf-logo-height)));aspect-ratio:var(--sf-mark-ratio);overflow:hidden;background-repeat:no-repeat}' +
+      '.sf-partner-logos__inset>img{position:absolute;inset:var(--y) auto auto var(--x);width:var(--w);height:var(--h);max-width:none}' +
+      '@media (max-width:991px){.sf-partner-logos{--sf-logo-columns:6}}' +
+      '@media (max-width:767px){.sf-partner-logos{--sf-logo-columns:4;--sf-logo-height:28px;gap:5px}.sf-partner-logos>li{min-height:54px;border-radius:6px}}';
+    document.head.appendChild(st);
+  }
+  [].forEach.call(walls, function (wall) {
     var grid = document.createElement('ul');
     grid.className = 'sf-partner-logos';
     grid.setAttribute('role', 'list'); grid.setAttribute('aria-label', '함께한 기업·기관');
