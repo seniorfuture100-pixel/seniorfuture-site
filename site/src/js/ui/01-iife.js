@@ -35,7 +35,7 @@
   function run(n, root) { try { mods[n](root || d); } catch (e) { console.error('[SFUI]', n, e); if (w.__sfErr) w.__sfErr('[SFUI] ' + n + ': ' + (e && e.message), '', 0); } } // (11/1) 기능 오류도 GA4 로(r3/03b)
   w.SFUI = {
     register: function (n, fn) { mods[n] = fn; if (d.readyState !== 'loading') run(n, d); },
-    init: function (root) { Object.keys(mods).forEach(function (n) { run(n, root); }); },
+    init: function (root) { Object.keys(mods).forEach(function (n) { run(n, root); }); d.documentElement.classList.add('sf-inited'); }, // (12/5) 첫 꾸밈 뒤 본문 보이기(css qa/07)
     // 같은 요소에 두 번 연결되지 않게 표시(data-sfui-bound-*). data-sf-* 설정 속성과 이름이 겹치지 않아요.
     once: function (el, key) { var k = 'sfuiBound' + key; if (el.dataset[k]) return false; el.dataset[k] = '1'; return true; },
     store: {

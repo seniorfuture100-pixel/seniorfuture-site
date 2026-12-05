@@ -220,3 +220,10 @@ html body.shop_mypage #doz_footer_wrap {
   transition:none!important;
   opacity:1!important;
 }
+
+/* 12/5 첫 화면 깜빡임: 우리 꾸밈(SFUI.init)은 본문을 다 읽은 뒤에 돌아서, 그 전에 화면이 그려지면 아임웹 원래 모양이 1초쯤 비쳤어요(느린 휴대폰 크롬에서 측정).
+   → 첫 꾸밈이 끝날 때(html.sf-inited, ui/01 init) 본문을 보여요. 모든 페이지 공통. 스크립트가 아예 실패했을 때만 8초 뒤 그대로 보여요(빈 화면으로 멈추지 않게). */
+html:not(.sf-inited) body {
+  opacity:0;
+  animation:sfReadyLate 0s 8s forwards;
+}

@@ -7,7 +7,7 @@ const http = require('http'), https = require('https'), fs = require('fs'), path
 const { webkit, chromium } = require('playwright');
 const root = path.resolve(__dirname, '..', '..'), a = process.argv.slice(2);
 const ENGINE = a[0] || 'webkit', P = a[1] || '/', LOCAL = a.includes('local');
-const UP = 'seniorfuture.imweb.me', PORT = 8787, out = path.join(root, 'report', 'paint');
+const UP = process.env.UP || 'seniorfuture.imweb.me', PORT = 8787, out = path.join(root, 'report', 'paint');
 fs.mkdirSync(out, { recursive: true });
 
 const srv = http.createServer((req, res) => {
