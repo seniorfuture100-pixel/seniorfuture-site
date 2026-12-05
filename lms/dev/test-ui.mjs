@@ -21,7 +21,7 @@ for (const [w, h, tag, mobile] of [[1280, 900, 'pc', false], [390, 844, 'm', tru
   await open('', '.lms-mycard');                                   // 첫 화면 = 내 학습
   assert.equal(await pg.locator('#learnrun-app').isVisible(), false); // 런런 칸은 숨김
   assert.match(await pg.locator('.lms-gnb').innerText(), /강좌목록\s*내 학습\s*내 Q&A\s*내 과제\s*내 수료증/);
-  assert.match(await pg.locator('.lms-mycard .lms-btn').innerText(), /이어보기/);
+  assert.match(await pg.locator('.lms-mycard .lms-btn').innerText(), /이어보기|다시 보기/);
   await shot('1-my');
 
   await open('#/courses', '.lms-card');
@@ -47,6 +47,23 @@ for (const [w, h, tag, mobile] of [[1280, 900, 'pc', false], [390, 844, 'm', tru
 
   await open('#/certificates', '.lms-empty, .lms-cert');
   await open('#/qna', '.lms-empty, .lms-post');
+  // 과제 제출
+  await open('#/assignments', '.lms-taskform');
+  await pg.locator('.lms-taskform textarea').fill('소감 ' + tag);
+  await pg.locator('.lms-taskform button').click();
+  await pg.waitForSelector('.lms-task .lms-chip');
+  await shot('7-task');
+  // 수료 시험: 남은 강의를 본 것으로 만든 뒤 시험 → 통과 → 수료증
+  const tok = (await (await fetch(B + '/api/auth/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ memberCode: 'm20261205testmember001' }) })).json()).token;
+  for (const n of [2, 3]) await fetch(B + '/api/student/progress', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ lessonId: L(n), position: 62, watched: 62 }) });
+  await open('#/quiz/' + C1, '.lms-quiz');
+  await pg.locator('.lms-quiz button').click();
+  assert.match(await pg.locator('.lms-quiz__msg').innerText(), /1번 문제/);
+  await shot('8-quiz');
+  await pg.locator('input[name=q0][value="0"]').check(); await pg.locator('input[name=q1][value="0"]').check();
+  await pg.locator('.lms-quiz button').click();
+  await pg.waitForSelector('.lms-empty__t');
+  await open('#/certificates', '.lms-cert');
   // 가로 넘침 없음
   assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), tag + ' 가로 넘침');
   assert.deepEqual(errs, []);
@@ -71,6 +88,8 @@ await pg.screenshot({ path: path.join(out, 'lms-admin-2-course.png'), fullPage: 
 await pg.click('[data-tab=students]'); await pg.waitForSelector('#ef');
 await pg.screenshot({ path: path.join(out, 'lms-admin-3-students.png'), fullPage: true });
 await pg.click('[data-tab=posts]'); await pg.waitForSelector('h2');
+await pg.click('[data-tab=tasks]'); await pg.waitForSelector('[data-s=passed]');
+await pg.screenshot({ path: path.join(out, 'lms-admin-4-tasks.png'), fullPage: true });
 assert.deepEqual(errs, []);
 await b.close();
 console.log('✓ 화면 점검 통과');

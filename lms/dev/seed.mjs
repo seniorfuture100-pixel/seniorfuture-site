@@ -8,7 +8,7 @@ export function seed() {
   return {
     members: [{ code: MEMBER, name: '김시험', email: 'test@example.com', phone: null, created_at: t }],
     courses: [
-      { id: C1, title: '시니어 비즈니스 멤버십 세미나 다시보기', summary: '멤버십 월례 세미나 다시보기예요. 세미나가 끝나면 영상과 자료를 올려요.', thumb: '', product_no: 103, days: 30, published: true, sort: 1, created_at: t },
+      { id: C1, title: '시니어 비즈니스 멤버십 세미나 다시보기', summary: '멤버십 월례 세미나 다시보기예요. 세미나가 끝나면 영상과 자료를 올려요.', thumb: '', product_no: 103, days: 30, published: true, sort: 1, created_at: t, pass_score: 60, quiz: [{ q: '시니어 시장을 볼 때 가장 먼저 살필 것은?', options: ['고객이 겪는 불편', '요즘 유행'], answer: 0 }, { q: '이 강좌는 무엇의 다시보기인가요?', options: ['월례 세미나', '공개 방송'], answer: 0 }] },
       { id: C2, title: '시니어퓨처 12기 비즈니스 스터디', summary: '4주 실전 스터디의 다시보기·자료실이에요. 회차가 끝나면 올라와요.', thumb: '', product_no: 82, days: null, published: true, sort: 2, created_at: t },
       { id: C3, title: '(비공개) 준비 중인 강좌', summary: '', thumb: '', product_no: null, days: null, published: false, sort: 3, created_at: t }
     ],
@@ -20,6 +20,7 @@ export function seed() {
     ],
     enrollments: [{ id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', member_code: MEMBER, course_id: C1, status: 'active', starts_at: t, ends_at: null, order_no: '202612050000001', source: 'order', created_at: t }],
     progress: [{ member_code: MEMBER, lesson_id: L(1), position: 62, watched: 62, done: true, done_at: t, updated_at: t }],
-    comments: [], order_events: [], admin_log: []
+    comments: [], order_events: [], admin_log: [], quiz_results: [], submissions: [],
+    assignments: [{ id: 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001', course_id: C1, sort: 1, title: '세미나 소감 쓰기', body: '세미나에서 가장 기억에 남는 점을 3줄로 적어 주세요.', published: true, created_at: t }]
   };
 }

@@ -160,3 +160,21 @@
 }
 @media (prefers-reduced-motion:reduce){#sf-lms-app .lms-side{transition:none}}
 @media print{body *{visibility:hidden}#sf-lms-app .lms-certview,#sf-lms-app .lms-certview *{visibility:visible}#sf-lms-app .lms-certview{position:absolute;background:none}#sf-lms-app .lms-certview__btns{display:none}}
+
+/* 수료까지 남은 것 · 과제 · 수료 시험 */
+#sf-lms-app .lms-finish{margin:16px 0 0;padding:14px 16px;border:1px solid #e5e7eb;border-radius:12px;background:#fafafa;font-size:16px}
+#sf-lms-app .lms-finish ul{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+#sf-lms-app .lms-finish.is-done{color:#15803d;font-weight:700}
+#sf-lms-app .lms-finish a{text-decoration:underline}
+#sf-lms-app .lms-finish a.lms-btn{text-decoration:none}
+#sf-lms-app .lms-task__body{white-space:pre-line;margin:8px 0}
+#sf-lms-app .lms-taskform{display:grid;gap:8px;margin-top:12px}
+#sf-lms-app .lms-taskform label{font-size:15px;font-weight:700}
+#sf-lms-app .lms-taskform textarea,#sf-lms-app .lms-taskform input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;font-size:17px}
+#sf-lms-app .lms-taskform button{justify-self:start}
+#sf-lms-app .lms-q{margin:0 0 16px;padding:16px;border:1px solid #e5e7eb;border-radius:12px}
+#sf-lms-app .lms-q legend{font-weight:700;font-size:18px;padding:0 4px}
+#sf-lms-app .lms-q label{display:flex;gap:10px;align-items:center;min-height:48px;font-size:17px;cursor:pointer}
+#sf-lms-app .lms-q input{width:22px;height:22px;flex:none}
+#sf-lms-app .lms-q.is-wrong{border-color:#dc2626;background:#fef2f2}
+#sf-lms-app .lms-quiz__msg{min-height:24px;font-weight:700;color:#b91c1c}

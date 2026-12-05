@@ -1,6 +1,6 @@
 /* 시니어퓨처 자체 강의실 화면 (/learn-run 에서만 불러와요). 옛 브라우저용 ES5 문법.
    설정: window.SF_LMS = { api: '서버 주소' }  · 화면 구성은 docs/자체LMS/01-런런-분석.md 의 화면 목록과 1:1.
-   화면 주소: #/my 내 학습 · #/courses 강좌목록 · #/courses/ID · #/learn/강좌ID/레슨ID · #/qna · #/assignments · #/certificates */
+   화면 주소: #/my 내 학습 · #/courses 강좌목록 · #/courses/ID · #/learn/강좌ID/레슨ID · #/qna · #/assignments · #/quiz/강좌ID · #/certificates */
 (function () {
   var CFG = window.SF_LMS || {};
   if (!CFG.api || window.__sfLms) return;
@@ -84,6 +84,16 @@
   }
   function bar(pct) { return '<div class="lms-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div>'; }
 
+  // 수료까지 남은 것(수료 시험·과제가 있는 강좌만 보여요)
+  function finishBox(c) {
+    var f = c.finish, h = '';
+    if (!f || (f.quiz === 'none' && !f.tasks)) return '';
+    if (f.done) return '<p class="lms-finish is-done">' + ico('check') + '수료했어요. <a href="#/certificates">수료증 보기</a></p>';
+    if (f.quiz !== 'none') h += '<li>' + (f.quiz === 'passed' ? '수료 시험 통과' : f.lessonsDone ? '<a class="lms-btn" href="#/quiz/' + c.id + '">수료 시험 보기</a>' : '수료 시험 — 모든 강의를 본 뒤 볼 수 있어요') + '</li>';
+    if (f.tasks) h += '<li>' + (f.tasksLeft ? '<a href="#/assignments">과제 ' + f.tasksLeft + '개 남음</a>' : '과제 제출 완료') + '</li>';
+    return '<div class="lms-finish"><b>수료까지</b><ul>' + h + '</ul></div>';
+  }
+
   // ── 내 학습 ──
   function pageMy() {
     loading();
@@ -96,7 +106,7 @@
         h += '<article class="lms-mycard">' + thumb(c) + '<div class="lms-mycard__body"><h2 class="lms-card__title">' + esc(c.title) + '</h2>' +
           '<p class="lms-meta">레슨 ' + c.lessonCount + '개 중 ' + c.doneCount + '개 완료' + (c.endsAt ? ' · ' + day(c.endsAt) + '까지' : '') + '</p>' +
           '<div class="lms-barrow">' + bar(c.percent) + '<span class="lms-pct">' + c.percent + '%</span></div>' +
-          (c.resumeLessonId ? '<a class="lms-btn' + (i === 0 ? ' lms-btn--main' : '') + '" href="#/learn/' + c.id + '/' + c.resumeLessonId + '">' + ico('play') + (c.percent === 0 ? '학습 시작' : c.percent === 100 ? '다시 보기' : '이어보기') + '</a>' : '<p class="lms-meta">영상이 곧 올라와요.</p>') +
+          (c.resumeLessonId ? '<a class="lms-btn' + (i === 0 ? ' lms-btn--main' : '') + '" href="#/learn/' + c.id + '/' + c.resumeLessonId + '">' + ico('play') + (c.percent === 0 ? '학습 시작' : c.percent === 100 ? '다시 보기' : '이어보기') + '</a>' : '<p class="lms-meta">영상이 곧 올라와요.</p>') + finishBox(c) +
           '</div></article>';
       }
       set('<h1 class="lms-h1">내 학습</h1><p class="lms-stats">수강 중 <b>' + (list.length - done) + '</b> · 완료 <b>' + done + '</b></p><div class="lms-mylist">' + h + '</div>');
@@ -145,7 +155,7 @@
         '<div class="lms-detail">' + thumb(c) + '<div><span class="lms-chip' + (c.enrolled ? ' is-on' : '') + '">' + (c.enrolled ? '수강 중' : '수강 전') + '</span><h1 class="lms-h1">' + esc(c.title) + '</h1>' +
         (c.summary ? '<p class="lms-desc">' + esc(c.summary) + '</p>' : '') +
         (c.enrolled ? '<div class="lms-barrow">' + bar(c.percent) + '<span class="lms-pct">' + c.percent + '%</span></div>' + (c.endsAt ? '<p class="lms-meta">수강 기간: ' + day(c.endsAt) + '까지</p>' : '') +
-          (c.resumeLessonId ? '<a class="lms-btn lms-btn--main" href="#/learn/' + c.id + '/' + c.resumeLessonId + '">' + ico('play') + (c.percent === 0 ? '학습 시작' : '이어보기') + '</a>' : '') : buyLink(c.productNo)) +
+          (c.resumeLessonId ? '<a class="lms-btn lms-btn--main" href="#/learn/' + c.id + '/' + c.resumeLessonId + '">' + ico('play') + (c.percent === 0 ? '학습 시작' : '이어보기') + '</a>' : '') + finishBox(c) : buyLink(c.productNo)) +
         '</div></div><h2 class="lms-h2">커리큘럼 <small>총 ' + c.lessonCount + '개 레슨</small></h2>' + (c.lessons.length ? curriculum(c) : '<p class="lms-meta">영상이 곧 올라와요.</p>'));
     });
   }
@@ -237,14 +247,46 @@
       set('<h1 class="lms-h1">내 Q&A</h1>' + (h ? '<ul class="lms-posts lms-posts--page">' + h + '</ul>' : '<div class="lms-empty"><p>남긴 질문이 없어요.</p><p>강의 화면 아래 Q&A 에서 질문할 수 있어요.</p></div>'));
     });
   }
-  function pageAssignments() { set('<h1 class="lms-h1">내 과제</h1><div class="lms-empty"><p>등록된 과제가 없어요.</p></div>'); }
+  var TASK_STATE = { submitted: '제출함 · 확인을 기다리고 있어요', passed: '통과', returned: '다시 내 주세요' };
+  function pageAssignments() {
+    loading();
+    api('GET', '/student/assignments', null, function (st, list) {
+      if (st !== 200) return fail(st, list);
+      var h = '';
+      for (var i = 0; i < list.length; i++) {
+        var a = list[i], s = a.submission, done = s && s.status === 'passed';
+        h += '<li class="lms-post lms-task"><p class="lms-post__who">' + esc(a.course) + '</p><h2 class="lms-card__title">' + esc(a.title) + '</h2>' + (a.body ? '<p class="lms-task__body">' + esc(a.body) + '</p>' : '') +
+          (s ? '<p class="lms-chip' + (done ? ' is-on' : '') + '">' + TASK_STATE[s.status] + '</p>' + (s.feedback ? '<p class="lms-post__ans"><b>강사 한마디</b> ' + esc(s.feedback) + '</p>' : '') : '') +
+          (done ? '<p>' + esc(s.body) + '</p>' : '<form class="lms-taskform" data-id="' + a.id + '"><label for="lms-task-' + i + '">내용</label><textarea id="lms-task-' + i + '" rows="4" maxlength="5000">' + esc(s ? s.body : '') + '</textarea>' +
+            '<label for="lms-link-' + i + '">링크(선택) — 문서·블로그 주소</label><input id="lms-link-' + i + '" type="url" inputmode="url" placeholder="https://" value="' + esc(s ? s.link : '') + '">' +
+            '<button type="submit" class="lms-btn lms-btn--main">' + (s ? '다시 제출' : '제출하기') + '</button></form>') + '</li>';
+      }
+      set('<h1 class="lms-h1">내 과제</h1>' + (h ? '<ul class="lms-posts lms-posts--page">' + h + '</ul>' : '<div class="lms-empty"><p>등록된 과제가 없어요.</p></div>'));
+    });
+  }
+  // ── 수료 시험 ──
+  function pageQuiz(courseId) {
+    loading();
+    api('GET', '/student/courses/' + courseId + '/quiz', null, function (st, q) {
+      if (st !== 200) return fail(st, q);
+      var h = '';
+      for (var i = 0; i < q.questions.length; i++) {
+        h += '<fieldset class="lms-q" data-q="' + i + '"><legend>' + (i + 1) + '. ' + esc(q.questions[i].q) + '</legend>';
+        for (var j = 0; j < q.questions[i].options.length; j++) h += '<label><input type="radio" name="q' + i + '" value="' + j + '"> ' + esc(q.questions[i].options[j]) + '</label>';
+        h += '</fieldset>';
+      }
+      set('<p class="lms-crumb"><a href="#/courses/' + courseId + '">' + esc(q.title) + '</a> ›</p><h1 class="lms-h1">수료 시험</h1>' +
+        '<p class="lms-meta">' + q.questions.length + '문제 · ' + q.passScore + '점 이상이면 통과예요. 여러 번 볼 수 있어요.' + (q.passed ? ' (이미 통과했어요)' : '') + '</p>' +
+        '<form class="lms-quiz" data-id="' + courseId + '">' + h + '<p class="lms-quiz__msg" role="status"></p><button type="submit" class="lms-btn lms-btn--main">답안 내기</button></form>');
+    });
+  }
   function pageCerts() {
     loading();
     api('GET', '/student/certificates', null, function (st, list) {
       if (st !== 200) return fail(st, list);
       var h = '';
       for (var i = 0; i < list.length; i++) h += '<li class="lms-cert"><div><h2 class="lms-card__title">' + esc(list[i].title) + '</h2><p class="lms-meta">수료일 ' + day(list[i].doneAt) + '</p></div><button type="button" class="lms-btn" data-act="cert" data-title="' + esc(list[i].title) + '" data-name="' + esc(list[i].name) + '" data-day="' + day(list[i].doneAt) + '">수료증 보기</button></li>';
-      set('<h1 class="lms-h1">내 수료증</h1>' + (h ? '<ul class="lms-certs">' + h + '</ul>' : '<div class="lms-empty"><p>아직 수료한 강좌가 없어요.</p><p>강좌의 모든 강의를 끝까지 보면 수료증이 나와요.</p></div>'));
+      set('<h1 class="lms-h1">내 수료증</h1>' + (h ? '<ul class="lms-certs">' + h + '</ul>' : '<div class="lms-empty"><p>아직 수료한 강좌가 없어요.</p><p>강좌의 모든 강의를 끝까지 보고, 수료 시험·과제가 있으면 마치면 수료증이 나와요.</p></div>'));
     });
   }
   function showCert(b) {
@@ -259,12 +301,13 @@
     stopPlayer();
     var h = location.hash.replace(/^#\/?/, '').split('/');
     if (!h[0]) { location.replace('#/my'); return; }
-    nav(h[0] === 'learn' ? 'my' : h[0]);
+    nav(h[0] === 'learn' || h[0] === 'quiz' ? 'my' : h[0]);
     if (h[0] === 'my') pageMy();
     else if (h[0] === 'courses') h[1] ? pageCourse(h[1]) : pageCourses();
     else if (h[0] === 'learn' && h[2]) pageLearn(h[1], h[2]);
     else if (h[0] === 'qna') pageQna();
     else if (h[0] === 'assignments') pageAssignments();
+    else if (h[0] === 'quiz' && h[1]) pageQuiz(h[1]);
     else if (h[0] === 'certificates') pageCerts();
     else location.replace('#/my');
   }
@@ -293,7 +336,28 @@
     });
     app.addEventListener('change', function (e) { if (e.target.getAttribute('data-act') === 'filter') { filter = e.target.value; pageCourses(); } });
     app.addEventListener('submit', function (e) {
-      var f = e.target; if (!f.classList.contains('lms-composer')) return;
+      var f = e.target;
+      if (f.classList.contains('lms-taskform')) {
+        e.preventDefault();
+        var tb = $('button', f); tb.disabled = true;
+        return api('POST', '/student/assignments/' + f.getAttribute('data-id'), { body: $('textarea', f).value, link: $('input', f).value }, function (st, d) {
+          tb.disabled = false;
+          if (st !== 200) return alert(d.error || '제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+          pageAssignments();
+        });
+      }
+      if (f.classList.contains('lms-quiz')) {
+        e.preventDefault();
+        var qs = f.querySelectorAll('.lms-q'), ans = [], msg = $('.lms-quiz__msg', f), k, r;
+        for (k = 0; k < qs.length; k++) { r = qs[k].querySelector('input:checked'); if (!r) { msg.textContent = (k + 1) + '번 문제의 답을 골라 주세요.'; return; } ans.push(+r.value); qs[k].classList.remove('is-wrong'); }
+        return api('POST', '/student/courses/' + f.getAttribute('data-id') + '/quiz', { answers: ans }, function (st, d) {
+          if (st !== 200) { msg.textContent = d.error || '채점하지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
+          for (k = 0; k < d.wrong.length; k++) qs[d.wrong[k]].classList.add('is-wrong');
+          if (d.passed) set('<div class="lms-empty"><p class="lms-empty__t">' + d.score + '점 — 통과했어요</p><a class="lms-btn lms-btn--main" href="#/certificates">내 수료증 보기</a><a class="lms-btn" href="#/courses/' + f.getAttribute('data-id') + '">강좌로 돌아가기</a></div>');
+          else msg.textContent = d.score + '점이에요. ' + d.passScore + '점 이상이면 통과예요. 빨간 표시가 있는 문제를 다시 풀어 보세요.';
+        });
+      }
+      if (!f.classList.contains('lms-composer')) return;
       e.preventDefault();
       var ta = $('textarea', f), kind = f.getAttribute('data-kind'), text = ta.value.replace(/^\s+|\s+$/g, '');
       if (!text || !state.lesson) return;

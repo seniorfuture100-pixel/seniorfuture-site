@@ -86,6 +86,45 @@ create table if not exists admin_log (
   created_at timestamptz not null default now()
 );
 
+-- 수료 시험: 강좌에 문제를 붙여요. quiz = [{ "q": "문제", "options": ["보기1","보기2"], "answer": 0 }]
+alter table courses add column if not exists quiz jsonb;
+alter table courses add column if not exists pass_score int not null default 60;
+
+create table if not exists quiz_results (
+  member_code text not null references members(code),
+  course_id uuid not null references courses(id),
+  score int not null default 0,
+  passed boolean not null default false,
+  updated_at timestamptz not null default now(),
+  primary key (member_code, course_id)
+);
+
+create table if not exists assignments (
+  id uuid primary key,
+  course_id uuid not null references courses(id),
+  sort int not null default 0,
+  title text not null,
+  body text not null default '',
+  published boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists assignments_course on assignments(course_id, sort);
+
+create table if not exists submissions (
+  assignment_id uuid not null references assignments(id),
+  member_code text not null references members(code),
+  body text not null default '',
+  link text not null default '',
+  status text not null default 'submitted',   -- submitted | passed | returned
+  feedback text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (assignment_id, member_code)
+);
+
+alter table quiz_results enable row level security;
+alter table assignments enable row level security;
+alter table submissions enable row level security;
 alter table members enable row level security;
 alter table courses enable row level security;
 alter table lessons enable row level security;

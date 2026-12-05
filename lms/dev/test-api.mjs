@@ -75,6 +75,27 @@ assert.ok((await call('GET', '/admin/enrollments?course=' + C1, null, 'dev-admin
 
 // 수료: 모든 레슨 완료
 await call('POST', '/student/progress', { lessonId: L(3), position: 62, watched: 62 }, token);
-assert.equal((await call('GET', '/student/certificates', null, token)).data[0].courseId, C1);
+assert.equal((await call('GET', '/student/certificates', null, token)).data.length, 0); // 시험 자료에 수료 시험·과제가 있어 아직 수료 전
+await call('PATCH', '/admin/assignments/bbbbbbbb-bbbb-4bbb-8bbb-000000000001', { published: false }, 'dev-admin');
+
+// 수료 시험·과제가 붙으면 그것까지 끝나야 수료
+await call('PATCH', '/admin/courses/' + C1, { quiz: [{ q: '1+1', options: ['1', '2'], answer: 1 }, { q: '2+2', options: ['4', '5'], answer: 0 }], pass_score: 60 }, 'dev-admin');
+assert.equal((await call('PATCH', '/admin/courses/' + C1, { quiz: [{ q: 'x', options: ['1'], answer: 0 }] }, 'dev-admin')).status, 400);
+const task = (await call('POST', '/admin/courses/' + C1 + '/assignments', { title: '소감 쓰기', body: '한 줄 소감' }, 'dev-admin')).data;
+assert.equal((await call('GET', '/student/certificates', null, token)).data.length, 0);
+const quiz = (await call('GET', '/student/courses/' + C1 + '/quiz', null, token)).data;
+assert.equal(quiz.questions.length, 2);
+assert.equal(quiz.questions[0].answer, undefined);          // 정답은 내려가지 않아요
+assert.equal((await call('POST', '/student/courses/' + C1 + '/quiz', { answers: [0, 0] }, token)).data.passed, false);
+assert.deepEqual((await call('POST', '/student/courses/' + C1 + '/quiz', { answers: [1, 0] }, token)).data.wrong, []);
+assert.equal((await call('GET', '/student/certificates', null, token)).data.length, 0); // 과제가 남았어요
+assert.equal((await call('POST', '/student/assignments/' + task.id, { link: 'javascript:1' }, token)).status, 400);
+assert.equal((await call('POST', '/student/assignments/' + task.id, { body: '좋았어요' }, token)).status, 200);
+assert.equal((await call('GET', '/student/assignments', null, token)).data[0].submission.status, 'submitted');
+assert.equal((await call('GET', '/student/certificates', null, token)).data.length, 1);
+await call('PATCH', '/admin/submissions/' + task.id + '/' + MEMBER, { status: 'returned', feedback: '조금 더 써 주세요' }, 'dev-admin');
+assert.equal((await call('GET', '/student/certificates', null, token)).data.length, 0); // 다시 내기 = 미제출
+assert.equal((await call('GET', '/admin/submissions', null, 'dev-admin')).data[0].assignment, '소감 쓰기');
+assert.equal((await call('GET', '/student/courses/' + C2 + '/quiz', null, token)).status, 404);
 
 console.log('✓ 서버 본체 점검 통과');

@@ -67,6 +67,18 @@ export async function cancelByOrder(store, orderNo) {
   return rows.length + '건 제외';
 }
 
+// ── 수료 조건: 모든 레슨 완료 + (있으면) 수료 시험 통과 + (있으면) 과제 모두 제출 ──
+const quizOf = (c) => (Array.isArray(c.quiz) ? c.quiz : []);
+async function finish(store, course, code, lessonCount, doneCount) {
+  const tasks = (await store.list('assignments', { course_id: course.id })).filter((a) => a.published);
+  const subs = tasks.length ? await store.list('submissions', { member_code: code }) : [];
+  const tasksLeft = tasks.filter((a) => !subs.some((s) => s.assignment_id === a.id && s.status !== 'returned')).length;
+  const qr = quizOf(course).length ? await store.get('quiz_results', { member_code: code, course_id: course.id }) : null;
+  const lessonsDone = lessonCount > 0 && doneCount === lessonCount;
+  const quiz = !quizOf(course).length ? 'none' : qr && qr.passed ? 'passed' : 'todo';
+  return { lessonsDone, quiz, quizScore: qr ? qr.score : null, tasks: tasks.length, tasksLeft, done: lessonsDone && quiz !== 'todo' && !tasksLeft };
+}
+
 // ── 화면에 내려 줄 모양 ────────────────────────────────────
 // 영상 번호(vimeo_id)는 여기서 절대 내려 주지 않아요 — 수강 확인 뒤 /student/lessons/:id 에서만.
 const lessonPublic = (l, p) => ({ id: l.id, sort: l.sort, title: l.title, summary: l.summary, duration: l.duration, preview: l.preview, done: !!(p && p.done), position: p ? p.position : 0 });
@@ -84,6 +96,7 @@ async function courseView(store, course, code) {
     enrolled: !!enroll, endsAt: enroll ? enroll.ends_at : null,
     lessonCount: lessons.length, doneCount: done, percent: lessons.length ? Math.round(done / lessons.length * 100) : 0,
     resumeLessonId: next ? next.id : null,
+    finish: enroll ? await finish(store, course, code, lessons.length, done) : null,
     lessons: lessons.map((l) => lessonPublic(l, pmap[l.id]))
   };
 }
@@ -96,10 +109,11 @@ async function log(store, action, detail) { await store.insert('admin_log', { id
 async function admin(store, env, req, path, body) {
   const m = req.method;
   if (path === '/admin/courses' && m === 'GET') {
-    const [courses, enrolls, lessons] = await Promise.all([store.list('courses'), store.list('enrollments'), store.list('lessons')]);
+    const [courses, enrolls, lessons, tasks] = await Promise.all([store.list('courses'), store.list('enrollments'), store.list('lessons'), store.list('assignments')]);
     return courses.sort((a, b) => a.sort - b.sort || (a.created_at < b.created_at ? 1 : -1)).map((c) => ({
       ...c, students: enrolls.filter((e) => e.course_id === c.id && isActive(e)).length,
-      lessons: lessons.filter((l) => l.course_id === c.id).sort((a, b) => a.sort - b.sort)
+      lessons: lessons.filter((l) => l.course_id === c.id).sort((a, b) => a.sort - b.sort),
+      assignments: tasks.filter((a) => a.course_id === c.id).sort((a, b) => a.sort - b.sort)
     }));
   }
   if (path === '/admin/courses' && m === 'POST') {
@@ -110,7 +124,12 @@ async function admin(store, env, req, path, body) {
   }
   let mm;
   if ((mm = path.match(/^\/admin\/courses\/([\w-]+)$/)) && m === 'PATCH') {
-    const patch = pick(body, ['title', 'summary', 'thumb', 'product_no', 'days', 'published', 'sort']);
+    const patch = pick(body, ['title', 'summary', 'thumb', 'product_no', 'days', 'published', 'sort', 'quiz', 'pass_score']);
+    if ('quiz' in patch) {
+      if (!Array.isArray(patch.quiz) || patch.quiz.some((q) => !q || !q.q || !Array.isArray(q.options) || q.options.length < 2 || !(q.answer >= 0 && q.answer < q.options.length))) bad(400, '시험 문제 형식이 올바르지 않아요(문제마다 보기 2개 이상, 정답 1개)');
+      patch.quiz = patch.quiz.map((q) => ({ q: String(q.q), options: q.options.map(String), answer: +q.answer }));
+    }
+    if ('pass_score' in patch) patch.pass_score = Math.min(100, Math.max(0, +patch.pass_score || 0));
     if ('product_no' in patch) patch.product_no = patch.product_no ? +patch.product_no : null;
     if ('days' in patch) patch.days = patch.days ? +patch.days : null;
     await log(store, 'course.update', { id: mm[1], patch });
@@ -125,6 +144,20 @@ async function admin(store, env, req, path, body) {
     const patch = pick(body, ['title', 'summary', 'sort', 'duration', 'published', 'preview']);
     if (body.vimeo !== undefined) patch.vimeo_id = vimeoId(body.vimeo);
     return (await store.update('lessons', { id: mm[1] }, patch))[0] || bad(404, '레슨이 없어요');
+  }
+  if ((mm = path.match(/^\/admin\/courses\/([\w-]+)\/assignments$/)) && m === 'POST') {
+    if (!body.title) bad(400, '과제 이름을 넣어 주세요');
+    const sib = await store.list('assignments', { course_id: mm[1] });
+    return store.insert('assignments', { id: uid(), course_id: mm[1], sort: sib.length + 1, title: body.title, body: body.body || '', published: body.published !== false, created_at: now() });
+  }
+  if ((mm = path.match(/^\/admin\/assignments\/([\w-]+)$/)) && m === 'PATCH') return (await store.update('assignments', { id: mm[1] }, pick(body, ['title', 'body', 'sort', 'published'])))[0] || bad(404, '과제가 없어요');
+  if (path === '/admin/submissions' && m === 'GET') {
+    const [ss, as, ms, cs] = await Promise.all([store.list('submissions'), store.list('assignments'), store.list('members'), store.list('courses')]);
+    return ss.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)).slice(0, 200).map((s) => { const a = as.find((x) => x.id === s.assignment_id) || {}; return { ...s, assignment: a.title, course: (cs.find((c) => c.id === a.course_id) || {}).title, name: (ms.find((x) => x.code === s.member_code) || {}).name }; });
+  }
+  if ((mm = path.match(/^\/admin\/submissions\/([\w-]+)\/(\w+)$/)) && m === 'PATCH') { // 과제 확인: 통과 / 다시 내기 + 한마디
+    if (body.status && !['submitted', 'passed', 'returned'].includes(body.status)) bad(400, '상태 값이 올바르지 않아요');
+    return (await store.update('submissions', { assignment_id: mm[1], member_code: mm[2] }, pick(body, ['status', 'feedback'])))[0] || bad(404, '제출물이 없어요');
   }
   if (path === '/admin/enrollments' && m === 'GET') {
     const courseId = new URL(req.url).searchParams.get('course');
@@ -245,6 +278,44 @@ export async function handle(req, env, store) {
         }
         return out(path === '/student/courses' ? views : views.filter((v) => v.enrolled));
       }
+      if ((mm = path.match(/^\/student\/courses\/([\w-]+)\/quiz$/))) { // 수료 시험: 정답은 내려 주지 않고 서버가 채점해요
+        const c = await store.get('courses', { id: mm[1] });
+        if (!c || !c.published || !quizOf(c).length) bad(404, '수료 시험이 없어요');
+        if (!(await activeEnroll(store, code, c.id))) bad(403, '수강 등록이 필요합니다');
+        const v = await courseView(store, c, code);
+        if (!v.finish.lessonsDone) bad(403, '모든 강의를 다 본 뒤에 시험을 볼 수 있어요');
+        const pass = c.pass_score == null ? 60 : c.pass_score;
+        if (req.method !== 'POST') return out({ title: c.title, passScore: pass, passed: v.finish.quiz === 'passed', score: v.finish.quizScore, questions: quizOf(c).map((q) => ({ q: q.q, options: q.options })) });
+        const ans = Array.isArray(body.answers) ? body.answers : [];
+        const wrong = quizOf(c).map((q, i) => (+ans[i] === q.answer && ans[i] !== null && ans[i] !== '' ? -1 : i)).filter((i) => i >= 0);
+        const score = Math.round((quizOf(c).length - wrong.length) / quizOf(c).length * 100);
+        const old = await store.get('quiz_results', { member_code: code, course_id: c.id });
+        const passed = !!(old && old.passed) || score >= pass;
+        await store.upsert('quiz_results', { member_code: code, course_id: c.id, score: Math.max(score, old ? old.score : 0), passed, updated_at: now() }, ['member_code', 'course_id']);
+        return out({ score, passed, passScore: pass, wrong });
+      }
+      if (path === '/student/assignments') { // 내 과제: 수강 중인 강좌의 과제 + 내가 낸 것
+        const [as, subs, cs] = await Promise.all([store.list('assignments'), store.list('submissions', { member_code: code }), store.list('courses')]);
+        const res = [];
+        for (const a of as.filter((x) => x.published).sort((x, y) => x.sort - y.sort)) {
+          if (!(await activeEnroll(store, code, a.course_id))) continue;
+          const s = subs.find((x) => x.assignment_id === a.id);
+          res.push({ id: a.id, courseId: a.course_id, course: (cs.find((c) => c.id === a.course_id) || {}).title, title: a.title, body: a.body, submission: s ? { body: s.body, link: s.link, status: s.status, feedback: s.feedback, at: s.updated_at } : null });
+        }
+        return out(res);
+      }
+      if ((mm = path.match(/^\/student\/assignments\/([\w-]+)$/)) && req.method === 'POST') {
+        const a = await store.get('assignments', { id: mm[1] });
+        if (!a || !a.published) bad(404, '과제를 찾지 못했어요');
+        if (!(await activeEnroll(store, code, a.course_id))) bad(403, '수강 등록이 필요합니다');
+        const text = String(body.body || '').trim().slice(0, 5000), link = String(body.link || '').trim().slice(0, 500);
+        if (!text && !link) bad(400, '내용이나 링크를 적어 주세요');
+        if (link && !/^https?:\/\//i.test(link)) bad(400, '링크는 http 로 시작해야 해요');
+        const old = await store.get('submissions', { assignment_id: a.id, member_code: code });
+        if (old && old.status === 'passed') bad(409, '이미 통과한 과제예요');
+        await store.upsert('submissions', { assignment_id: a.id, member_code: code, body: text, link, status: 'submitted', created_at: now(), updated_at: now() }, ['assignment_id', 'member_code']);
+        return out({ ok: true });
+      }
       if ((mm = path.match(/^\/student\/courses\/([\w-]+)$/))) {
         const c = await store.get('courses', { id: mm[1] });
         if (!c || !c.published) bad(404, '강좌를 찾지 못했어요');
@@ -292,7 +363,7 @@ export async function handle(req, env, store) {
         const res = [];
         for (const c of (await store.list('courses')).filter((x) => x.published)) {
           const v = await courseView(store, c, code);
-          if (v.lessonCount && v.doneCount === v.lessonCount) {
+          if (v.finish && v.finish.done) {
             const prog = await store.list('progress', { member_code: code });
             const at = prog.filter((p) => v.lessons.some((l) => l.id === p.lesson_id)).map((p) => p.done_at).sort().pop();
             res.push({ courseId: c.id, title: c.title, doneAt: at, name: (me && me.name) || '' });

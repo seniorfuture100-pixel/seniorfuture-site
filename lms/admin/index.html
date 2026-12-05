@@ -61,10 +61,10 @@ function loginView() {
   main.innerHTML = `<form class="card" id="login" style="max-width:420px;margin:40px auto"><h2>관리자 로그인</h2>${API ? '' : '<p class="muted">서버 주소가 없어요. 주소 뒤에 ?api=서버주소 를 붙여 열어 주세요.</p>'}<label for="pw">관리자 암호</label><input id="pw" type="password" autocomplete="current-password" required><p style="margin-top:16px"><button class="btn main" style="width:100%">들어가기</button></p></form>`;
   document.getElementById('login').onsubmit = (e) => { e.preventDefault(); sessionStorage.setItem('sf_lms_admin', document.getElementById('pw').value); go('courses'); };
 }
-const TABS = [['courses', '강좌 관리'], ['students', '수강생 관리'], ['posts', '댓글·Q&A'], ['events', '주문 연동 기록']];
+const TABS = [['courses', '강좌 관리'], ['students', '수강생 관리'], ['posts', '댓글·Q&A'], ['tasks', '과제 확인'], ['events', '주문 연동 기록']];
 function go(tab, arg) {
   navEl.innerHTML = TABS.map(([k, n]) => `<button type="button" data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${n}</button>`).join('');
-  ({ courses: coursesView, course: courseView, students: studentsView, posts: postsView, events: eventsView })[tab](arg).catch((e) => console.warn(e));
+  ({ courses: coursesView, course: courseView, students: studentsView, posts: postsView, tasks: tasksView, events: eventsView })[tab](arg).catch((e) => console.warn(e));
 }
 navEl.onclick = (e) => { const t = e.target.closest('[data-tab]'); if (t) go(t.dataset.tab); };
 
@@ -90,7 +90,24 @@ async function courseView(id) {
     <button class="btn main">강좌 정보 저장</button></form>
   <div class="card"><div class="row"><h3 style="margin:0">레슨 (${c.lessons.length})</h3><button class="btn" id="addl">+ 레슨 추가</button></div>
     <p class="muted">Vimeo 영상 주소를 그대로 붙여 넣으면 돼요. 길이를 비워 두면 처음 재생될 때 자동으로 채워져요.</p>
-    <div class="scroll"><table><thead><tr><th style="width:70px">순서</th><th>레슨 이름 · 소개</th><th style="width:220px">Vimeo 주소·번호</th><th>공개</th><th></th></tr></thead><tbody>${c.lessons.map((l) => `<tr data-l="${l.id}"><td><input data-f="sort" inputmode="numeric" value="${l.sort}" aria-label="순서"></td><td><input data-f="title" value="${esc(l.title)}" aria-label="레슨 이름"><input data-f="summary" value="${esc(l.summary)}" placeholder="레슨 소개" aria-label="레슨 소개" style="margin-top:6px"></td><td><input data-f="vimeo" value="${esc(l.vimeo_id)}" aria-label="Vimeo 주소"><span class="muted">${l.duration ? Math.round(l.duration / 60) + '분' : '길이 미확인'}</span></td><td><input type="checkbox" data-f="published" ${l.published ? 'checked' : ''} aria-label="공개"></td><td><button class="btn sm" data-save>저장</button></td></tr>`).join('')}</tbody></table></div></div>`;
+    <div class="scroll"><table><thead><tr><th style="width:70px">순서</th><th>레슨 이름 · 소개</th><th style="width:220px">Vimeo 주소·번호</th><th>공개</th><th></th></tr></thead><tbody>${c.lessons.map((l) => `<tr data-l="${l.id}"><td><input data-f="sort" inputmode="numeric" value="${l.sort}" aria-label="순서"></td><td><input data-f="title" value="${esc(l.title)}" aria-label="레슨 이름"><input data-f="summary" value="${esc(l.summary)}" placeholder="레슨 소개" aria-label="레슨 소개" style="margin-top:6px"></td><td><input data-f="vimeo" value="${esc(l.vimeo_id)}" aria-label="Vimeo 주소"><span class="muted">${l.duration ? Math.round(l.duration / 60) + '분' : '길이 미확인'}</span></td><td><input type="checkbox" data-f="published" ${l.published ? 'checked' : ''} aria-label="공개"></td><td><button class="btn sm" data-save>저장</button></td></tr>`).join('')}</tbody></table></div></div>
+  <form class="card" id="qf"><h3>수료 시험 (선택)</h3>
+    <p class="muted">문제를 한 줄, 그 아래에 보기를 한 줄씩 적고, 정답 보기 앞에 * 를 붙여 주세요. 문제 사이는 한 줄 띄워요. 비워 두면 시험 없이 강의만 다 보면 수료예요.</p>
+    <label for="quiz">문제</label><textarea id="quiz" rows="10" placeholder="시니어 시장에서 가장 먼저 볼 것은?&#10;*고객&#10;유행&#10;&#10;다음 문제…">${esc((c.quiz || []).map((q) => q.q + '\n' + q.options.map((o, i) => (i === q.answer ? '*' : '') + o).join('\n')).join('\n\n'))}</textarea>
+    <div class="grid2"><div><label for="pass">통과 점수 (100점 만점)</label><input id="pass" inputmode="numeric" value="${c.pass_score ?? 60}"></div></div>
+    <p style="margin-top:16px"><button class="btn main">수료 시험 저장</button></p></form>
+  <div class="card"><div class="row"><h3 style="margin:0">과제 (${c.assignments.length})</h3><button class="btn" id="adda">+ 과제 추가</button></div>
+    <p class="muted">과제가 있으면 수강생이 모두 제출해야 수료증이 나와요. 제출물은 위 '과제 확인'에서 봐요.</p>
+    <div class="scroll"><table><thead><tr><th>과제 이름 · 안내</th><th>공개</th><th></th></tr></thead><tbody>${c.assignments.map((a) => `<tr data-a="${a.id}"><td><input data-f="title" value="${esc(a.title)}" aria-label="과제 이름"><textarea data-f="body" rows="2" aria-label="과제 안내" style="margin-top:6px">${esc(a.body)}</textarea></td><td><input type="checkbox" data-f="published" ${a.published ? 'checked' : ''} aria-label="공개"></td><td><button class="btn sm" data-asave>저장</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">과제가 없어요.</td></tr>'}</tbody></table></div></div>`;
+  document.getElementById('qf').onsubmit = async (e) => {
+    e.preventDefault();
+    const quiz = document.getElementById('quiz').value.split(/\n\s*\n/).map((b) => b.split('\n').map((x) => x.trim()).filter(Boolean)).filter((b) => b.length).map((b) => { const opts = b.slice(1); return { q: b[0], options: opts.map((o) => o.replace(/^\*\s*/, '')), answer: opts.findIndex((o) => o.startsWith('*')) }; });
+    const badQ = quiz.findIndex((q) => q.answer < 0 || q.options.length < 2);
+    if (badQ >= 0) return toast((badQ + 1) + '번 문제: 보기 2개 이상, 정답 앞에 * 를 붙여 주세요');
+    await api('PATCH', '/admin/courses/' + id, { quiz, pass_score: +document.getElementById('pass').value || 0 }); toast('저장했어요');
+  };
+  document.getElementById('adda').onclick = async () => { const title = prompt('과제 이름'); if (!title) return; await api('POST', '/admin/courses/' + id + '/assignments', { title }); go('course', id); };
+  main.querySelectorAll('[data-asave]').forEach((b) => b.onclick = async () => { const tr = b.closest('tr'), f = (k) => tr.querySelector(`[data-f=${k}]`); await api('PATCH', '/admin/assignments/' + tr.dataset.a, { title: f('title').value, body: f('body').value, published: f('published').checked }); toast('저장했어요'); });
   document.getElementById('back').onclick = () => go('courses');
   document.getElementById('cf').onsubmit = async (e) => { e.preventDefault(); const v = (k) => document.getElementById(k).value; await api('PATCH', '/admin/courses/' + id, { title: v('title'), summary: v('summary'), thumb: v('thumb'), product_no: v('product_no'), days: v('days'), published: document.getElementById('published').checked }); toast('저장했어요'); };
   document.getElementById('addl').onclick = async () => { const title = prompt('레슨 이름 (예: 1강. ○○○)'); if (!title) return; const vimeo = prompt('Vimeo 영상 주소 (나중에 넣어도 돼요)') || ''; await api('POST', '/admin/courses/' + id + '/lessons', { title, vimeo }); go('course', id); };
@@ -117,6 +134,12 @@ async function postsView() {
   main.innerHTML = `<h2 style="margin-bottom:16px">댓글·Q&A</h2><div class="card scroll"><table><thead><tr><th>날짜</th><th>종류</th><th>레슨</th><th>글</th><th>답변</th><th></th></tr></thead><tbody>${list.map((c) => `<tr><td>${day(c.created_at)}</td><td>${c.kind === 'qa' ? 'Q&A' : '댓글'}</td><td>${esc(c.lesson || '')}</td><td>${esc(c.name || '')}: ${esc(c.body)}${c.hidden ? ' <span class="chip off">숨김</span>' : ''}</td><td>${esc(c.answer || '')}</td><td style="white-space:nowrap">${c.kind === 'qa' ? `<button class="btn sm" data-ans="${c.id}">답변</button> ` : ''}<button class="btn sm" data-hide="${c.id}" data-v="${c.hidden ? 0 : 1}">${c.hidden ? '보이기' : '숨기기'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">글이 없어요.</td></tr>'}</tbody></table></div>`;
   main.querySelectorAll('[data-ans]').forEach((b) => b.onclick = async () => { const answer = prompt('답변을 적어 주세요'); if (!answer) return; await api('PATCH', '/admin/comments/' + b.dataset.ans, { answer }); go('posts'); });
   main.querySelectorAll('[data-hide]').forEach((b) => b.onclick = async () => { await api('PATCH', '/admin/comments/' + b.dataset.hide, { hidden: b.dataset.v === '1' }); go('posts'); });
+}
+// ── 과제 확인 ──
+async function tasksView() {
+  const list = await api('GET', '/admin/submissions'), ST = { submitted: '확인 전', passed: '통과', returned: '다시 내기' };
+  main.innerHTML = `<h2 style="margin-bottom:16px">과제 확인</h2><div class="card scroll"><table><thead><tr><th>날짜</th><th>강좌 · 과제</th><th>수강생</th><th>제출 내용</th><th>상태 · 한마디</th><th></th></tr></thead><tbody>${list.map((s) => `<tr><td>${day(s.updated_at)}</td><td>${esc(s.course || '')}<br><b>${esc(s.assignment || '')}</b></td><td>${esc(s.name || s.member_code)}</td><td style="white-space:pre-line">${esc(s.body)}${/^https?:\/\//i.test(s.link) ? `<br><a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${esc(s.link)}</a>` : ''}</td><td><span class="chip ${s.status === 'passed' ? 'on' : s.status === 'returned' ? 'off' : ''}">${ST[s.status]}</span><br>${esc(s.feedback || '')}</td><td style="white-space:nowrap"><button class="btn sm" data-t="${s.assignment_id}/${s.member_code}" data-s="passed">통과</button> <button class="btn sm" data-t="${s.assignment_id}/${s.member_code}" data-s="returned">다시 내기</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">제출된 과제가 없어요.</td></tr>'}</tbody></table></div>`;
+  main.querySelectorAll('[data-t]').forEach((b) => b.onclick = async () => { const feedback = prompt('수강생에게 남길 한마디 (비워도 돼요)'); if (feedback === null) return; await api('PATCH', '/admin/submissions/' + b.dataset.t, { status: b.dataset.s, feedback }); go('tasks'); });
 }
 // ── 주문 연동 기록 ──
 async function eventsView() {
