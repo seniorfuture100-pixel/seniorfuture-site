@@ -27,6 +27,7 @@ http.createServer(async (req, res) => {
       const r = await handle(new Request(url, { method: req.method, headers: req.headers, body: chunks.length ? Buffer.concat(chunks) : undefined }), ENV, store);
       res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(await r.text()); return;
     }
+    if (url.pathname.startsWith('/dev-upload/')) { for await (const c of req) c; res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }); res.end('시험 서버: 파일을 받은 것으로 쳐요'); return; }
     if (url.pathname === '/' || url.pathname === '/guest') { res.writeHead(200, { 'content-type': TYPES['.html'] }); res.end(PAGE(url.pathname === '/guest')); return; }
     const file = path.join(root, url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname);
     if (!file.startsWith(root)) throw new Error('bad path');

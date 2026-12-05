@@ -148,6 +148,10 @@ create table if not exists submissions (
   primary key (assignment_id, member_code)
 );
 alter table submissions add column if not exists late boolean not null default false;
+-- 과제 파일(사진·PDF, 10MB 까지): 비공개 버킷에 두고 서버가 내주는 서명 주소로만 올리고 봐요. file = 버킷 안 경로
+alter table submissions add column if not exists file text;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('lms-tasks', 'lms-tasks', false, 10485760, array['image/jpeg', 'image/png', 'image/webp', 'application/pdf']) on conflict (id) do nothing;
 
 -- 서버 설정·아임웹 토큰(갱신할 때마다 바뀌어 DB 에 둬요). 브라우저에서는 못 읽어요.
 create table if not exists settings (

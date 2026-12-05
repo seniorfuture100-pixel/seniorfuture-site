@@ -5,6 +5,9 @@ export function memoryStore(seed) {
   const t = (name) => (db[name] = db[name] || []);
   return {
     db,
+    // 시험용: 진짜 저장소 대신 시험 서버의 /dev-upload/ 주소를 돌려줘요
+    async signUpload(path) { return '/dev-upload/' + path; },
+    async signDownload(path) { return '/dev-upload/' + path; },
     async list(table, where) { return t(table).filter((r) => match(r, where)).map((r) => ({ ...r })); },
     async get(table, where) { const r = t(table).find((x) => match(x, where)); return r ? { ...r } : null; },
     async insert(table, row) { t(table).push({ ...row }); return { ...row }; },

@@ -295,6 +295,7 @@
           (s ? '<p class="lms-chip' + (done ? ' is-on' : '') + '">' + TASK_STATE[s.status] + '</p>' + (s.feedback ? '<p class="lms-post__ans"><b>강사 한마디</b> ' + esc(s.feedback) + '</p>' : '') : '') +
           (done ? '<p>' + esc(s.body) + '</p>' : '<form class="lms-taskform" data-id="' + a.id + '"><label for="lms-task-' + i + '">' + (a.kind === 'link' || a.kind === 'photo' ? '설명(선택)' : '내용') + '</label><textarea id="lms-task-' + i + '" rows="4" maxlength="5000">' + esc(s ? s.body : '') + '</textarea>' +
             '<label for="lms-link-' + i + '">' + (a.kind === 'photo' ? '사진·파일 주소 — 구글 드라이브 등에 올린 뒤 공유 주소를 붙여 넣어 주세요' : a.kind === 'link' ? '링크 — 문서·블로그 주소' : '링크(선택) — 문서·블로그 주소') + '</label><input id="lms-link-' + i + '" type="url" inputmode="url" placeholder="https://" value="' + esc(s ? s.link : '') + '">' +
+            '<label for="lms-file-' + i + '">파일(선택) — 사진·PDF, 10MB 까지' + (s && s.file ? ' · 올린 파일이 있어요(새로 고르면 바뀌어요)' : '') + '</label><input id="lms-file-' + i + '" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">' +
             '<button type="submit" class="lms-btn lms-btn--main">' + (s ? '다시 제출' : '제출하기') + '</button></form>') + '</li>';
       }
       set('<h1 class="lms-h1">내 과제</h1>' + (h ? '<ul class="lms-posts lms-posts--page">' + h + '</ul>' : '<div class="lms-empty"><p>등록된 과제가 없어요.</p></div>'));
@@ -386,11 +387,24 @@
       var f = e.target;
       if (f.classList.contains('lms-taskform')) {
         e.preventDefault();
-        var tb = $('button', f); tb.disabled = true;
-        return api('POST', '/student/assignments/' + f.getAttribute('data-id'), { body: $('textarea', f).value, link: $('input', f).value }, function (st, d) {
-          tb.disabled = false;
-          if (st !== 200) return alert(d.error || '제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
-          pageAssignments();
+        var tb = $('button', f), fi = $('input[type=file]', f), file = fi && fi.files && fi.files[0], aid = f.getAttribute('data-id');
+        var oops = function (m) { tb.disabled = false; alert(m || '제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); };
+        var send = function (path) {
+          api('POST', '/student/assignments/' + aid, { body: $('textarea', f).value, link: $('input', f).value, file: path || '' }, function (st, d) {
+            if (st !== 200) return oops(d.error);
+            pageAssignments();
+          });
+        };
+        tb.disabled = true;
+        if (!file) return send();
+        // 파일은 서버가 내준 올리기 주소로 저장소에 바로 보내고, 다 올라가면 제출해요
+        return api('POST', '/student/assignments/' + aid + '/upload', { name: file.name, type: file.type, size: file.size }, function (st, d) {
+          if (st !== 200) return oops(d.error);
+          var x = new XMLHttpRequest();
+          x.open('PUT', d.url, true);
+          x.setRequestHeader('content-type', file.type);
+          x.onreadystatechange = function () { if (x.readyState !== 4) return; if (x.status >= 200 && x.status < 300) send(d.file); else oops('파일을 올리지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'); };
+          x.send(file);
         });
       }
       if (f.classList.contains('lms-quiz')) {

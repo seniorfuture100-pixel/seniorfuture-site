@@ -131,6 +131,7 @@ async function courseView(store, course, code, who) {
 }
 
 // ── 관리자 ─────────────────────────────────────────────────
+const FILE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' }; // 과제로 올릴 수 있는 파일
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 const vimeoId = (v) => { const m = String(v || '').match(/(\d{6,})/); return m ? m[1] : ''; };
 async function log(store, action, detail) { await store.insert('admin_log', { id: uid(), action, detail, created_at: now() }); }
@@ -243,6 +244,11 @@ async function admin(store, env, req, path, body) {
   if ((mm = path.match(/^\/admin\/submissions\/([\w-]+)\/(\w+)$/)) && m === 'PATCH') { // 과제 확인: 통과 / 다시 내기 + 한마디
     if (body.status && !['submitted', 'passed', 'returned'].includes(body.status)) bad(400, '상태 값이 올바르지 않아요');
     return (await store.update('submissions', { assignment_id: mm[1], member_code: mm[2] }, pick(body, ['status', 'feedback'])))[0] || bad(404, '제출물이 없어요');
+  }
+  if (path === '/admin/file' && m === 'GET') { // 과제 파일 보기: 10분짜리 주소
+    const p = new URL(req.url).searchParams.get('path') || '';
+    if (!/^tasks\/[\w-]+\/\w+\/[\w-]+\.\w+$/.test(p)) bad(400, '파일 주소가 올바르지 않아요');
+    return { url: await store.signDownload(p) };
   }
   if (path === '/admin/enrollments' && m === 'GET') {
     const courseId = new URL(req.url).searchParams.get('course');
@@ -413,21 +419,33 @@ export async function handle(req, env, store) {
         for (const a of as.filter((x) => x.published).sort((x, y) => x.sort - y.sort)) {
           if (!(await activeEnroll(store, code, a.course_id))) continue;
           const s = subs.find((x) => x.assignment_id === a.id);
-          res.push({ id: a.id, courseId: a.course_id, course: (cs.find((c) => c.id === a.course_id) || {}).title, title: a.title, body: a.body, kind: a.kind || 'text', dueAt: a.due_at || null, submission: s ? { body: s.body, link: s.link, status: s.status, feedback: s.feedback, late: !!s.late, at: s.updated_at } : null });
+          res.push({ id: a.id, courseId: a.course_id, course: (cs.find((c) => c.id === a.course_id) || {}).title, title: a.title, body: a.body, kind: a.kind || 'text', dueAt: a.due_at || null, submission: s ? { body: s.body, link: s.link, status: s.status, feedback: s.feedback, late: !!s.late, file: !!s.file, at: s.updated_at } : null });
         }
         return out(res);
+      }
+      if ((mm = path.match(/^\/student\/assignments\/([\w-]+)\/upload$/)) && req.method === 'POST') { // 과제 파일 올릴 자리(10분짜리 올리기 주소)를 내줘요. 파일은 브라우저가 저장소로 바로 보내요
+        const a = await store.get('assignments', { id: mm[1] });
+        if (!a || !a.published) bad(404, '과제를 찾지 못했어요');
+        if (!(await activeEnroll(store, code, a.course_id))) bad(403, '수강 등록이 필요합니다');
+        const ext = FILE_TYPES[body.type];
+        if (!ext) bad(400, '사진(JPG·PNG·WEBP)이나 PDF 파일만 올릴 수 있어요');
+        if (!(+body.size > 0 && +body.size <= 10 * 1048576)) bad(400, '파일은 10MB 까지 올릴 수 있어요');
+        const file = 'tasks/' + a.id + '/' + code + '/' + uid() + '.' + ext;
+        return out({ file, url: await store.signUpload(file) });
       }
       if ((mm = path.match(/^\/student\/assignments\/([\w-]+)$/)) && req.method === 'POST') {
         const a = await store.get('assignments', { id: mm[1] });
         if (!a || !a.published) bad(404, '과제를 찾지 못했어요');
         if (!(await activeEnroll(store, code, a.course_id))) bad(403, '수강 등록이 필요합니다');
         const text = String(body.body || '').trim().slice(0, 5000), link = String(body.link || '').trim().slice(0, 500);
-        if (!text && !link) bad(400, '내용이나 링크를 적어 주세요');
+        const file = String(body.file || '');
+        if (file && !file.startsWith('tasks/' + a.id + '/' + code + '/')) bad(400, '파일을 다시 올려 주세요'); // 내가 이 과제에 올린 파일만
+        if (!text && !link && !file) bad(400, '내용이나 링크·파일을 넣어 주세요');
         if (link && !/^https?:\/\//i.test(link)) bad(400, '링크는 http 로 시작해야 해요');
-        if (a.kind && a.kind !== 'text' && !link) bad(400, a.kind === 'photo' ? '사진·파일을 올린 주소를 넣어 주세요' : '링크를 넣어 주세요');
+        if (a.kind && a.kind !== 'text' && !link && !(file && a.kind === 'photo')) bad(400, a.kind === 'photo' ? '사진·파일을 올려 주세요' : '링크를 넣어 주세요');
         const old = await store.get('submissions', { assignment_id: a.id, member_code: code });
         if (old && old.status === 'passed') bad(409, '이미 통과한 과제예요');
-        await store.upsert('submissions', { assignment_id: a.id, member_code: code, body: text, link, status: 'submitted', late: !!(a.due_at && a.due_at < now()), created_at: now(), updated_at: now() }, ['assignment_id', 'member_code']); // 마감 뒤에도 받되 '지각'으로 표시해요
+        await store.upsert('submissions', { assignment_id: a.id, member_code: code, body: text, link, file: file || null, status: 'submitted', late: !!(a.due_at && a.due_at < now()), created_at: now(), updated_at: now() }, ['assignment_id', 'member_code']); // 마감 뒤에도 받되 '지각'으로 표시해요
         return out({ ok: true });
       }
       if ((mm = path.match(/^\/student\/courses\/([\w-]+)$/))) {

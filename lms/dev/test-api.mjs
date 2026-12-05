@@ -223,6 +223,18 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal((await c3('POST', '/student/assignments/' + A1, { link: 'https://example.com/p.jpg' }, me)).status, 200);
   const task = (await c3('GET', '/student/assignments', null, me)).data[0];
   assert.equal(task.kind, 'photo'); assert.equal(task.submission.late, true);
+  // 과제 파일 올리기: 사진·PDF 10MB 까지, 내가 이 과제에 올린 파일만 제출돼요
+  assert.equal((await c3('POST', '/student/assignments/' + A1 + '/upload', { type: 'application/zip', size: 10 }, me)).status, 400);
+  assert.equal((await c3('POST', '/student/assignments/' + A1 + '/upload', { type: 'image/png', size: 11 * 1048576 }, me)).status, 400);
+  assert.equal((await c3('POST', '/student/assignments/' + A1 + '/upload', { type: 'image/png', size: 10 }, nw)).status, 403); // 수강생이 아니에요
+  const up = (await c3('POST', '/student/assignments/' + A1 + '/upload', { type: 'image/png', size: 1000 }, me)).data;
+  assert.match(up.file, new RegExp('^tasks/' + A1 + '/' + MEMBER + '/[\\w-]+\\.png$')); assert.ok(up.url.endsWith(up.file));
+  assert.equal((await c3('POST', '/student/assignments/' + A1, { file: up.file.replace(MEMBER, NEW) }, me)).status, 400);
+  assert.equal((await c3('POST', '/student/assignments/' + A1, { file: up.file }, me)).status, 200);          // 사진 과제는 파일만으로도 제출돼요
+  assert.equal((await c3('GET', '/student/assignments', null, me)).data[0].submission.file, true);
+  assert.equal((await adm('GET', '/admin/submissions')).data[0].file, up.file);
+  assert.ok((await adm('GET', '/admin/file?path=' + encodeURIComponent(up.file))).data.url);
+  assert.equal((await adm('GET', '/admin/file?path=../secrets')).status, 400);
   // 수료증 틀 · 상품 동기화(아임웹 연결 전에는 안내)
   assert.equal((await adm('PATCH', '/admin/config', { cert: { title: '수료증', org: '시니어퓨처 아카데미', x: 1 } })).data.cert.org, '시니어퓨처 아카데미');
   assert.equal((await adm('GET', '/admin/config')).data.staff[0].role, 'admin');

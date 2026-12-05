@@ -9,7 +9,16 @@ export function supabaseStore(env) {
     if (!r.ok) throw new Error('DB ' + r.status + ' ' + (await r.text()).slice(0, 200));
     return r.status === 204 ? [] : r.json();
   }
+  // 과제 파일: 비공개 버킷 lms-tasks. 서명된 주소로만 올리고(브라우저 → 저장소 직접) 내려받아요
+  async function sign(path, body, key) {
+    const r = await fetch(env.SUPABASE_URL + '/storage/v1/object/' + path, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j[key]) throw new Error('저장소 ' + r.status + ' ' + (j.message || ''));
+    return env.SUPABASE_URL + '/storage/v1' + j[key];
+  }
   return {
+    signUpload: (path) => sign('upload/sign/lms-tasks/' + path, {}, 'url'),
+    signDownload: (path) => sign('sign/lms-tasks/' + path, { expiresIn: 600 }, 'signedURL'),
     list: (table, where) => call('GET', table + '?' + qs(where)),
     get: async (table, where) => (await call('GET', table + '?' + qs(where) + '&limit=1'))[0] || null,
     insert: async (table, row) => (await call('POST', table, row, 'return=representation'))[0],

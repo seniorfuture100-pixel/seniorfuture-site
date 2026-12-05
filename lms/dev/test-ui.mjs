@@ -50,8 +50,10 @@ for (const [w, h, tag, mobile] of [[1280, 900, 'pc', false], [390, 844, 'm', tru
   // 과제 제출
   await open('#/assignments', '.lms-taskform');
   await pg.locator('.lms-taskform textarea').fill('소감 ' + tag);
+  await pg.locator('.lms-taskform input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') }); // 파일도 같이 올려요
   await pg.locator('.lms-taskform button').click();
   await pg.waitForSelector('.lms-task .lms-chip');
+  assert.match(await pg.locator('.lms-task').first().innerText(), /올린 파일이 있어요/);
   await shot('7-task');
   // 수료 시험: 남은 강의를 본 것으로 만든 뒤 시험 → 통과 → 수료증
   const tok = (await (await fetch(B + '/api/auth/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ memberCode: 'm20261205testmember001' }) })).json()).token;
@@ -107,6 +109,7 @@ await pg.click('[data-tab=students]'); await pg.waitForSelector('#ef');
 await pg.screenshot({ path: path.join(out, 'lms-admin-3-students.png'), fullPage: true });
 await pg.click('[data-tab=posts]'); await pg.waitForSelector('h2');
 await pg.click('[data-tab=tasks]'); await pg.waitForSelector('[data-s=passed]');
+const [fw] = await Promise.all([ctx.waitForEvent('page'), pg.locator('[data-file]').first().click()]); await fw.waitForURL(/dev-upload\/tasks\//); await fw.close(); // 올린 파일 보기
 await pg.screenshot({ path: path.join(out, 'lms-admin-4-tasks.png'), fullPage: true });
 await pg.click('[data-tab=events]'); await pg.waitForSelector('#imc');
 assert.deepEqual(errs, []);
