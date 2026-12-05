@@ -7,7 +7,8 @@
 // 토큰(Access 2시간·Refresh 90일, 갱신할 때마다 둘 다 바뀜)은 DB settings 표의 'imweb' 줄에 둬요.
 
 const BASE = (env) => env.IMWEB_API_BASE || 'https://openapi.imweb.me';
-const SCOPE = 'site-info:read member-info:read order:read';
+// site-info 는 아임웹이 write 를 필수로 요구해요(실제 응답 오류 30156, 12/5 확인). 우리는 읽기만 해요.
+const SCOPE = 'site-info:write member-info:read order:read';
 const conf = async (store) => { const r = await store.get('settings', { key: 'imweb' }); return r ? r.value : null; };
 const save = (store, value) => store.upsert('settings', { key: 'imweb', value, updated_at: new Date().toISOString() }, ['key']);
 
