@@ -3,6 +3,8 @@
    출처: content/program-details.html (apply.seniorfuture.kr 비즈니스·창업 스터디, 10기 기준). 강사·회차별 커리큘럼은 자료에 없어 숨겨요. (2026-10-19) */
 (function () {
   var S = window.SF_SITE = window.SF_SITE || {};
+  // (12/5 사장님) 런런 처음부터 다시 셋팅하는 동안 손님 '강의실 입장'은 예전 강의실(/class)로. 런런 개시 때 이 줄을 지워요
+  if (S.roomClass == null) S.roomClass = true;
   S.details = S.details || {};
   S.details[28] = {
     who: ['시니어 비즈니스를 실전 관점으로 파고들고 싶은 분', '장수경제 메가 트렌드를 데이터로 읽는 힘을 기르고 싶은 분', '업계 리더·전문가와 실질적인 네트워크를 만들고 싶은 분', '피어러닝으로 내 비즈니스 관점을 넓히고 싶은 분', '시니어 산업에서 창업을 준비하는 분'],
