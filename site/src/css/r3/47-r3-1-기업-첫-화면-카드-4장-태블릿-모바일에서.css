@@ -34,24 +34,3 @@
     overflow-x:auto;
   }
 }
-@media (max-width:767.98px) {
-  :root .sf-ab .r3-logowall,
-  :root .sf-scope .r3-logowall {
-    overflow:hidden;
-  }
-  :root .sf-scope .r3-logowall__rows {
-    display:none!important;
-  }
-  :root .sf-scope .r3-logowall__img {
-    display:block!important;
-    width:100%;
-    object-position:0 50%;
-  }
-}
-@media (prefers-reduced-motion:reduce) {
-  :root .sf-scope .r3-logowall__img {
-    animation:none!important;
-    object-fit:contain!important;
-    height:auto!important;
-  }
-}

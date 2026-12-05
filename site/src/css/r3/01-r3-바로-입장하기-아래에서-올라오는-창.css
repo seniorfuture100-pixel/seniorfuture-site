@@ -15,11 +15,3 @@
     background-position:-200%0;
   }
 }
-@keyframes r3LogoRun {
-  0% {
-    background-position-x:0;
-  }
-  to {
-    background-position-x:-1024px;
-  }
-}

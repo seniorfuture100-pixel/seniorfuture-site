@@ -1,20 +1,98 @@
-// 공식 출처: https://global.toyota/en/ · https://www.caredoc.kr/
-// 합성 원본을 보존하고 교체 가능한 공식 로고를 별도 레이어로 배치합니다.
+// 함께한 기업·기관 로고 — 위젯의 예전 합성 그림(.r3-logowall)을 로고 한 장씩 칸 그리드로 바로 바꿔요.
+// 원본: Codex partner-logo-grid-20261202-v2 (partners.json·partners.js). 위젯이 부르는 partners.js 는
+// 바꿀 벽이 없으면 아무것도 안 해요. 예전 그림은 CSS 가 처음부터 숨겨 손님 눈에 안 보여요.
 SFUI.register('partnerLogos', function () {
+  var BASE = 'https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@partner-logo-grid-20261202-v2/';
+  // 공식 로고 파일이 없는 곳은 예전 합성 그림(1280×575 기준 좌표)에서 잘라 써요.
+  var ATLAS = 'https://cdn.imweb.me/upload/S20261016dceb77aecc2e2/cefe122e312d9.png';
+  // [이름, 파일 또는 [왼쪽,위,오른쪽,아래], 안쪽 맞춤(css), 크기 배율]
+  var LOGOS = [
+    ['서울대학교','seoul-national-university.png'],
+    ['연세대학교','yonsei-university.png'],
+    ['고려대학교','korea-university.gif'],
+    ['이화여자대학교','ewha-womans-university.png'],
+    ['성균관대학교','sungkyunkwan-university.png','--ratio:3.9857143;--w:181.0035842%;--h:171.4285714%;--x:-40.5017921%;--y:-35.7142857%'],
+    ['경희대학교','kyung-hee-university.png'],
+    ['한양대학교','hanyang-university.png','--ratio:3.5773810;--w:110.6489185%;--h:123.8095238%;--x:-5.3244592%;--y:-11.9047619%'],
+    ['한림대학교',[35,143,176,192]],
+    ['현대자동차','hyundai-motor.svg'],
+    ['TOYOTA','toyota-horizontal.png'],
+    ['HYUNDAI 컬러 로고','hyundai-color.jpg','--ratio:3.5258621;--w:146.6992665%;--h:344.8275862%;--x:-23.2273839%;--y:-122.4137931%',0.76],
+    ['UN Women','un-women.svg'],
+    ['서울경제',[874,147,988,185]],
+    ['매일경제','maeil-business-newspaper.png','--ratio:3.1595331;--w:126.1083744%;--h:398.4435798%;--x:-13.0541872%;--y:-149.0272374%',0.78],
+    ['한국시니어TV',[1140,148,1251,182]],
+    ['KB골든라이프',[26,216,190,259]],
+    ['MYSC','mysc.png','--ratio:2.6606061;--w:140.7744875%;--h:252.7272727%;--x:-20.2733485%;--y:-83.6363636%'],
+    ['언더독스','underdogs.svg'],
+    ['듀오',[575,215,658,260]],
+    ['THK컴퍼니',[683,208,857,263]],
+    ['조선일보','chosun-media.png','--ratio:3.1904762;--w:121.3930348%;--h:387.3015873%;--x:-10.3482587%;--y:-143.1746032%'],
+    ['전자신문',[1049,209,1188,257]],
+    ['옹고잉',[67,276,164,340]],
+    ['솔닥',[173,291,308,330]],
+    ['시놀','sinor.png',0,0.93],
+    ['오이','oe.svg',0,0.89],
+    ['케어네이션','carenation.jpg','--ratio:4.2352941;--w:120.8333333%;--h:282.3529412%;--x:-10.4166667%;--y:-91.1764706%'],
+    ['ONEW',[809,288,935,332]],
+    ['THE NEW GREY','the-new-grey.png','--ratio:9.2812500;--w:100%;--h:100%;--x:0%;--y:0%'],
+    ['신한라이프케어',[37,366,201,404]],
+    ['블루포인트','bluepoint.jpg','--ratio:3.1640625;--w:123.4567901%;--h:178.9062500%;--x:-12.9629630%;--y:-33.9843750%'],
+    ['케어링','caring.svg',0,0.91],
+    ['써드에이지','third-age.png','--ratio:3.1783784;--w:107.6530612%;--h:171.8918919%;--x:-3.4013605%;--y:-32.9729730%'],
+    ['매경이코노미',[743,371,881,404]],
+    ['신이어마켙',[892,360,1058,419]],
+    ['삶의질연구소',[1085,362,1243,405]],
+    ['SPINTEC',[106,428,281,491]],
+    ['똑비',[301,435,460,487]],
+    ['Live-Lively',[473,434,715,485]],
+    ['forparents','forparents.png'],
+    ['브라보 마이 라이프',[1050,422,1179,482]],
+    ['한국노인인력개발원','korea-labor-force-development-institute.jpg'],
+    ['큐리어스',[333,507,452,544]],
+    ['종로노인종합복지관',[469,501,681,551]],
+    ['성남시혁신지원센터','seongnam-innovation-support-center.png'],
+    ['한국정책평가연구원',[1008,481,1232,551]],
+    ['Mr.MIND','mr-mind.png'],
+    ['DNX',[241,568,333,615]],
+    ['아름다운재단','beautiful-foundation.png'],
+    ['missionit','missionit.webp','--ratio:5.1610169;--w:123.1527094%;--h:254.2372881%;--x:-11.5763547%;--y:-77.1186441%'],
+    ['케어닥','caredoc.svg'],
+    ['효돌','hyodol.png'],
+    ['KIMES','kimes.png','--ratio:4.5827338;--w:125.9811617%;--h:273.0215827%;--x:-12.9513344%;--y:-86.3309353%',0.87]
+  ];
+  function img(src, alt) {
+    var i = document.createElement('img');
+    i.src = src; i.alt = alt; i.loading = 'lazy'; i.decoding = 'async';
+    return i;
+  }
+  function crop(name, b) {
+    var w = b[2] - b[0], h = b[3] - b[1], m = document.createElement('span');
+    m.className = 'sf-partner-logos__mark';
+    m.setAttribute('role', 'img'); m.setAttribute('aria-label', name);
+    m.style.setProperty('--sf-mark-ratio', w / h);
+    m.style.backgroundImage = 'url("' + ATLAS + '")';
+    m.style.backgroundSize = (1280 / w * 100) + '% ' + (575 / h * 100) + '%';
+    m.style.backgroundPosition = (b[0] / (1280 - w) * 100) + '% ' + ((b[1] - 72.5) / (575 - h) * 100) + '%';
+    return m;
+  }
   document.querySelectorAll('.r3-logowall').forEach(function (wall) {
-    if (!SFUI.once(wall, 'PartnerLogos')) return;
-    var original = wall.querySelector('.r3-logowall__img');
-    if (!original) return;
-    var canvas = document.createElement('div'); canvas.className = 'sf-partner-canvas'; canvas.style.cssText = 'position:relative!important;width:100%!important;line-height:0!important';
-    original.parentNode.insertBefore(canvas, original); canvas.appendChild(original); original.style.setProperty('display','block','important'); original.style.setProperty('width','100%','important'); original.style.setProperty('height','auto','important');
-    if (/cefe122e312d9/.test(original.src)) {
-      var toyota = document.createElement('span'); toyota.className = 'sf-partner-toyota'; toyota.style.cssText = 'position:absolute!important;left:29%!important;top:11.5%!important;width:13%!important;height:10%!important;background:#fff!important;display:flex!important;align-items:center!important;justify-content:center!important';
-      toyota.innerHTML = '<img src="https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@partner-logos-horizontal-1127/toyota-horizontal-user.png" alt="TOYOTA" style="display:block!important;width:86%!important;height:100%!important;object-fit:contain!important;max-width:none!important">'; canvas.appendChild(toyota);
-    }
-    var caredoc = document.createElement('div'); caredoc.className = 'sf-partner-caredoc'; caredoc.style.cssText = 'position:absolute!important;left:60%!important;top:84.5%!important;width:9%!important;height:11%!important;background:#fff!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important';
-    caredoc.innerHTML = '<img src="https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@ed17f74d30298c2e59605e546141b189659b442f/site/assets/partners/caredoc-official.svg" alt="케어닥" style="display:block!important;width:94%!important;height:70%!important;object-fit:contain!important;max-width:none!important">';
-    canvas.appendChild(caredoc);
-    var label = (wall.getAttribute('aria-label') || '함께한 기업·기관').replace(/, 한국액티브시니어협회/g, '');
-    if (label.indexOf('케어닥') < 0) wall.setAttribute('aria-label', label + ', 케어닥');
+    var grid = document.createElement('ul');
+    grid.className = 'sf-partner-logos';
+    grid.setAttribute('role', 'list'); grid.setAttribute('aria-label', '함께한 기업·기관');
+    LOGOS.forEach(function (p) {
+      var li = document.createElement('li'), m;
+      if (p[3]) li.style.setProperty('--sf-logo-transform', 'scale(' + p[3] + ')');
+      if (typeof p[1] !== 'string') li.appendChild(crop(p[0], p[1]));
+      else if (p[2]) {
+        m = document.createElement('span');
+        m.className = 'sf-partner-logos__mark sf-partner-logos__inset';
+        m.style.cssText = p[2];
+        m.style.setProperty('--sf-mark-ratio', m.style.getPropertyValue('--ratio'));
+        m.appendChild(img(BASE + p[1], p[0])); li.appendChild(m);
+      } else li.appendChild(img(BASE + p[1], p[0]));
+      grid.appendChild(li);
+    });
+    wall.parentNode.replaceChild(grid, wall);
   });
 });

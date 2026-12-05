@@ -19,13 +19,6 @@
     white-space:nowrap;
   }
 }
-/* 기업 화면(휴대폰·태블릿): 어두운 칸 안 로고 묶음이 가장자리까지 꽉 찬 흰 띠라 아래에 검은 띠가 따로 남아 보임 → PC처럼 둥근 흰 상자 */
-@media (max-width:999.98px) {
-  :root body .sf-biz .is-dark .r3-logowall {
-    margin:16px 0 0!important;
-    border-radius:16px!important;
-  }
-}
 /* 처음 뜰 때 밀림(Layout Shift) — 아래 칸이 먼저 보였다가 위 내용이 채워지며 밀려 내려가던 것
    마이페이지: 아임웹 내용이 늦게(약 1초) 채워져 맨 아래 계정 메뉴(로그아웃·회원탈퇴)가 밀림 → 처음 1.2초는 자리만 두고 안 보이게 */
 @keyframes sfLateShow {

@@ -99,20 +99,6 @@ html body #doz_header .sf-hd-search.r2-sbox.r2-sbox {
   :root body .sf-biz .r2-float .r2-fc b {
     font-size:15px;
   }
-  :root .sf-scope .r3-logowall__img {
-    height:auto!important;
-    object-fit:contain!important;
-    animation:none!important;
-    transition:transform .3s var(--sf-ease,ease);
-  }
-  :root .sf-scope .r3-logowall:active .r3-logowall__img,
-  :root .sf-scope .r3-logowall:hover .r3-logowall__img {
-    transform:scale(1.04);
-  }
-  :root .sf-ab .r3-logowall,
-  :root .sf-scope .r3-logowall {
-    padding:16px 12px!important;
-  }
 }
 @media (max-width:767.98px) {
   :root body .sf-pt-cta .sf-row {
