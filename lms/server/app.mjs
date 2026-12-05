@@ -1,0 +1,312 @@
+// 시니어퓨처 자체 강의실 서버 본체.
+// 웹 표준(Request/Response/fetch/WebCrypto)만 써서 Node(시험용 dev-server.mjs)와 Supabase Edge(Deno) 양쪽에서 같은 코드가 돌아요.
+// handle(request, env, store) — env: 비밀값·설정, store: DB(memory-store 또는 supabase-store)
+import * as imweb from './imweb.mjs';
+
+const enc = new TextEncoder();
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const now = () => new Date().toISOString();
+const uid = () => crypto.randomUUID();
+
+async function hmac(secret, text) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64u(await crypto.subtle.sign('HMAC', key, enc.encode(text)));
+}
+// 강의실 세션 토큰 = 회원코드.만료시각.서명 (서버만 만들 수 있어요)
+export async function signToken(env, code, hours) {
+  const body = code + '.' + (Date.now() + (hours || 12) * 3600e3);
+  return body + '.' + await hmac(env.SESSION_SECRET, body);
+}
+export async function readToken(env, token) {
+  const p = String(token || '').split('.');
+  if (p.length !== 3 || !(+p[1] > Date.now())) return null;
+  return (await hmac(env.SESSION_SECRET, p[0] + '.' + p[1])) === p[2] ? p[0] : null;
+}
+
+class Err extends Error { constructor(status, msg, extra) { super(msg); this.status = status; this.extra = extra; } }
+const bad = (s, m, x) => { throw new Err(s, m, x); };
+
+function cors(env, req) {
+  const o = req.headers.get('origin') || '';
+  const allow = String(env.ALLOW_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  return {
+    'access-control-allow-origin': allow.includes(o) ? o : (allow[0] || ''),
+    'access-control-allow-headers': 'authorization,content-type',
+    'access-control-allow-methods': 'GET,POST,PATCH,OPTIONS',
+    'vary': 'origin'
+  };
+}
+const json = (data, status, headers) => new Response(JSON.stringify(data), { status: status || 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+
+// ── 수강 판단 ──────────────────────────────────────────────
+const isActive = (e) => e.status === 'active' && (!e.ends_at || e.ends_at > now());
+async function activeEnroll(store, code, courseId) {
+  const list = await store.list('enrollments', { member_code: code, course_id: courseId });
+  return list.find(isActive) || null;
+}
+// 주문 → 수강 등록 (같은 주문·강좌로 두 번 등록하지 않아요)
+export async function enrollByOrder(store, order) {
+  const out = [];
+  await store.upsert('members', { code: order.memberCode, name: order.name || null, email: order.email || null, phone: order.phone || null, created_at: now() }, ['code']);
+  for (const no of order.productNos) {
+    const course = (await store.list('courses', { product_no: no }))[0];
+    if (!course) { out.push('상품 ' + no + ': 연결된 강좌 없음'); continue; }
+    const dup = (await store.list('enrollments', { order_no: order.orderNo, course_id: course.id }))[0];
+    if (dup) { out.push('상품 ' + no + ': 이미 등록됨'); continue; }
+    await store.insert('enrollments', {
+      id: uid(), member_code: order.memberCode, course_id: course.id, status: 'active', starts_at: now(),
+      ends_at: course.days ? new Date(Date.now() + course.days * 864e5).toISOString() : null,
+      order_no: order.orderNo, source: 'order', created_at: now()
+    });
+    out.push('상품 ' + no + ': 등록');
+  }
+  return out;
+}
+export async function cancelByOrder(store, orderNo) {
+  const rows = await store.update('enrollments', { order_no: orderNo, status: 'active' }, { status: 'canceled' });
+  return rows.length + '건 제외';
+}
+
+// ── 화면에 내려 줄 모양 ────────────────────────────────────
+// 영상 번호(vimeo_id)는 여기서 절대 내려 주지 않아요 — 수강 확인 뒤 /student/lessons/:id 에서만.
+const lessonPublic = (l, p) => ({ id: l.id, sort: l.sort, title: l.title, summary: l.summary, duration: l.duration, preview: l.preview, done: !!(p && p.done), position: p ? p.position : 0 });
+async function courseView(store, course, code) {
+  const lessons = (await store.list('lessons', { course_id: course.id })).filter((l) => l.published).sort((a, b) => a.sort - b.sort);
+  const prog = code ? await store.list('progress', { member_code: code }) : [];
+  const pmap = Object.fromEntries(prog.map((p) => [p.lesson_id, p]));
+  const enroll = code ? await activeEnroll(store, code, course.id) : null;
+  const done = lessons.filter((l) => pmap[l.id] && pmap[l.id].done).length;
+  // 이어보기: 가장 최근에 본 '아직 안 끝난' 레슨, 없으면 첫 안 본 레슨
+  const recent = lessons.filter((l) => pmap[l.id] && !pmap[l.id].done).sort((a, b) => (pmap[b.id].updated_at > pmap[a.id].updated_at ? 1 : -1))[0];
+  const next = recent || lessons.find((l) => !(pmap[l.id] && pmap[l.id].done)) || lessons[0];
+  return {
+    id: course.id, title: course.title, summary: course.summary, thumb: course.thumb, productNo: course.product_no,
+    enrolled: !!enroll, endsAt: enroll ? enroll.ends_at : null,
+    lessonCount: lessons.length, doneCount: done, percent: lessons.length ? Math.round(done / lessons.length * 100) : 0,
+    resumeLessonId: next ? next.id : null,
+    lessons: lessons.map((l) => lessonPublic(l, pmap[l.id]))
+  };
+}
+
+// ── 관리자 ─────────────────────────────────────────────────
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+const vimeoId = (v) => { const m = String(v || '').match(/(\d{6,})/); return m ? m[1] : ''; };
+async function log(store, action, detail) { await store.insert('admin_log', { id: uid(), action, detail, created_at: now() }); }
+
+async function admin(store, env, req, path, body) {
+  const m = req.method;
+  if (path === '/admin/courses' && m === 'GET') {
+    const [courses, enrolls, lessons] = await Promise.all([store.list('courses'), store.list('enrollments'), store.list('lessons')]);
+    return courses.sort((a, b) => a.sort - b.sort || (a.created_at < b.created_at ? 1 : -1)).map((c) => ({
+      ...c, students: enrolls.filter((e) => e.course_id === c.id && isActive(e)).length,
+      lessons: lessons.filter((l) => l.course_id === c.id).sort((a, b) => a.sort - b.sort)
+    }));
+  }
+  if (path === '/admin/courses' && m === 'POST') {
+    if (!body.title) bad(400, '강좌 이름을 넣어 주세요');
+    const row = { id: uid(), title: body.title, summary: body.summary || '', thumb: body.thumb || '', product_no: body.product_no ? +body.product_no : null, days: body.days ? +body.days : null, published: !!body.published, sort: +body.sort || 0, created_at: now() };
+    await log(store, 'course.create', { id: row.id, title: row.title });
+    return store.insert('courses', row);
+  }
+  let mm;
+  if ((mm = path.match(/^\/admin\/courses\/([\w-]+)$/)) && m === 'PATCH') {
+    const patch = pick(body, ['title', 'summary', 'thumb', 'product_no', 'days', 'published', 'sort']);
+    if ('product_no' in patch) patch.product_no = patch.product_no ? +patch.product_no : null;
+    if ('days' in patch) patch.days = patch.days ? +patch.days : null;
+    await log(store, 'course.update', { id: mm[1], patch });
+    return (await store.update('courses', { id: mm[1] }, patch))[0] || bad(404, '강좌가 없어요');
+  }
+  if ((mm = path.match(/^\/admin\/courses\/([\w-]+)\/lessons$/)) && m === 'POST') {
+    if (!body.title) bad(400, '레슨 이름을 넣어 주세요');
+    const sib = await store.list('lessons', { course_id: mm[1] });
+    return store.insert('lessons', { id: uid(), course_id: mm[1], sort: body.sort != null ? +body.sort : sib.length + 1, title: body.title, summary: body.summary || '', vimeo_id: vimeoId(body.vimeo), duration: +body.duration || 0, published: body.published !== false, preview: !!body.preview, created_at: now() });
+  }
+  if ((mm = path.match(/^\/admin\/lessons\/([\w-]+)$/)) && m === 'PATCH') {
+    const patch = pick(body, ['title', 'summary', 'sort', 'duration', 'published', 'preview']);
+    if (body.vimeo !== undefined) patch.vimeo_id = vimeoId(body.vimeo);
+    return (await store.update('lessons', { id: mm[1] }, patch))[0] || bad(404, '레슨이 없어요');
+  }
+  if (path === '/admin/enrollments' && m === 'GET') {
+    const courseId = new URL(req.url).searchParams.get('course');
+    const [enrolls, members, lessons, prog] = await Promise.all([store.list('enrollments', courseId ? { course_id: courseId } : {}), store.list('members'), store.list('lessons', courseId ? { course_id: courseId } : {}), store.list('progress')]);
+    const mmap = Object.fromEntries(members.map((x) => [x.code, x]));
+    return enrolls.sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).map((e) => {
+      const ls = lessons.filter((l) => l.course_id === e.course_id && l.published);
+      const mine = prog.filter((p) => p.member_code === e.member_code && ls.some((l) => l.id === p.lesson_id));
+      const last = mine.map((p) => p.updated_at).sort().pop() || null;
+      return { ...e, live: isActive(e), member: mmap[e.member_code] || { code: e.member_code }, percent: ls.length ? Math.round(mine.filter((p) => p.done).length / ls.length * 100) : 0, lastSeen: last };
+    });
+  }
+  if (path === '/admin/enrollments' && m === 'POST') { // 손으로 수강 등록
+    const course = await store.get('courses', { id: body.course_id }) || bad(404, '강좌가 없어요');
+    let member = body.member_code ? await store.get('members', { code: body.member_code }) : null;
+    if (!member && body.email) member = (await store.list('members', { email: body.email }))[0];
+    if (!member && body.member_code) member = await store.insert('members', { code: body.member_code, name: body.name || null, email: body.email || null, phone: null, created_at: now() });
+    if (!member) bad(400, '회원을 찾지 못했어요. 회원 코드를 넣어 주세요');
+    if (await activeEnroll(store, member.code, course.id)) bad(409, '이미 수강 중이에요');
+    const days = body.days != null && body.days !== '' ? +body.days : course.days;
+    await log(store, 'enroll.manual', { member: member.code, course: course.id, reason: body.reason || '' });
+    return store.insert('enrollments', { id: uid(), member_code: member.code, course_id: course.id, status: 'active', starts_at: now(), ends_at: days ? new Date(Date.now() + days * 864e5).toISOString() : null, order_no: body.order_no || null, source: 'manual', created_at: now() });
+  }
+  if ((mm = path.match(/^\/admin\/enrollments\/([\w-]+)$/)) && m === 'PATCH') {
+    if (!['active', 'canceled', 'expired'].includes(body.status)) bad(400, '상태 값이 올바르지 않아요');
+    await log(store, 'enroll.status', { id: mm[1], status: body.status, reason: body.reason || '' });
+    return (await store.update('enrollments', { id: mm[1] }, pick(body, ['status', 'ends_at'])))[0] || bad(404, '수강 기록이 없어요');
+  }
+  if (path === '/admin/members' && m === 'GET') {
+    const q = (new URL(req.url).searchParams.get('q') || '').toLowerCase();
+    return (await store.list('members')).filter((x) => !q || [x.code, x.name, x.email, x.phone].some((v) => String(v || '').toLowerCase().includes(q))).slice(0, 50);
+  }
+  if (path === '/admin/comments' && m === 'GET') {
+    const [cs, ls, ms] = await Promise.all([store.list('comments'), store.list('lessons'), store.list('members')]);
+    return cs.sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 200).map((c) => ({ ...c, lesson: (ls.find((l) => l.id === c.lesson_id) || {}).title, name: (ms.find((x) => x.code === c.member_code) || {}).name }));
+  }
+  if ((mm = path.match(/^\/admin\/comments\/([\w-]+)$/)) && m === 'PATCH') return (await store.update('comments', { id: mm[1] }, pick(body, ['hidden', 'answer'])))[0] || bad(404, '글이 없어요');
+  if (path === '/admin/events' && m === 'GET') return (await store.list('order_events')).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 100);
+  bad(404, '없는 주소예요');
+}
+
+// ── 들어오는 요청 ──────────────────────────────────────────
+export async function handle(req, env, store) {
+  const headers = cors(env, req);
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  try {
+    const url = new URL(req.url);
+    const path = url.pathname.replace(/^.*?(?=\/(auth|student|admin|webhooks|cron|health)(\/|$))/, '');
+    const body = /POST|PATCH/.test(req.method) ? await req.json().catch(() => ({})) : {};
+    const bearer = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    const out = (d, s) => json(d, s, headers);
+
+    if (path === '/health') return out({ ok: true });
+
+    // 1) 로그인 회원 확인 → 세션 토큰
+    if (path === '/auth/session' && req.method === 'POST') {
+      const code = String(body.memberCode || '');
+      if (!/^m[0-9a-zA-Z]{8,40}$/.test(code)) bad(401, '로그인이 필요해요');
+      // 아임웹 API 가 연결돼 있으면 실제 회원인지 서버가 직접 확인해요. 연결 전(시험)에는 형식만 봐요.
+      let info = null;
+      if (imweb.ready(env)) info = await imweb.getMember(env, code) || bad(401, '회원을 확인하지 못했어요');
+      await store.upsert('members', { code, name: (info && info.name) || body.name || null, email: (info && info.email) || null, phone: (info && info.phone) || null, created_at: now() }, ['code']);
+      return out({ token: await signToken(env, code), name: (info && info.name) || body.name || '' });
+    }
+
+    // 2) 아임웹 주문 웹훅 — 받은 내용은 믿지 않고, 주문 번호로 아임웹에 다시 물어봐요
+    if (path === '/webhooks/imweb' && req.method === 'POST') {
+      const ev = { id: uid(), payload: body, result: '', created_at: now() };
+      try {
+        if (!imweb.ready(env)) ev.result = '아임웹 API 미연결 — 기록만 함';
+        else {
+          const orderNo = imweb.orderNoOf(body);
+          const order = orderNo && await imweb.getOrder(env, orderNo);
+          if (!order) ev.result = '주문 조회 실패';
+          else if (order.paid && !order.canceled) ev.result = (await enrollByOrder(store, order)).join(' / ');
+          else if (order.canceled) ev.result = await cancelByOrder(store, order.orderNo);
+          else ev.result = '결제 전 주문 — 건너뜀';
+        }
+      } catch (e) { ev.result = '오류: ' + e.message; }
+      await store.insert('order_events', ev);
+      return out({ ok: true });
+    }
+
+    // 3) 정기 점검(5분마다 호출): 빠진 주문 채우기 + 기간 끝난 수강 닫기
+    if (path === '/cron/sync' && req.method === 'POST') {
+      if (!env.CRON_SECRET || bearer !== env.CRON_SECRET) bad(401, '권한이 없어요');
+      const res = { expired: 0, orders: [] };
+      for (const e of await store.list('enrollments', { status: 'active' })) {
+        if (e.ends_at && e.ends_at <= now()) { await store.update('enrollments', { id: e.id }, { status: 'expired' }); res.expired++; }
+      }
+      if (imweb.ready(env)) for (const order of await imweb.recentOrders(env)) {
+        if (order.canceled) res.orders.push(order.orderNo + ': ' + await cancelByOrder(store, order.orderNo));
+        else if (order.paid) res.orders.push(order.orderNo + ': ' + (await enrollByOrder(store, order)).join(' / '));
+      }
+      return out(res);
+    }
+
+    // 4) 관리자
+    if (path.startsWith('/admin/')) {
+      if (!env.ADMIN_TOKEN || bearer !== env.ADMIN_TOKEN) bad(401, '관리자 로그인이 필요해요');
+      return out(await admin(store, env, req, path, body));
+    }
+
+    // 5) 수강생
+    if (path.startsWith('/student/')) {
+      const code = await readToken(env, bearer);
+      if (!code) bad(401, '로그인이 필요해요');
+      let mm;
+      if (path === '/student/courses' || path === '/student/me/courses') {
+        const courses = (await store.list('courses')).filter((c) => c.published).sort((a, b) => a.sort - b.sort);
+        const enrolls = await store.list('enrollments');
+        const views = [];
+        for (const c of courses) {
+          const v = await courseView(store, c, code);
+          v.students = enrolls.filter((e) => e.course_id === c.id && isActive(e)).length;
+          delete v.lessons;
+          views.push(v);
+        }
+        return out(path === '/student/courses' ? views : views.filter((v) => v.enrolled));
+      }
+      if ((mm = path.match(/^\/student\/courses\/([\w-]+)$/))) {
+        const c = await store.get('courses', { id: mm[1] });
+        if (!c || !c.published) bad(404, '강좌를 찾지 못했어요');
+        return out(await courseView(store, c, code));
+      }
+      if ((mm = path.match(/^\/student\/lessons\/([\w-]+)$/))) {
+        const l = await store.get('lessons', { id: mm[1] });
+        if (!l || !l.published) bad(404, '레슨을 찾지 못했어요');
+        const c = await store.get('courses', { id: l.course_id });
+        if (!l.preview && !(await activeEnroll(store, code, l.course_id))) bad(403, '수강 등록이 필요합니다', { locked: true, productNo: c && c.product_no, courseTitle: c && c.title });
+        const p = await store.get('progress', { member_code: code, lesson_id: l.id });
+        return out({ ...lessonPublic(l, p), courseId: l.course_id, courseTitle: c.title, vimeoId: l.vimeo_id, watched: p ? p.watched : 0 });
+      }
+      if (path === '/student/progress' && req.method === 'POST') {
+        const l = await store.get('lessons', { id: body.lessonId }) || bad(404, '레슨을 찾지 못했어요');
+        if (!l.preview && !(await activeEnroll(store, code, l.course_id))) bad(403, '수강 등록이 필요합니다');
+        const dur = l.duration || Math.round(+body.duration || 0);
+        if (!l.duration && dur) await store.update('lessons', { id: l.id }, { duration: dur }); // 길이를 안 적은 레슨은 플레이어가 알려 준 값으로 채워요
+        const old = await store.get('progress', { member_code: code, lesson_id: l.id });
+        const watched = Math.max(old ? old.watched : 0, Math.min(Math.round(+body.watched || 0), dur || 1e9));
+        // 완료 = 실제 본 시간이 전체의 90% 이상 (건너뛰기만으로는 완료가 안 돼요)
+        const done = !!(old && old.done) || (dur > 0 && watched >= dur * 0.9);
+        const row = { member_code: code, lesson_id: l.id, position: Math.max(0, Math.round(+body.position || 0)), watched, done, done_at: done ? ((old && old.done_at) || now()) : null, updated_at: now() };
+        await store.upsert('progress', row, ['member_code', 'lesson_id']);
+        return out({ done, watched });
+      }
+      if ((mm = path.match(/^\/student\/lessons\/([\w-]+)\/comments$/))) {
+        const l = await store.get('lessons', { id: mm[1] }) || bad(404, '레슨을 찾지 못했어요');
+        if (req.method === 'POST') {
+          if (!(await activeEnroll(store, code, l.course_id))) bad(403, '수강 등록이 필요합니다');
+          const text = String(body.body || '').trim().slice(0, 1000);
+          if (!text) bad(400, '내용을 적어 주세요');
+          await store.insert('comments', { id: uid(), lesson_id: l.id, member_code: code, kind: body.kind === 'qa' ? 'qa' : 'comment', body: text, answer: null, hidden: false, created_at: now() });
+        }
+        const [cs, ms] = await Promise.all([store.list('comments', { lesson_id: l.id }), store.list('members')]);
+        const nm = Object.fromEntries(ms.map((x) => [x.code, x.name]));
+        return out(cs.filter((c) => !c.hidden).sort((a, b) => (a.created_at > b.created_at ? 1 : -1)).map((c) => ({ id: c.id, kind: c.kind, body: c.body, answer: c.answer, at: c.created_at, mine: c.member_code === code, name: maskName(nm[c.member_code]) })));
+      }
+      if (path === '/student/qna') { // 내 Q&A
+        const [cs, ls] = await Promise.all([store.list('comments', { member_code: code, kind: 'qa' }), store.list('lessons')]);
+        return out(cs.filter((c) => !c.hidden).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).map((c) => { const l = ls.find((x) => x.id === c.lesson_id) || {}; return { id: c.id, body: c.body, answer: c.answer, at: c.created_at, lessonId: c.lesson_id, courseId: l.course_id, lesson: l.title }; }));
+      }
+      if (path === '/student/certificates') { // 모든 레슨을 마친 강좌
+        const me = await store.get('members', { code });
+        const res = [];
+        for (const c of (await store.list('courses')).filter((x) => x.published)) {
+          const v = await courseView(store, c, code);
+          if (v.lessonCount && v.doneCount === v.lessonCount) {
+            const prog = await store.list('progress', { member_code: code });
+            const at = prog.filter((p) => v.lessons.some((l) => l.id === p.lesson_id)).map((p) => p.done_at).sort().pop();
+            res.push({ courseId: c.id, title: c.title, doneAt: at, name: (me && me.name) || '' });
+          }
+        }
+        return out(res);
+      }
+    }
+    bad(404, '없는 주소예요');
+  } catch (e) {
+    if (e instanceof Err) return json({ error: e.message, ...e.extra }, e.status, headers);
+    console.error(e);
+    return json({ error: '서버 오류가 났어요' }, 500, headers);
+  }
+}
+// 댓글에 보이는 이름은 가운데를 가려요(김*호)
+function maskName(n) { n = String(n || '수강생'); return n.length < 2 ? n : n[0] + '*'.repeat(Math.max(1, n.length - 2)) + (n.length > 2 ? n[n.length - 1] : ''); }

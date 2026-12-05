@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>시니어퓨처 강의실 관리</title>
+<style>
+:root{--o:#ff6f0f;--ot:#c94400;--t:#212124;--t2:#555d6d;--line:#eaebee;--bg:#f2f3f6;--tint:#fff5f0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:16px/1.6 "Pretendard Variable",Pretendard,-apple-system,"Noto Sans KR",sans-serif}
+header{display:flex;align-items:center;gap:24px;padding:0 24px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{min-height:56px;padding:0 14px;border:0;border-bottom:2px solid transparent;background:none;font:inherit;color:var(--t2);cursor:pointer;white-space:nowrap}
+nav button[aria-current]{color:var(--t);font-weight:700;border-bottom-color:var(--t)}
+main{max-width:1080px;margin:0 auto;padding:24px 16px 80px}
+.card{background:#fff;border-radius:12px;padding:20px;margin-bottom:16px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h2{font-size:22px;margin:0}h3{font-size:18px;margin:0 0 12px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:12px 10px;text-align:left;border-top:1px solid var(--line);vertical-align:middle}
+th{font-weight:400;color:var(--t2);border-top:0;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:0;border-radius:8px;background:var(--bg);color:var(--t);font:700 15px inherit;cursor:pointer}
+.btn.main{background:var(--o);color:#fff}.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.chip{display:inline-block;padding:2px 10px;border-radius:6px;font-size:13px;font-weight:700;background:var(--bg);color:var(--t2)}
+.chip.on{background:#e6f6ee;color:#0a7a4b}.chip.off{background:#fdecec;color:#b42318}
+label{display:block;font-size:14px;color:var(--t2);margin:12px 0 4px}
+input,textarea,select{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:16px inherit;color:var(--t);background:#fff}
+input[type=checkbox]{width:20px;min-height:20px;height:20px;vertical-align:-4px;margin-right:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.muted{color:var(--t2);font-size:14px}
+.msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:12px 20px;border-radius:8px;background:var(--t);color:#fff;z-index:9}
+.scroll{overflow-x:auto}
+@media(max-width:700px){.grid2{grid-template-columns:1fr}header{padding:0 12px;gap:8px}header h1{display:none}}
+</style>
+</head>
+<body>
+<header><h1>강의실 관리</h1><nav id="nav"></nav></header>
+<main id="main"></main>
+<script>
+// 설정: 주소 뒤에 ?api=서버주소 를 한 번 붙여 열면 기억해요. 관리자 암호는 이 탭을 닫으면 지워져요.
+const qs = new URLSearchParams(location.search);
+if (qs.get('api')) localStorage.setItem('sf_lms_admin_api', qs.get('api'));
+const API = (localStorage.getItem('sf_lms_admin_api') || '').replace(/\/$/, '');
+const main = document.getElementById('main'), navEl = document.getElementById('nav');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const day = (iso) => iso ? iso.slice(0, 10) : '-';
+let courses = [];
+
+function toast(t) { const d = document.createElement('div'); d.className = 'msg'; d.setAttribute('role', 'status'); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2500); }
+async function api(method, path, body) {
+  const r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (sessionStorage.getItem('sf_lms_admin') || '') }, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) { sessionStorage.removeItem('sf_lms_admin'); loginView(); throw new Error('로그인 필요'); }
+  if (!r.ok) { toast(d.error || '처리하지 못했어요'); throw new Error(d.error); }
+  return d;
+}
+function loginView() {
+  navEl.innerHTML = '';
+  main.innerHTML = `<form class="card" id="login" style="max-width:420px;margin:40px auto"><h2>관리자 로그인</h2>${API ? '' : '<p class="muted">서버 주소가 없어요. 주소 뒤에 ?api=서버주소 를 붙여 열어 주세요.</p>'}<label for="pw">관리자 암호</label><input id="pw" type="password" autocomplete="current-password" required><p style="margin-top:16px"><button class="btn main" style="width:100%">들어가기</button></p></form>`;
+  document.getElementById('login').onsubmit = (e) => { e.preventDefault(); sessionStorage.setItem('sf_lms_admin', document.getElementById('pw').value); go('courses'); };
+}
+const TABS = [['courses', '강좌 관리'], ['students', '수강생 관리'], ['posts', '댓글·Q&A'], ['events', '주문 연동 기록']];
+function go(tab, arg) {
+  navEl.innerHTML = TABS.map(([k, n]) => `<button type="button" data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${n}</button>`).join('');
+  ({ courses: coursesView, course: courseView, students: studentsView, posts: postsView, events: eventsView })[tab](arg).catch((e) => console.warn(e));
+}
+navEl.onclick = (e) => { const t = e.target.closest('[data-tab]'); if (t) go(t.dataset.tab); };
+
+// ── 강좌 관리 ──
+async function coursesView() {
+  courses = await api('GET', '/admin/courses');
+  main.innerHTML = `<div class="row" style="margin-bottom:16px"><h2>강좌 관리</h2><button class="btn main" id="new">+ 새 강좌</button></div>
+  <div class="card scroll"><table><thead><tr><th>강좌명</th><th>아임웹 상품</th><th>상태</th><th>레슨</th><th>수강생</th><th></th></tr></thead><tbody>${courses.map((c) => `<tr><td><b>${esc(c.title)}</b></td><td>${c.product_no ?? '-'}</td><td><span class="chip ${c.published ? 'on' : ''}">${c.published ? '공개' : '비공개'}</span></td><td>${c.lessons.length}개</td><td>${c.students}명</td><td><button class="btn sm" data-edit="${c.id}">편집</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">강좌가 없어요. \'새 강좌\'를 눌러 만들어 주세요.</td></tr>'}</tbody></table></div>`;
+  document.getElementById('new').onclick = async () => { const title = prompt('새 강좌 이름 (상품 이름과 같게)'); if (!title) return; const c = await api('POST', '/admin/courses', { title }); go('course', c.id); };
+  main.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => go('course', b.dataset.edit));
+}
+async function courseView(id) {
+  courses = await api('GET', '/admin/courses');
+  const c = courses.find((x) => x.id === id);
+  main.innerHTML = `<p><button class="btn sm" id="back">← 강좌 목록</button></p>
+  <form class="card" id="cf"><h3>강좌 정보</h3>
+    <label for="title">강좌 이름</label><input id="title" value="${esc(c.title)}" required>
+    <label for="summary">강좌 소개 (1~2줄)</label><textarea id="summary" rows="2">${esc(c.summary)}</textarea>
+    <label for="thumb">썸네일 그림 주소 (16:9, 상품 대표 이미지)</label><input id="thumb" value="${esc(c.thumb)}" placeholder="https://">
+    <div class="grid2"><div><label for="product_no">아임웹 상품 번호 (결제하면 자동 등록)</label><input id="product_no" inputmode="numeric" value="${c.product_no ?? ''}"></div>
+    <div><label for="days">수강 기간(일) — 비우면 제한 없음</label><input id="days" inputmode="numeric" value="${c.days ?? ''}"></div></div>
+    <p style="margin:16px 0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="published" ${c.published ? 'checked' : ''}>손님에게 공개</label></p>
+    <button class="btn main">강좌 정보 저장</button></form>
+  <div class="card"><div class="row"><h3 style="margin:0">레슨 (${c.lessons.length})</h3><button class="btn" id="addl">+ 레슨 추가</button></div>
+    <p class="muted">Vimeo 영상 주소를 그대로 붙여 넣으면 돼요. 길이를 비워 두면 처음 재생될 때 자동으로 채워져요.</p>
+    <div class="scroll"><table><thead><tr><th style="width:70px">순서</th><th>레슨 이름 · 소개</th><th style="width:220px">Vimeo 주소·번호</th><th>공개</th><th></th></tr></thead><tbody>${c.lessons.map((l) => `<tr data-l="${l.id}"><td><input data-f="sort" inputmode="numeric" value="${l.sort}" aria-label="순서"></td><td><input data-f="title" value="${esc(l.title)}" aria-label="레슨 이름"><input data-f="summary" value="${esc(l.summary)}" placeholder="레슨 소개" aria-label="레슨 소개" style="margin-top:6px"></td><td><input data-f="vimeo" value="${esc(l.vimeo_id)}" aria-label="Vimeo 주소"><span class="muted">${l.duration ? Math.round(l.duration / 60) + '분' : '길이 미확인'}</span></td><td><input type="checkbox" data-f="published" ${l.published ? 'checked' : ''} aria-label="공개"></td><td><button class="btn sm" data-save>저장</button></td></tr>`).join('')}</tbody></table></div></div>`;
+  document.getElementById('back').onclick = () => go('courses');
+  document.getElementById('cf').onsubmit = async (e) => { e.preventDefault(); const v = (k) => document.getElementById(k).value; await api('PATCH', '/admin/courses/' + id, { title: v('title'), summary: v('summary'), thumb: v('thumb'), product_no: v('product_no'), days: v('days'), published: document.getElementById('published').checked }); toast('저장했어요'); };
+  document.getElementById('addl').onclick = async () => { const title = prompt('레슨 이름 (예: 1강. ○○○)'); if (!title) return; const vimeo = prompt('Vimeo 영상 주소 (나중에 넣어도 돼요)') || ''; await api('POST', '/admin/courses/' + id + '/lessons', { title, vimeo }); go('course', id); };
+  main.querySelectorAll('[data-save]').forEach((b) => b.onclick = async () => { const tr = b.closest('tr'), f = (k) => tr.querySelector(`[data-f=${k}]`); await api('PATCH', '/admin/lessons/' + tr.dataset.l, { sort: +f('sort').value || 0, title: f('title').value, summary: f('summary').value, vimeo: f('vimeo').value, published: f('published').checked }); toast('저장했어요'); go('course', id); });
+}
+
+// ── 수강생 관리 ──
+async function studentsView(courseId) {
+  if (!courses.length) courses = await api('GET', '/admin/courses');
+  courseId = courseId || (courses[0] && courses[0].id);
+  const list = courseId ? await api('GET', '/admin/enrollments?course=' + courseId) : [];
+  main.innerHTML = `<div class="row" style="margin-bottom:16px"><h2>수강생 관리</h2><select id="cs" style="max-width:420px" aria-label="강좌 고르기">${courses.map((c) => `<option value="${c.id}" ${c.id === courseId ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select></div>
+  <form class="card" id="ef"><h3>손으로 수강 등록</h3><div class="grid2"><div><label for="mq">회원 코드 또는 이메일</label><input id="mq" required placeholder="m2026… 또는 이메일"></div><div><label for="reason">이유 (기록용)</label><input id="reason" placeholder="예: 무통장 입금 확인"></div></div><p style="margin-top:16px"><button class="btn main">수강 등록</button></p></form>
+  <div class="card scroll"><table><thead><tr><th>이름</th><th>이메일</th><th>상태</th><th>진도</th><th>마지막 학습</th><th>기간</th><th>등록</th><th></th></tr></thead><tbody>${list.map((e) => `<tr><td>${esc(e.member.name || '-')}</td><td>${esc(e.member.email || e.member.code)}</td><td><span class="chip ${e.live ? 'on' : 'off'}">${e.live ? '수강 중' : e.status === 'canceled' ? '취소' : '만료'}</span></td><td>${e.percent}%</td><td>${day(e.lastSeen)}</td><td>${e.ends_at ? '~' + day(e.ends_at) : '제한 없음'}</td><td>${e.source === 'manual' ? '수동' : '주문 ' + esc(e.order_no || '')}</td><td>${e.live ? `<button class="btn sm" data-off="${e.id}">제외</button>` : `<button class="btn sm" data-on="${e.id}">다시 등록</button>`}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">수강생이 없어요.</td></tr>'}</tbody></table></div>`;
+  document.getElementById('cs').onchange = (e) => go('students', e.target.value);
+  document.getElementById('ef').onsubmit = async (e) => { e.preventDefault(); const q = document.getElementById('mq').value.trim(); await api('POST', '/admin/enrollments', { course_id: courseId, [q.includes('@') ? 'email' : 'member_code']: q, reason: document.getElementById('reason').value }); toast('등록했어요'); go('students', courseId); };
+  main.querySelectorAll('[data-off]').forEach((b) => b.onclick = async () => { const reason = prompt('제외하는 이유 (기록용)'); if (reason === null) return; await api('PATCH', '/admin/enrollments/' + b.dataset.off, { status: 'canceled', reason }); go('students', courseId); });
+  main.querySelectorAll('[data-on]').forEach((b) => b.onclick = async () => { await api('PATCH', '/admin/enrollments/' + b.dataset.on, { status: 'active', ends_at: null, reason: '다시 등록' }); go('students', courseId); });
+}
+
+// ── 댓글·Q&A ──
+async function postsView() {
+  const list = await api('GET', '/admin/comments');
+  main.innerHTML = `<h2 style="margin-bottom:16px">댓글·Q&A</h2><div class="card scroll"><table><thead><tr><th>날짜</th><th>종류</th><th>레슨</th><th>글</th><th>답변</th><th></th></tr></thead><tbody>${list.map((c) => `<tr><td>${day(c.created_at)}</td><td>${c.kind === 'qa' ? 'Q&A' : '댓글'}</td><td>${esc(c.lesson || '')}</td><td>${esc(c.name || '')}: ${esc(c.body)}${c.hidden ? ' <span class="chip off">숨김</span>' : ''}</td><td>${esc(c.answer || '')}</td><td style="white-space:nowrap">${c.kind === 'qa' ? `<button class="btn sm" data-ans="${c.id}">답변</button> ` : ''}<button class="btn sm" data-hide="${c.id}" data-v="${c.hidden ? 0 : 1}">${c.hidden ? '보이기' : '숨기기'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">글이 없어요.</td></tr>'}</tbody></table></div>`;
+  main.querySelectorAll('[data-ans]').forEach((b) => b.onclick = async () => { const answer = prompt('답변을 적어 주세요'); if (!answer) return; await api('PATCH', '/admin/comments/' + b.dataset.ans, { answer }); go('posts'); });
+  main.querySelectorAll('[data-hide]').forEach((b) => b.onclick = async () => { await api('PATCH', '/admin/comments/' + b.dataset.hide, { hidden: b.dataset.v === '1' }); go('posts'); });
+}
+// ── 주문 연동 기록 ──
+async function eventsView() {
+  const list = await api('GET', '/admin/events');
+  main.innerHTML = `<h2 style="margin-bottom:16px">주문 연동 기록</h2><p class="muted">아임웹에서 온 결제·취소 알림과 처리 결과예요. '오류'나 '조회 실패'가 있으면 수강생 관리에서 손으로 등록해 주세요.</p><div class="card scroll"><table><thead><tr><th>시각</th><th>주문 번호</th><th>처리 결과</th></tr></thead><tbody>${list.map((e) => `<tr><td>${esc(e.created_at.replace('T', ' ').slice(0, 16))}</td><td>${esc((e.payload && (e.payload.orderNo || (e.payload.data && e.payload.data.orderNo))) || '-')}</td><td>${esc(e.result)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">기록이 없어요.</td></tr>'}</tbody></table></div>`;
+}
+sessionStorage.getItem('sf_lms_admin') && API ? go('courses') : loginView();
+</script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+-- 시니어퓨처 자체 강의실(LMS) DB 표 — Supabase(Postgres) SQL 편집기에 그대로 붙여 넣어요.
+-- 모든 표는 서버(Edge Function, service_role 키)만 읽고 써요. 브라우저가 직접 못 보게 RLS 를 켜고 정책은 두지 않아요.
+
+create table if not exists members (
+  code text primary key,            -- 아임웹 회원 코드
+  name text, email text, phone text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists courses (
+  id uuid primary key,
+  title text not null,
+  summary text not null default '',
+  thumb text not null default '',   -- 썸네일 주소(16:9)
+  product_no int,                   -- 연결된 아임웹 상품 번호 (상품 1개 = 강좌 1개)
+  days int,                         -- 수강 기간(일). 비우면 기간 제한 없음
+  published boolean not null default false,
+  sort int not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists courses_product on courses(product_no);
+
+create table if not exists lessons (
+  id uuid primary key,
+  course_id uuid not null references courses(id),
+  sort int not null default 0,
+  title text not null,
+  summary text not null default '',
+  vimeo_id text not null default '',
+  duration int not null default 0,  -- 초
+  published boolean not null default true,
+  preview boolean not null default false,  -- 수강 전에도 볼 수 있는 맛보기
+  created_at timestamptz not null default now()
+);
+create index if not exists lessons_course on lessons(course_id, sort);
+
+create table if not exists enrollments (
+  id uuid primary key,
+  member_code text not null references members(code),
+  course_id uuid not null references courses(id),
+  status text not null default 'active',   -- active | canceled | expired
+  starts_at timestamptz not null default now(),
+  ends_at timestamptz,
+  order_no text,
+  source text not null default 'order',    -- order | manual
+  created_at timestamptz not null default now()
+);
+create index if not exists enroll_member on enrollments(member_code);
+create index if not exists enroll_course on enrollments(course_id);
+create index if not exists enroll_order on enrollments(order_no);
+
+create table if not exists progress (
+  member_code text not null references members(code),
+  lesson_id uuid not null references lessons(id),
+  position int not null default 0,   -- 마지막 위치(초)
+  watched int not null default 0,    -- 실제 본 시간(초)
+  done boolean not null default false,
+  done_at timestamptz,
+  updated_at timestamptz not null default now(),
+  primary key (member_code, lesson_id)
+);
+
+create table if not exists comments (
+  id uuid primary key,
+  lesson_id uuid not null references lessons(id),
+  member_code text not null references members(code),
+  kind text not null default 'comment',    -- comment | qa
+  body text not null,
+  answer text,                              -- Q&A 답변(관리자)
+  hidden boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists comments_lesson on comments(lesson_id, created_at);
+
+create table if not exists order_events (
+  id uuid primary key,
+  payload jsonb not null,
+  result text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists admin_log (
+  id uuid primary key,
+  action text not null,
+  detail jsonb,
+  created_at timestamptz not null default now()
+);
+
+alter table members enable row level security;
+alter table courses enable row level security;
+alter table lessons enable row level security;
+alter table enrollments enable row level security;
+alter table progress enable row level security;
+alter table comments enable row level security;
+alter table order_events enable row level security;
+alter table admin_log enable row level security;

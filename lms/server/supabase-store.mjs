@@ -1,0 +1,27 @@
+// 운영 DB(Supabase PostgREST). ⚠ 미검증: Supabase 프로젝트를 만든 뒤 실제로 돌려 봐야 해요.
+// env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (서버 환경 변수에만 — 저장소·브라우저에 넣지 않아요)
+export function supabaseStore(env) {
+  const base = env.SUPABASE_URL + '/rest/v1/';
+  const h = { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY, 'content-type': 'application/json' };
+  const qs = (where) => Object.keys(where || {}).map((k) => k + '=eq.' + encodeURIComponent(where[k])).join('&');
+  async function call(method, path, body, prefer) {
+    const r = await fetch(base + path, { method, headers: prefer ? { ...h, prefer } : h, body: body ? JSON.stringify(body) : undefined });
+    if (!r.ok) throw new Error('DB ' + r.status + ' ' + (await r.text()).slice(0, 200));
+    return r.status === 204 ? [] : r.json();
+  }
+  return {
+    list: (table, where) => call('GET', table + '?' + qs(where)),
+    get: async (table, where) => (await call('GET', table + '?' + qs(where) + '&limit=1'))[0] || null,
+    insert: async (table, row) => (await call('POST', table, row, 'return=representation'))[0],
+    update: (table, where, patch) => call('PATCH', table + '?' + qs(where), patch, 'return=representation'),
+    // memory-store 와 같게: 있으면 고치되 null 로 기존 값을 지우지 않고 created_at 은 그대로
+    async upsert(table, row, keys) {
+      const where = Object.fromEntries(keys.map((k) => [k, row[k]]));
+      const old = await this.get(table, where);
+      if (!old) return this.insert(table, row);
+      const patch = {};
+      for (const k of Object.keys(row)) if (k !== 'created_at' && !keys.includes(k) && (row[k] !== null || old[k] == null)) patch[k] = row[k];
+      return Object.keys(patch).length ? (await this.update(table, where, patch))[0] : old;
+    }
+  };
+}

@@ -1,0 +1,35 @@
+// 시험용 서버: node lms/dev/dev-server.mjs  →  http://localhost:4610/ (강의실) · /admin/ (관리자, 암호 dev-admin)
+// 서버 본체(app.mjs)를 메모리 DB 로 돌리고, 화면 파일을 같이 내줘요. 운영에는 쓰지 않아요.
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { handle } from '../server/app.mjs';
+import { memoryStore } from '../server/memory-store.mjs';
+import { ENV, MEMBER, seed } from './seed.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const store = memoryStore(seed());
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+// 아임웹 /learn-run 화면 흉내: 로그인 회원 코드가 적힌 스크립트 + 런런 자리(#learnrun-app)
+const PAGE = (guest) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>강의실 시험</title>
+<link rel="stylesheet" href="/web/sf-lms.css"><style>body{margin:0;font-family:sans-serif}.hd{height:64px;border-bottom:1px solid #eee;display:flex;align-items:center;padding:0 20px;font-weight:700}</style></head>
+<body><div class="hd">시니어퓨처 (시험 화면)</div>
+<script>var SITE = { siteCode: 'S0000', memberCode: "${guest ? '' : MEMBER}" };</script>
+<div id="learnrun-app" data-site-code="S0000">런런 자리</div>
+<script>window.SF_LMS = { api: '/api' };</script><script src="/web/sf-lms.js"></script></body></html>`;
+
+http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost:4610');
+    if (url.pathname.startsWith('/api/')) {
+      const chunks = []; for await (const c of req) chunks.push(c);
+      const r = await handle(new Request(url, { method: req.method, headers: req.headers, body: chunks.length ? Buffer.concat(chunks) : undefined }), ENV, store);
+      res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(await r.text()); return;
+    }
+    if (url.pathname === '/' || url.pathname === '/guest') { res.writeHead(200, { 'content-type': TYPES['.html'] }); res.end(PAGE(url.pathname === '/guest')); return; }
+    const file = path.join(root, url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname);
+    if (!file.startsWith(root)) throw new Error('bad path');
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }); res.end(await readFile(file));
+  } catch (e) { if (e.code !== 'ENOENT') console.error(req.method, req.url, e); if (!res.headersSent) res.writeHead(404); res.end('not found'); }
+}).listen(4610, () => console.log('강의실 시험 서버: http://localhost:4610/  (관리자 /admin/?api=/api , 암호 dev-admin)'));

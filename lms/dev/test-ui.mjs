@@ -1,0 +1,76 @@
+// 화면 점검: 시험 서버(dev-server.mjs)를 켠 뒤  node lms/dev/test-ui.mjs <캡처 폴더>
+// 플레이라이트 위치는 NODE_PATH 또는 저장소 node_modules.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PW_PATH || 'playwright');
+const out = process.argv[2] || '.';
+const B = 'http://localhost:4610';
+const C1 = '11111111-1111-4111-8111-111111111111', C2 = '22222222-2222-4222-8222-222222222222';
+const L = (n) => 'aaaaaaaa-aaaa-4aaa-8aaa-00000000000' + n;
+
+const b = await chromium.launch({ channel: 'chrome' });
+for (const [w, h, tag, mobile] of [[1280, 900, 'pc', false], [390, 844, 'm', true]]) {
+  const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: mobile, hasTouch: mobile });
+  const pg = await ctx.newPage();
+  const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
+  const shot = (n) => pg.screenshot({ path: path.join(out, 'lms-' + tag + '-' + n + '.png'), fullPage: true });
+  const open = async (hash, wait) => { await pg.goto(B + '/' + hash); await pg.waitForSelector(wait); };
+
+  await open('', '.lms-mycard');                                   // 첫 화면 = 내 학습
+  assert.equal(await pg.locator('#learnrun-app').isVisible(), false); // 런런 칸은 숨김
+  assert.match(await pg.locator('.lms-gnb').innerText(), /강좌목록\s*내 학습\s*내 Q&A\s*내 과제\s*내 수료증/);
+  assert.match(await pg.locator('.lms-mycard .lms-btn').innerText(), /이어보기/);
+  await shot('1-my');
+
+  await open('#/courses', '.lms-card');
+  assert.equal(await pg.locator('.lms-card').count(), 2);          // 비공개 강좌는 안 보임
+  await shot('2-courses');
+
+  await open('#/courses/' + C1, '.lms-lessons');
+  await shot('3-course');
+
+  await open('#/learn/' + C1 + '/' + L(2), '.lms-video');
+  await pg.waitForTimeout(2500);
+  assert.equal(await pg.locator('.lms-lesson.is-current').count(), 1);
+  if (mobile) { await pg.locator('.lms-sheet-open').click(); await pg.waitForTimeout(400); assert.ok(await pg.locator('.lms-side').isVisible()); await shot('4b-sheet'); await pg.locator('.lms-sheet-close').click(); }
+  await pg.locator('[data-box=comment] summary').click();
+  await pg.locator('#lms-in-comment').fill('잘 봤어요 ' + tag);
+  await pg.locator('[data-box=comment] button[type=submit]').click();
+  await pg.waitForSelector('[data-box=comment] .lms-post');
+  await shot('4-learn');
+
+  await open('#/learn/' + C2 + '/' + L(4), '.lms-locked');         // 신청 안 한 강좌 = 잠김
+  assert.match(await pg.locator('.lms-locked a.lms-btn--main').getAttribute('href'), /idx=82/);
+  await shot('5-locked');
+
+  await open('#/certificates', '.lms-empty, .lms-cert');
+  await open('#/qna', '.lms-empty, .lms-post');
+  // 가로 넘침 없음
+  assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), tag + ' 가로 넘침');
+  assert.deepEqual(errs, []);
+
+  // 로그인 안 한 손님
+  await pg.goto(B + '/guest'); await pg.waitForSelector('.lms-empty');
+  assert.match(await pg.locator('.lms-empty').innerText(), /로그인이 필요해요/);
+  await shot('6-guest');
+  await ctx.close();
+}
+
+// 관리자 화면
+const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
+const pg = await ctx.newPage();
+const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
+await pg.goto(B + '/admin/?api=/api');
+await pg.fill('#pw', 'dev-admin'); await pg.click('#login button');
+await pg.waitForSelector('table');
+await pg.screenshot({ path: path.join(out, 'lms-admin-1-courses.png'), fullPage: true });
+await pg.locator('[data-edit]').first().click(); await pg.waitForSelector('#cf');
+await pg.screenshot({ path: path.join(out, 'lms-admin-2-course.png'), fullPage: true });
+await pg.click('[data-tab=students]'); await pg.waitForSelector('#ef');
+await pg.screenshot({ path: path.join(out, 'lms-admin-3-students.png'), fullPage: true });
+await pg.click('[data-tab=posts]'); await pg.waitForSelector('h2');
+assert.deepEqual(errs, []);
+await b.close();
+console.log('✓ 화면 점검 통과');
