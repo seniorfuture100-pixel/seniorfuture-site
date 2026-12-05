@@ -87,6 +87,22 @@ await pg.click('[data-tab=courses]'); await pg.waitForSelector('[data-edit]');
 await pg.screenshot({ path: path.join(out, 'lms-admin-1-courses.png'), fullPage: true });
 await pg.locator('[data-edit]').first().click(); await pg.waitForSelector('#cf');
 await pg.screenshot({ path: path.join(out, 'lms-admin-2-course.png'), fullPage: true });
+// 런런과 같은 운영 기능: 노출 섹션 저장 → 손님 목록에 묶음 제목, 레슨 끌어서 순서 바꾸기, 설정(운영진·수료증 틀)
+await pg.fill('#section', '추천 강좌'); await pg.click('#cf button.main'); await pg.waitForSelector('.msg');
+const sp = await ctx.newPage(); await sp.goto(B + '/#/courses'); await sp.waitForSelector('.lms-sec');
+assert.match(await sp.locator('.lms-sec .lms-h2').first().innerText(), /추천 강좌/);
+await sp.screenshot({ path: path.join(out, 'lms-pc-9-sections.png'), fullPage: true }); await sp.close();
+await pg.fill('#section', ''); await pg.click('#cf button.main'); await pg.waitForSelector('.msg');
+const first = () => pg.locator('tr[data-l] [data-f=title]').first().inputValue();
+const before = await first();
+await pg.locator('tr[data-l]').nth(1).dragTo(pg.locator('tr[data-l]').nth(0), { targetPosition: { x: 20, y: 5 } });
+await pg.waitForFunction((t) => { const i = document.querySelector('tr[data-l] [data-f=title]'); return i && i.value !== t; }, before);
+await pg.locator('tr[data-l]').nth(1).dragTo(pg.locator('tr[data-l]').nth(0), { targetPosition: { x: 20, y: 5 } }); // 되돌려 놓기
+await pg.waitForFunction((t) => { const i = document.querySelector('tr[data-l] [data-f=title]'); return i && i.value === t; }, before);
+await pg.click('[data-tab=settings]'); await pg.waitForSelector('#sf');
+await pg.fill('#scode', 'm20261205testmember001'); await pg.click('#sf button'); await pg.waitForSelector('[data-del]');
+await pg.screenshot({ path: path.join(out, 'lms-admin-5-settings.png'), fullPage: true });
+await pg.click('[data-del]'); await pg.waitForFunction(() => !document.querySelector('[data-del]') && document.querySelector('#sf'));
 await pg.click('[data-tab=students]'); await pg.waitForSelector('#ef');
 await pg.screenshot({ path: path.join(out, 'lms-admin-3-students.png'), fullPage: true });
 await pg.click('[data-tab=posts]'); await pg.waitForSelector('h2');

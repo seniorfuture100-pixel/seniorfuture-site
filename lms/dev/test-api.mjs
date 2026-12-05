@@ -165,4 +165,68 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   globalThis.fetch = realFetch;
 }
 
+// ── 런런과 같은 운영 기능: 운영진 열람·답변, 승인제, 정원, 그룹 공개, 섹션, 자료 열람 기록, 과제 마감 ──
+{
+  const st = memoryStore(seed()), C3 = '33333333-3333-4333-8333-333333333333', A1 = 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001';
+  const c3 = async (method, path, body, token) => { const r = await handle(new Request('http://x' + path, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }), ENV, st); return { status: r.status, data: await r.json() }; };
+  const adm = (method, path, body) => c3(method, path, body, 'dev-admin');
+  const tk = async (code) => (await c3('POST', '/auth/session', { memberCode: code })).data.token;
+  const TA = 'm20261205staffta00001', NEW = 'm20261205newbuyer0001', me = await tk(MEMBER), ta = await tk(TA);
+  // 운영진: 조교는 맡은 강좌(C2)와 비공개 강좌(C3)를 결제 없이 보고 Q&A 에 답해요
+  assert.equal((await adm('PATCH', '/admin/config', { staff: [{ code: 'bad', role: 'ta' }] })).status, 400);
+  assert.equal((await adm('PATCH', '/admin/config', { staff: [{ code: TA, role: 'ta', courses: [C2, C3] }] })).status, 200);
+  const seenTa = (await c3('GET', '/student/courses', null, ta)).data;
+  assert.deepEqual(seenTa.map((c) => c.id).sort(), [C1, C2, C3].sort().filter((x) => x !== C1).concat(C1).sort());
+  assert.equal(seenTa.find((c) => c.id === C2).staffView, true);
+  assert.equal(seenTa.find((c) => c.id === C1).enrolled, false);                                   // 맡지 않은 강좌는 그대로 잠김
+  assert.equal((await c3('GET', '/student/lessons/' + L(1), null, ta)).status, 403);
+  assert.equal((await c3('GET', '/student/lessons/' + L(4), null, ta)).data.staff, true);
+  const q = (await c3('POST', '/student/lessons/' + L(1) + '/comments', { body: '질문이에요', kind: 'qa' }, me)).data[0];
+  assert.equal((await c3('POST', '/student/comments/' + q.id + '/answer', { answer: 'x' }, ta)).status, 403); // C1 은 맡지 않았어요
+  await adm('PATCH', '/admin/config', { staff: [{ code: TA, role: 'admin' }] });
+  assert.equal((await c3('POST', '/student/comments/' + q.id + '/answer', { answer: '답변이에요' }, ta)).status, 200);
+  assert.equal((await c3('POST', '/student/comments/' + q.id + '/answer', { answer: 'x' }, me)).status, 403);
+  assert.equal((await c3('GET', '/student/qna', null, me)).data[0].answer, '답변이에요');
+  // 승인제: 결제해도 승인 대기 → 관리자가 승인하면 그날부터 수강
+  await adm('PATCH', '/admin/courses/' + C2, { approval: true, days: 10 });
+  assert.match((await enrollByOrder(st, { orderNo: 'A1', memberCode: NEW, productNos: [82] }))[0], /승인 대기/);
+  const nw = await tk(NEW);
+  const lock = (await c3('GET', '/student/lessons/' + L(4), null, nw));
+  assert.equal(lock.status, 403); assert.equal(lock.data.pending, true);
+  const pend = (await adm('GET', '/admin/enrollments?course=' + C2)).data.find((e) => e.status === 'pending');
+  assert.equal((await adm('GET', '/admin/dashboard')).data.pendingEnrolls, 1);
+  assert.ok((await adm('PATCH', '/admin/enrollments/' + pend.id, { status: 'active', ends_at: null })).data.ends_at); // 기간은 승인한 날부터
+  assert.equal((await c3('GET', '/student/lessons/' + L(4), null, nw)).status, 200);
+  await enrollByOrder(st, { orderNo: 'A2', memberCode: 'm20261205waiting00001', productNos: [82] });
+  assert.equal(await cancelByOrder(st, 'A2'), '1건 제외');                                          // 승인 대기 중 환불도 제외돼요
+  // 정원: 찬 강좌는 승인 대기로 받아요
+  await adm('PATCH', '/admin/courses/' + C1, { capacity: 1, section: '추천 강좌', materials: [{ title: '강의안', url: 'https://example.com/a' }] });
+  assert.match((await enrollByOrder(st, { orderNo: 'A3', memberCode: NEW, productNos: [103] }))[0], /정원 초과/);
+  const v1 = (await c3('GET', '/student/courses/' + C1, null, nw)).data;
+  assert.equal(v1.full, true); assert.equal(v1.pending, true); assert.equal(v1.section, '추천 강좌');
+  // 그룹별 공개: 그 그룹 회원과 이미 수강 중인 사람에게만 보여요
+  await adm('PATCH', '/admin/courses/' + C2, { groups: ['VIP', ' '] });
+  assert.ok(!(await c3('GET', '/student/courses', null, me)).data.some((c) => c.id === C2));
+  assert.equal((await c3('GET', '/student/courses/' + C2, null, me)).status, 404);
+  assert.equal((await c3('GET', '/student/courses/' + C2, null, nw)).status, 200);                  // 수강 중
+  st.db.members.find((m) => m.code === MEMBER).groups = ['VIP'];
+  assert.ok((await c3('GET', '/student/courses', null, me)).data.some((c) => c.id === C2));
+  // 자료 열람 기록
+  assert.equal((await c3('POST', '/student/courses/' + C1 + '/materials', { title: '없는 자료' }, me)).status, 404);
+  await c3('POST', '/student/courses/' + C1 + '/materials', { title: '강의안' }, me);
+  await c3('POST', '/student/courses/' + C1 + '/materials', { title: '강의안' }, me);
+  assert.deepEqual((await adm('GET', '/admin/courses')).data.find((c) => c.id === C1).opens, [1]);
+  // 과제 종류·마감: 사진 과제는 주소가 있어야 하고, 마감 뒤 제출은 지각으로 표시
+  assert.equal((await adm('PATCH', '/admin/assignments/' + A1, { kind: 'video' })).status, 400);
+  await adm('PATCH', '/admin/assignments/' + A1, { kind: 'photo', due_at: '2026-01-01T00:00:00Z' });
+  assert.equal((await c3('POST', '/student/assignments/' + A1, { body: '사진이에요' }, me)).status, 400);
+  assert.equal((await c3('POST', '/student/assignments/' + A1, { link: 'https://example.com/p.jpg' }, me)).status, 200);
+  const task = (await c3('GET', '/student/assignments', null, me)).data[0];
+  assert.equal(task.kind, 'photo'); assert.equal(task.submission.late, true);
+  // 수료증 틀 · 상품 동기화(아임웹 연결 전에는 안내)
+  assert.equal((await adm('PATCH', '/admin/config', { cert: { title: '수료증', org: '시니어퓨처 아카데미', x: 1 } })).data.cert.org, '시니어퓨처 아카데미');
+  assert.equal((await adm('GET', '/admin/config')).data.staff[0].role, 'admin');
+  assert.equal((await adm('GET', '/admin/products')).status, 400);
+}
+
 console.log('✓ 서버 본체 점검 통과');

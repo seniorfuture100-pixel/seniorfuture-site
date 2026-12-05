@@ -97,6 +97,23 @@ alter table courses add column if not exists category text;
 -- 예약 공개: 공개로 해 두고 이 시각을 넣으면 그때부터 손님에게 보여요(비우면 바로 공개)
 alter table courses add column if not exists open_at timestamptz;
 
+-- 런런과 같은 운영 기능(12/5): 노출 섹션, 정원, 승인제, 그룹별 공개. enrollments.status 에 pending(승인 대기)이 더해져요
+alter table courses add column if not exists section text;
+alter table courses add column if not exists capacity int;
+alter table courses add column if not exists approval boolean not null default false;
+alter table courses add column if not exists groups jsonb;            -- ["그룹 이름 또는 코드", …] 비우면 모두에게
+alter table members add column if not exists groups jsonb;            -- 로그인할 때 아임웹에서 받아 둔 회원 그룹
+-- 자료를 누가 열어 봤는지(회원·자료마다 한 줄)
+create table if not exists material_opens (
+  member_code text not null references members(code),
+  course_id uuid not null references courses(id),
+  title text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (member_code, course_id, title)
+);
+alter table material_opens enable row level security;
+
 create table if not exists quiz_results (
   member_code text not null references members(code),
   course_id uuid not null references courses(id),
@@ -116,6 +133,8 @@ create table if not exists assignments (
   created_at timestamptz not null default now()
 );
 create index if not exists assignments_course on assignments(course_id, sort);
+alter table assignments add column if not exists kind text not null default 'text';   -- text 글 | link 링크 | photo 사진·파일(올린 주소)
+alter table assignments add column if not exists due_at timestamptz;                  -- 마감(지나서 내면 지각 표시)
 
 create table if not exists submissions (
   assignment_id uuid not null references assignments(id),
@@ -128,6 +147,7 @@ create table if not exists submissions (
   updated_at timestamptz not null default now(),
   primary key (assignment_id, member_code)
 );
+alter table submissions add column if not exists late boolean not null default false;
 
 -- 서버 설정·아임웹 토큰(갱신할 때마다 바뀌어 DB 에 둬요). 브라우저에서는 못 읽어요.
 create table if not exists settings (

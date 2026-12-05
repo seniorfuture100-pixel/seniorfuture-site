@@ -8,6 +8,7 @@
 
 const BASE = (env) => env.IMWEB_API_BASE || 'https://openapi.imweb.me';
 // site-info 는 아임웹이 write 를 필수로 요구해요(실제 응답 오류 30156, 12/5 확인). 우리는 읽기만 해요.
+// 상품 동기화(상품 목록에서 고르기)를 쓰려면 개발자센터 앱 권한에 product:read 를 넣고, 서버 환경 변수 IMWEB_SCOPE 에 아래 값 + ' product:read' 를 적은 뒤 [다시 연결]해요.
 const SCOPE = 'site-info:write member-info:read order:read';
 const conf = async (store) => { const r = await store.get('settings', { key: 'imweb' }); return r ? r.value : null; };
 const save = (store, value) => store.upsert('settings', { key: 'imweb', value, updated_at: new Date().toISOString() }, ['key']);
@@ -15,7 +16,7 @@ const save = (store, value) => store.upsert('settings', { key: 'imweb', value, u
 export const configured = (env) => !!(env.IMWEB_CLIENT_ID && env.IMWEB_CLIENT_SECRET);
 export async function status(env, store) { const c = await conf(store); return { configured: configured(env), connected: !!(c && c.refreshToken), refreshedAt: c && c.at ? new Date(c.at).toISOString() : null }; }
 export async function ready(env, store) { return configured(env) && !!((await conf(store)) || {}).refreshToken; }
-export const authorizeUrl = (env, state) => BASE(env) + '/oauth2/authorize?' + new URLSearchParams({ responseType: 'code', clientId: env.IMWEB_CLIENT_ID, redirectUri: env.IMWEB_REDIRECT_URI, scope: SCOPE, siteCode: env.IMWEB_SITE_CODE || '', state });
+export const authorizeUrl = (env, state) => BASE(env) + '/oauth2/authorize?' + new URLSearchParams({ responseType: 'code', clientId: env.IMWEB_CLIENT_ID, redirectUri: env.IMWEB_REDIRECT_URI, scope: env.IMWEB_SCOPE || SCOPE, siteCode: env.IMWEB_SITE_CODE || '', state });
 
 async function token(env, store, body) {
   const r = await fetch(BASE(env) + '/oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ clientId: env.IMWEB_CLIENT_ID, clientSecret: env.IMWEB_CLIENT_SECRET, ...body }) });
@@ -56,7 +57,20 @@ async function unit(env, store) {
 export async function getMember(env, store, code) {
   const d = await call(env, store, '/member-info/members?' + new URLSearchParams({ page: 1, limit: 1, unitCode: await unit(env, store), memberCode: code }));
   const m = d && (d.list || [])[0];
-  return m && m.memberCode === code ? { name: m.name || '', email: m.email || '', phone: m.callnum || '' } : null;
+  // ⚠ group 항목의 모양은 문서에 자세히 없어요(실제 응답으로 확인 필요) → 글자·객체 둘 다 받아 그룹 이름·코드를 모아요
+  const groups = [].concat(m && m.group || []).reduce((a, g) => a.concat(typeof g === 'string' ? [g] : [g && g.title, g && g.siteGroupCode]), []).filter(Boolean).map(String);
+  return m && m.memberCode === code ? { name: m.name || '', email: m.email || '', phone: m.callnum || '', groups } : null;
+}
+// 상품 목록(상품 동기화). 권한(product:read)이 없으면 null. ⚠ 목록 항목 이름(prodNo·name·prodStatus)은 실제 응답으로 확인 필요
+export async function products(env, store) {
+  const out = [], unitCode = await unit(env, store);
+  for (let page = 1; page <= 5; page++) {
+    const d = await call(env, store, '/products?' + new URLSearchParams({ page, limit: 100, unitCode }));
+    if (!d) return page === 1 ? null : out;
+    out.push(...(d.list || []).map((x) => ({ no: +(x.prodNo || x.no) || 0, name: String(x.name || x.prodName || ''), status: String(x.prodStatus || '') })).filter((x) => x.no));
+    if (page >= (d.totalPage || 1)) break;
+  }
+  return out;
 }
 
 const DEAD = /^(CANCEL_COMPLETE|RETURN_COMPLETE)$/;
