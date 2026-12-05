@@ -81,7 +81,9 @@ const pg = await ctx.newPage();
 const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
 await pg.goto(B + '/admin/?api=/api');
 await pg.fill('#pw', 'dev-admin'); await pg.click('#login button');
-await pg.waitForSelector('table');
+await pg.waitForSelector('#single');                                // 첫 화면 = 대시보드
+await pg.screenshot({ path: path.join(out, 'lms-admin-0-dash.png'), fullPage: true });
+await pg.click('[data-tab=courses]'); await pg.waitForSelector('[data-edit]');
 await pg.screenshot({ path: path.join(out, 'lms-admin-1-courses.png'), fullPage: true });
 await pg.locator('[data-edit]').first().click(); await pg.waitForSelector('#cf');
 await pg.screenshot({ path: path.join(out, 'lms-admin-2-course.png'), fullPage: true });

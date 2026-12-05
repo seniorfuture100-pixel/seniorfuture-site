@@ -5,7 +5,7 @@
 | 폴더 | 내용 |
 |---|---|
 | `web/` | 손님 강의실 화면 `sf-lms.js`·`sf-lms.css` (옛 브라우저용 ES5). `/learn-run` 에서만 불러와요 |
-| `admin/` | 관리자 화면 `index.html` (강좌·레슨·수강생·댓글·주문 연동 기록) |
+| `admin/` | 관리자 화면 `index.html` (대시보드·강좌·레슨·강의 자료·수강생·댓글·과제·주문 연동 기록, 동시 재생 제한 켜고 끄기) |
 | `server/` | 서버 본체 `app.mjs` (Node·Supabase Edge 공용), DB 표 `schema.sql`, 아임웹 연결 `imweb.mjs`, DB 연결 `supabase-store.mjs` |
 | `dev/` | 시험용 서버·자료·점검 |
 

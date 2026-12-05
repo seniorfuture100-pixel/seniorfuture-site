@@ -110,6 +110,7 @@ async function courseView(store, course, code) {
     lessonCount: lessons.length, doneCount: done, percent: lessons.length ? Math.round(done / lessons.length * 100) : 0,
     resumeLessonId: next ? next.id : null,
     finish: enroll ? await finish(store, course, code, lessons.length, done) : null,
+    materials: enroll && Array.isArray(course.materials) ? course.materials : [], // 강의 자료 주소는 수강 중인 사람에게만
     lessons: lessons.map((l) => lessonPublic(l, pmap[l.id]))
   };
 }
@@ -119,8 +120,36 @@ const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefin
 const vimeoId = (v) => { const m = String(v || '').match(/(\d{6,})/); return m ? m[1] : ''; };
 async function log(store, action, detail) { await store.insert('admin_log', { id: uid(), action, detail, created_at: now() }); }
 
+// 운영 설정(settings 표의 config 줄). singlePlay: 한 계정은 한 기기에서만 재생(기본 켬)
+const config = async (store) => ((await store.get('settings', { key: 'config' })) || {}).value || {};
+const kst = (iso) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString(); // 날짜는 한국 시각으로 세요
+
 async function admin(store, env, req, path, body) {
   const m = req.method;
+  if (path === '/admin/dashboard' && m === 'GET') {
+    const [courses, enrolls, lessons, prog, cs, subs, cfg] = await Promise.all([store.list('courses'), store.list('enrollments'), store.list('lessons'), store.list('progress'), store.list('comments'), store.list('submissions'), config(store)]);
+    const live = enrolls.filter(isActive), today = kst(now()).slice(0, 10), week = new Date(Date.now() - 7 * 864e5).toISOString();
+    return {
+      courses: courses.length, students: new Set(live.map((e) => e.member_code)).size,
+      monthNew: enrolls.filter((e) => kst(e.created_at).slice(0, 7) === today.slice(0, 7)).length,
+      todayActive: new Set(prog.filter((p) => kst(p.updated_at).slice(0, 10) === today).map((p) => p.member_code)).size,
+      unanswered: cs.filter((c) => c.kind === 'qa' && !c.answer && !c.hidden).length,
+      pendingTasks: subs.filter((s) => s.status === 'submitted').length,
+      newComments: cs.filter((c) => c.created_at > week).length,
+      singlePlay: cfg.singlePlay !== false,
+      perCourse: courses.sort((a, b) => a.sort - b.sort).map((c) => {
+        const ls = lessons.filter((l) => l.course_id === c.id && l.published), mine = live.filter((e) => e.course_id === c.id);
+        const pcts = mine.map((e) => (ls.length ? prog.filter((p) => p.member_code === e.member_code && p.done && ls.some((l) => l.id === p.lesson_id)).length / ls.length * 100 : 0));
+        return { id: c.id, title: c.title, published: c.published, students: mine.length, finished: pcts.filter((p) => p >= 100).length, percent: pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0 };
+      })
+    };
+  }
+  if (path === '/admin/config' && m === 'PATCH') {
+    const value = { ...(await config(store)), ...pick(body, ['singlePlay']) };
+    await log(store, 'config.update', value);
+    await store.upsert('settings', { key: 'config', value, updated_at: now() }, ['key']);
+    return value;
+  }
   if (path === '/admin/courses' && m === 'GET') {
     const [courses, enrolls, lessons, tasks] = await Promise.all([store.list('courses'), store.list('enrollments'), store.list('lessons'), store.list('assignments')]);
     return courses.sort((a, b) => a.sort - b.sort || (a.created_at < b.created_at ? 1 : -1)).map((c) => ({
@@ -137,7 +166,11 @@ async function admin(store, env, req, path, body) {
   }
   let mm;
   if ((mm = path.match(/^\/admin\/courses\/([\w-]+)$/)) && m === 'PATCH') {
-    const patch = pick(body, ['title', 'summary', 'thumb', 'product_no', 'days', 'published', 'sort', 'quiz', 'pass_score']);
+    const patch = pick(body, ['title', 'summary', 'thumb', 'product_no', 'days', 'published', 'sort', 'quiz', 'pass_score', 'materials']);
+    if ('materials' in patch) { // shortcut: 자료는 파일이 아니라 주소(구글 드라이브 등)로 받아요, 파일 올리기가 필요해지면 Supabase Storage 로
+      if (!Array.isArray(patch.materials) || patch.materials.length > 30 || patch.materials.some((x) => !x || !x.title || !/^https?:\/\//i.test(x.url))) bad(400, '자료는 이름과 http 로 시작하는 주소가 있어야 해요(최대 30개)');
+      patch.materials = patch.materials.map((x) => ({ title: String(x.title).slice(0, 100), url: String(x.url).slice(0, 500) }));
+    }
     if ('quiz' in patch) {
       if (!Array.isArray(patch.quiz) || patch.quiz.some((q) => !q || !q.q || !Array.isArray(q.options) || q.options.length < 2 || !(q.answer >= 0 && q.answer < q.options.length))) bad(400, '시험 문제 형식이 올바르지 않아요(문제마다 보기 2개 이상, 정답 1개)');
       patch.quiz = patch.quiz.map((q) => ({ q: String(q.q), options: q.options.map(String), answer: +q.answer }));
@@ -361,6 +394,13 @@ export async function handle(req, env, store) {
       if (path === '/student/progress' && req.method === 'POST') {
         const l = await store.get('lessons', { id: body.lessonId }) || bad(404, '레슨을 찾지 못했어요');
         if (!l.preview && !(await activeEnroll(store, code, l.course_id))) bad(403, '수강 등록이 필요합니다');
+        // 동시 재생 제한: 재생을 누른 기기(claim)가 자리를 가져가고, 먼저 보던 기기는 다음 저장 때 멈춰요
+        const dev = String(body.device || '').slice(0, 64);
+        if (dev && (await config(store)).singlePlay !== false) {
+          const cur = await store.get('settings', { key: 'play:' + code });
+          if (body.claim || !cur) await store.upsert('settings', { key: 'play:' + code, value: { device: dev }, updated_at: now() }, ['key']);
+          else if (cur.value.device !== dev) bad(409, '다른 기기에서 재생 중입니다', { elsewhere: true });
+        }
         const dur = l.duration || Math.round(+body.duration || 0);
         if (!l.duration && dur) await store.update('lessons', { id: l.id }, { duration: dur }); // 길이를 안 적은 레슨은 플레이어가 알려 준 값으로 채워요
         const old = await store.get('progress', { member_code: code, lesson_id: l.id });

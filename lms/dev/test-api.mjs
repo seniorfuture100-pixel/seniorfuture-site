@@ -98,6 +98,32 @@ assert.equal((await call('GET', '/student/certificates', null, token)).data.leng
 assert.equal((await call('GET', '/admin/submissions', null, 'dev-admin')).data[0].assignment, '소감 쓰기');
 assert.equal((await call('GET', '/student/courses/' + C2 + '/quiz', null, token)).status, 404);
 
+// 동시 재생 제한: 재생을 누른 기기가 자리를 가져가고, 먼저 보던 기기는 저장이 막혀요. 끄면 둘 다 돼요
+const play = (device, claim) => call('POST', '/student/progress', { lessonId: L(2), position: 5, watched: 5, device, claim }, token);
+assert.equal((await play('pc', true)).status, 200);
+assert.equal((await play('pc')).status, 200);
+assert.equal((await play('phone')).data.elsewhere, true);      // 재생을 안 누른 다른 기기
+assert.equal((await play('phone', true)).status, 200);          // 폰에서 재생 → 폰이 가져감
+assert.equal((await play('pc')).status, 409);
+assert.equal((await call('PATCH', '/admin/config', { singlePlay: false }, 'dev-admin')).data.singlePlay, false);
+assert.equal((await play('pc')).status, 200);
+await call('PATCH', '/admin/config', { singlePlay: true }, 'dev-admin');
+
+// 강의 자료: 수강 중인 사람에게만, http 주소만
+assert.equal((await call('PATCH', '/admin/courses/' + C1, { materials: [{ title: '나쁜 주소', url: 'javascript:1' }] }, 'dev-admin')).status, 400);
+for (const c of [C1, C2]) await call('PATCH', '/admin/courses/' + c, { materials: [{ title: '강의안', url: 'https://example.com/a.pdf' }] }, 'dev-admin');
+assert.equal((await call('GET', '/student/courses/' + C1, null, token)).data.materials[0].title, '강의안');
+assert.deepEqual((await call('GET', '/student/courses/' + C2, null, token)).data.materials, []); // 수강 전 강좌
+
+// 대시보드 숫자
+const dash = (await call('GET', '/admin/dashboard', null, 'dev-admin')).data;
+assert.equal(dash.courses, 4);
+assert.equal(dash.students, 1);
+assert.equal(dash.todayActive, 1);
+assert.equal(dash.unanswered, 1);
+assert.equal(dash.pendingTasks, 0); // 위에서 '다시 내기'로 돌려보냄
+assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
+
 // 아임웹 연동(가짜 아임웹으로): 연결 동의 → 들어올 때 회원 확인·주문 등록 → 환불되면 정기 점검이 제외
 {
   const E2 = { ...ENV, IMWEB_CLIENT_ID: 'cid', IMWEB_CLIENT_SECRET: 'cs', IMWEB_REDIRECT_URI: 'http://x/oauth/imweb/callback', IMWEB_SITE_CODE: 'S1' };

@@ -32,6 +32,9 @@ input[type=checkbox]{width:20px;min-height:20px;height:20px;vertical-align:-4px;
 .muted{color:var(--t2);font-size:14px}
 .msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:12px 20px;border-radius:8px;background:var(--t);color:#fff;z-index:9}
 .scroll{overflow-x:auto}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px}
+.tile{border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}.tile:disabled{cursor:default}
+.tile b{display:block;font-size:28px;color:var(--ot)}.tile span{color:var(--t2);font-size:14px}
 @media(max-width:700px){.grid2{grid-template-columns:1fr}header{padding:0 12px;gap:8px}header h1{display:none}}
 </style>
 </head>
@@ -59,14 +62,27 @@ async function api(method, path, body) {
 function loginView() {
   navEl.innerHTML = '';
   main.innerHTML = `<form class="card" id="login" style="max-width:420px;margin:40px auto"><h2>관리자 로그인</h2>${API ? '' : '<p class="muted">서버 주소가 없어요. 주소 뒤에 ?api=서버주소 를 붙여 열어 주세요.</p>'}<label for="pw">관리자 암호</label><input id="pw" type="password" autocomplete="current-password" required><p style="margin-top:16px"><button class="btn main" style="width:100%">들어가기</button></p></form>`;
-  document.getElementById('login').onsubmit = (e) => { e.preventDefault(); sessionStorage.setItem('sf_lms_admin', document.getElementById('pw').value); go('courses'); };
+  document.getElementById('login').onsubmit = (e) => { e.preventDefault(); sessionStorage.setItem('sf_lms_admin', document.getElementById('pw').value); go('dash'); };
 }
-const TABS = [['courses', '강좌 관리'], ['students', '수강생 관리'], ['posts', '댓글·Q&A'], ['tasks', '과제 확인'], ['events', '주문 연동 기록']];
+const TABS = [['dash', '대시보드'], ['courses', '강좌 관리'], ['students', '수강생 관리'], ['posts', '댓글·Q&A'], ['tasks', '과제 확인'], ['events', '주문 연동 기록']];
 function go(tab, arg) {
   navEl.innerHTML = TABS.map(([k, n]) => `<button type="button" data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${n}</button>`).join('');
-  ({ courses: coursesView, course: courseView, students: studentsView, posts: postsView, tasks: tasksView, events: eventsView })[tab](arg).catch((e) => console.warn(e));
+  ({ dash: dashView, courses: coursesView, course: courseView, students: studentsView, posts: postsView, tasks: tasksView, events: eventsView })[tab](arg).catch((e) => console.warn(e));
 }
 navEl.onclick = (e) => { const t = e.target.closest('[data-tab]'); if (t) go(t.dataset.tab); };
+
+// ── 대시보드 ──
+async function dashView() {
+  const d = await api('GET', '/admin/dashboard');
+  const tile = (n, label, tab) => `<button type="button" class="card tile" ${tab ? `data-go="${tab}"` : 'disabled'}><b>${n}</b><span>${label}</span></button>`;
+  main.innerHTML = `<h2 style="margin-bottom:16px">대시보드</h2>
+  <div class="tiles">${tile(d.courses + '개', '총 강좌', 'courses')}${tile(d.students + '명', '수강생', 'students')}${tile(d.monthNew + '건', '이번 달 등록')}${tile(d.todayActive + '명', '오늘 학습한 수강생')}</div>
+  <div class="tiles">${tile(d.unanswered + '건', '답변 안 한 Q&A', 'posts')}${tile(d.pendingTasks + '건', '확인 전 과제', 'tasks')}${tile(d.newComments + '건', '최근 7일 새 글', 'posts')}</div>
+  <div class="card scroll"><h3>강좌별 진도</h3><table><thead><tr><th>강좌</th><th>상태</th><th>수강생</th><th>수료</th><th>평균 진도</th></tr></thead><tbody>${d.perCourse.map((c) => `<tr><td><b>${esc(c.title)}</b></td><td><span class="chip ${c.published ? 'on' : ''}">${c.published ? '공개' : '비공개'}</span></td><td>${c.students}명</td><td>${c.finished}명</td><td>${c.percent}%</td></tr>`).join('') || '<tr><td colspan="5" class="muted">강좌가 없어요.</td></tr>'}</tbody></table></div>
+  <div class="card"><h3>동시 재생 제한</h3><p style="margin:0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="single" ${d.singlePlay ? 'checked' : ''}>한 계정은 한 기기에서만 재생</label></p><p class="muted">다른 기기에서 재생을 누르면 먼저 보던 기기의 영상이 10초 안에 멈추고 '다른 기기에서 재생 중입니다' 안내가 나와요. 로그인은 여러 기기에서 할 수 있어요.</p></div>`;
+  main.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => go(b.dataset.go));
+  document.getElementById('single').onchange = async (e) => { await api('PATCH', '/admin/config', { singlePlay: e.target.checked }); toast(e.target.checked ? '동시 재생 제한을 켰어요' : '동시 재생 제한을 껐어요'); };
+}
 
 // ── 강좌 관리 ──
 async function coursesView() {
@@ -91,6 +107,10 @@ async function courseView(id) {
   <div class="card"><div class="row"><h3 style="margin:0">레슨 (${c.lessons.length})</h3><button class="btn" id="addl">+ 레슨 추가</button></div>
     <p class="muted">Vimeo 영상 주소를 그대로 붙여 넣으면 돼요. 길이를 비워 두면 처음 재생될 때 자동으로 채워져요.</p>
     <div class="scroll"><table><thead><tr><th style="width:70px">순서</th><th>레슨 이름 · 소개</th><th style="width:220px">Vimeo 주소·번호</th><th>공개</th><th></th></tr></thead><tbody>${c.lessons.map((l) => `<tr data-l="${l.id}"><td><input data-f="sort" inputmode="numeric" value="${l.sort}" aria-label="순서"></td><td><input data-f="title" value="${esc(l.title)}" aria-label="레슨 이름"><input data-f="summary" value="${esc(l.summary)}" placeholder="레슨 소개" aria-label="레슨 소개" style="margin-top:6px"></td><td><input data-f="vimeo" value="${esc(l.vimeo_id)}" aria-label="Vimeo 주소"><span class="muted">${l.duration ? Math.round(l.duration / 60) + '분' : '길이 미확인'}</span></td><td><input type="checkbox" data-f="published" ${l.published ? 'checked' : ''} aria-label="공개"></td><td><button class="btn sm" data-save>저장</button></td></tr>`).join('')}</tbody></table></div></div>
+  <form class="card" id="mf"><h3>강의 자료 (${(c.materials || []).length})</h3>
+    <p class="muted">한 줄에 하나씩 <b>자료 이름 | 주소</b> 로 적어 주세요. 파일은 구글 드라이브 등에 올린 뒤 공유 주소를 붙여 넣어요. 수강 중인 사람에게만 보여요.</p>
+    <label for="mats">자료</label><textarea id="mats" rows="4" placeholder="1주차 강의안 | https://drive.google.com/…">${esc((c.materials || []).map((x) => x.title + ' | ' + x.url).join('\n'))}</textarea>
+    <p style="margin-top:16px"><button class="btn main">강의 자료 저장</button></p></form>
   <form class="card" id="qf"><h3>수료 시험 (선택)</h3>
     <p class="muted">문제를 한 줄, 그 아래에 보기를 한 줄씩 적고, 정답 보기 앞에 * 를 붙여 주세요. 문제 사이는 한 줄 띄워요. 비워 두면 시험 없이 강의만 다 보면 수료예요.</p>
     <label for="quiz">문제</label><textarea id="quiz" rows="10" placeholder="시니어 시장에서 가장 먼저 볼 것은?&#10;*고객&#10;유행&#10;&#10;다음 문제…">${esc((c.quiz || []).map((q) => q.q + '\n' + q.options.map((o, i) => (i === q.answer ? '*' : '') + o).join('\n')).join('\n\n'))}</textarea>
@@ -99,6 +119,11 @@ async function courseView(id) {
   <div class="card"><div class="row"><h3 style="margin:0">과제 (${c.assignments.length})</h3><button class="btn" id="adda">+ 과제 추가</button></div>
     <p class="muted">과제가 있으면 수강생이 모두 제출해야 수료증이 나와요. 제출물은 위 '과제 확인'에서 봐요.</p>
     <div class="scroll"><table><thead><tr><th>과제 이름 · 안내</th><th>공개</th><th></th></tr></thead><tbody>${c.assignments.map((a) => `<tr data-a="${a.id}"><td><input data-f="title" value="${esc(a.title)}" aria-label="과제 이름"><textarea data-f="body" rows="2" aria-label="과제 안내" style="margin-top:6px">${esc(a.body)}</textarea></td><td><input type="checkbox" data-f="published" ${a.published ? 'checked' : ''} aria-label="공개"></td><td><button class="btn sm" data-asave>저장</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">과제가 없어요.</td></tr>'}</tbody></table></div></div>`;
+  document.getElementById('mf').onsubmit = async (e) => {
+    e.preventDefault();
+    const materials = document.getElementById('mats').value.split('\n').map((x) => x.trim()).filter(Boolean).map((x) => { const i = x.lastIndexOf('|'); return { title: x.slice(0, Math.max(i, 0)).trim(), url: x.slice(i + 1).trim() }; });
+    await api('PATCH', '/admin/courses/' + id, { materials }); toast('저장했어요'); go('course', id);
+  };
   document.getElementById('qf').onsubmit = async (e) => {
     e.preventDefault();
     const quiz = document.getElementById('quiz').value.split(/\n\s*\n/).map((b) => b.split('\n').map((x) => x.trim()).filter(Boolean)).filter((b) => b.length).map((b) => { const opts = b.slice(1); return { q: b[0], options: opts.map((o) => o.replace(/^\*\s*/, '')), answer: opts.findIndex((o) => o.startsWith('*')) }; });
@@ -147,7 +172,7 @@ async function eventsView() {
   main.innerHTML = `<h2 style="margin-bottom:16px">주문 연동 기록</h2><div class="card row"><p style="margin:0"><b>아임웹 연결</b> <span class="chip ${im.connected ? 'on' : 'off'}">${im.connected ? '연결됨' : im.configured ? '동의 필요' : '앱 정보 없음'}</span> <span class="muted">${im.refreshedAt ? '마지막 토큰 갱신 ' + esc(im.refreshedAt.replace('T', ' ').slice(0, 16)) : '결제하면 자동으로 수강 등록되려면 연결이 필요해요.'}</span></p><button class="btn" id="imc">${im.connected ? '다시 연결' : '아임웹 연결'}</button></div><p class="muted">아임웹에서 온 결제·취소 알림과 처리 결과예요. '오류'나 '조회 실패'가 있으면 수강생 관리에서 손으로 등록해 주세요.</p><div class="card scroll"><table><thead><tr><th>시각</th><th>주문 번호</th><th>처리 결과</th></tr></thead><tbody>${list.map((e) => `<tr><td>${esc(e.created_at.replace('T', ' ').slice(0, 16))}</td><td>${esc(String(e.payload && (e.payload.orderNo || (e.payload.data && e.payload.data.orderNo)) || '-'))}</td><td>${esc(e.result)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">기록이 없어요.</td></tr>'}</tbody></table></div>`;
   document.getElementById('imc').onclick = async () => { const r = await api('POST', '/admin/imweb/connect'); window.open(r.url, '_blank', 'noopener'); toast('새 창에서 아임웹 동의를 마친 뒤 이 화면을 새로 고쳐 주세요'); };
 }
-sessionStorage.getItem('sf_lms_admin') && API ? go('courses') : loginView();
+sessionStorage.getItem('sf_lms_admin') && API ? go('dash') : loginView();
 </script>
 </body>
 </html>

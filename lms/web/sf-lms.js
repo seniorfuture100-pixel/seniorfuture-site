@@ -156,7 +156,7 @@
         (c.summary ? '<p class="lms-desc">' + esc(c.summary) + '</p>' : '') +
         (c.enrolled ? '<div class="lms-barrow">' + bar(c.percent) + '<span class="lms-pct">' + c.percent + '%</span></div>' + (c.endsAt ? '<p class="lms-meta">수강 기간: ' + day(c.endsAt) + '까지</p>' : '') +
           (c.resumeLessonId ? '<a class="lms-btn lms-btn--main" href="#/learn/' + c.id + '/' + c.resumeLessonId + '">' + ico('play') + (c.percent === 0 ? '학습 시작' : '이어보기') + '</a>' : '') + finishBox(c) : buyLink(c.productNo)) +
-        '</div></div><h2 class="lms-h2">커리큘럼 <small>총 ' + c.lessonCount + '개 레슨</small></h2>' + (c.lessons.length ? curriculum(c) : '<p class="lms-meta">영상이 곧 올라와요.</p>'));
+        '</div></div><h2 class="lms-h2">커리큘럼 <small>총 ' + c.lessonCount + '개 레슨</small></h2>' + (c.lessons.length ? curriculum(c) : '<p class="lms-meta">영상이 곧 올라와요.</p>') + materials(c));
     });
   }
 
@@ -167,11 +167,31 @@
     if (player) { try { player.destroy(); } catch (e) {} player = null; }
     state.lesson = null;
   }
-  function save() {
-    if (!state.lesson || state.last < 0) return;
-    api('POST', '/student/progress', { lessonId: state.lesson, position: Math.floor(state.pos), watched: Math.floor(state.watched), duration: Math.floor(state.dur) }, function (st, d) {
+  // 이 기기 이름표(동시 재생 제한용). 저장을 못 하는 브라우저는 제한 없이 봐요.
+  function device() {
+    try {
+      var v = localStorage.getItem('sf_lms_dev');
+      if (!v) { v = String(Math.random()).slice(2) + String(+new Date()); localStorage.setItem('sf_lms_dev', v); }
+      return v;
+    } catch (e) { return ''; }
+  }
+  // claim: 재생을 누른 순간 '이 기기에서 봐요'라고 알려요
+  function save(claim) {
+    claim = claim === true;
+    if (!state.lesson || (state.last < 0 && !claim)) return;
+    api('POST', '/student/progress', { lessonId: state.lesson, position: Math.floor(state.pos), watched: Math.floor(state.watched), duration: Math.floor(state.dur), device: device(), claim: claim }, function (st, d) {
+      if (st === 409 && d.elsewhere) { // 다른 기기가 재생을 시작했어요 → 여기는 멈춰요
+        if (player) player.pause();
+        var o = $('.lms-video__else'); if (o) o.hidden = false;
+        return;
+      }
       if (st === 200 && d.done) { var c = $('.lms-lesson.is-current .lms-lesson__state'); if (c && !c.innerHTML) c.innerHTML = ico('check'); }
     });
+  }
+  function materials(c) {
+    var h = '';
+    for (var i = 0; i < (c.materials || []).length; i++) h += '<li><a href="' + esc(c.materials[i].url) + '" target="_blank" rel="noopener noreferrer">' + esc(c.materials[i].title) + '</a></li>';
+    return h ? '<section class="lms-intro lms-files"><h2 class="lms-h3">강의 자료</h2><ul>' + h + '</ul></section>' : '';
   }
   // 실제 본 시간 세기: 이어서 재생된 구간(0~2초 차이)만 더해요. 건너뛴 구간은 세지 않아요.
   function tick(sec, dur) {
@@ -207,10 +227,10 @@
         set('<div class="lms-learn"><div class="lms-learn__main">' +
           '<div class="lms-learn__head"><div><h1 class="lms-lesson-title">' + esc(l.title) + '</h1><p class="lms-meta">' + (l.duration ? '총 ' + mins(l.duration) : esc(c.title)) + '</p></div>' +
           '<button type="button" class="lms-iconbtn lms-sheet-open" data-act="sheet" aria-label="커리큘럼 열기">' + ico('list') + '</button></div>' +
-          '<div class="lms-video"><div class="lms-video__frame"></div><div class="lms-video__end" hidden><p>영상이 종료되었습니다</p><div><button type="button" class="lms-btn lms-btn--main" data-act="replay">다시 보기</button>' + (next ? '<a class="lms-btn" href="#/learn/' + c.id + '/' + next.id + '">다음 강의</a>' : '') + '</div></div></div>' +
+          '<div class="lms-video"><div class="lms-video__frame"></div><div class="lms-video__end" hidden><p>영상이 종료되었습니다</p><div><button type="button" class="lms-btn lms-btn--main" data-act="replay">다시 보기</button>' + (next ? '<a class="lms-btn" href="#/learn/' + c.id + '/' + next.id + '">다음 강의</a>' : '') + '</div></div><div class="lms-video__end lms-video__else" hidden><p>다른 기기에서 재생 중입니다</p><p>한 계정은 한 기기에서만 볼 수 있어요.</p><div><button type="button" class="lms-btn lms-btn--main" data-act="resume">여기서 계속 보기</button></div></div></div>' +
           (inapp ? '<p class="lms-tip">영상이 나오지 않으면 오른쪽 위 메뉴에서 <b>다른 브라우저(크롬·사파리)로 열기</b>를 눌러 주세요.</p>' : '') +
           '<div class="lms-pager">' + (prev ? '<a class="lms-btn" href="#/learn/' + c.id + '/' + prev.id + '">이전 강의</a>' : '<span></span>') + (next ? '<a class="lms-btn" href="#/learn/' + c.id + '/' + next.id + '">다음 강의</a>' : '') + '</div>' +
-          (l.summary ? '<section class="lms-intro"><h2 class="lms-h3">강의 소개</h2><p>' + esc(l.summary) + '</p></section>' : '') +
+          (l.summary ? '<section class="lms-intro"><h2 class="lms-h3">강의 소개</h2><p>' + esc(l.summary) + '</p></section>' : '') + materials(c) +
           box('comment', '댓글', '댓글을 남겨 주세요') + box('qa', 'Q&A', '궁금한 점을 적어 주세요') +
           '</div><aside class="lms-side" aria-label="커리큘럼"><div class="lms-side__head"><h2 class="lms-sheet-title">커리큘럼</h2><button type="button" class="lms-iconbtn lms-sheet-close" data-act="sheet" aria-label="닫기">✕</button></div>' + curriculum(c, lessonId) + '</aside><div class="lms-dim" data-act="sheet"></div></div>');
         state = { watched: l.watched || 0, last: -1, pos: l.position || 0, dur: l.duration || 0, lesson: lessonId };
@@ -226,7 +246,7 @@
           player.on('seeked', function (d) { state.last = d.seconds; });
           player.on('pause', save);
           player.on('ended', function () { save(); var e = $('.lms-video__end'); if (e) e.hidden = false; });
-          player.on('play', function () { var e = $('.lms-video__end'); if (e) e.hidden = true; });
+          player.on('play', function () { var e = view.querySelectorAll('.lms-video__end'); for (var k = 0; k < e.length; k++) e[k].hidden = true; save(true); });
           saver = setInterval(save, 10000);
         });
       });
@@ -330,6 +350,7 @@
       if (a === 'reload') route();
       else if (a === 'sheet') $('.lms-learn').classList.toggle('is-sheet');
       else if (a === 'replay' && player) { player.setCurrentTime(0); player.play(); }
+      else if (a === 'resume' && player) player.play();
       else if (a === 'cert') showCert(t);
       else if (a === 'certclose') app.removeChild($('.lms-certview'));
       else if (a === 'print') window.print();
