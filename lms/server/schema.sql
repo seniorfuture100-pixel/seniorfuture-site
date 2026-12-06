@@ -178,3 +178,6 @@ alter table progress enable row level security;
 alter table comments enable row level security;
 alter table order_events enable row level security;
 alter table admin_log enable row level security;
+
+-- 강좌 옵션(12/6, 런런과 같게): { mode:'seq' 순차 수강, done_rate 수료 기준 완료율, show_count 수강생 수 표시, cert 수료증 발급, need_tasks 과제 필수, free_count 무료 공개 강의 수, cert_tpl 강좌별 수료증 }
+alter table courses add column if not exists opts jsonb;

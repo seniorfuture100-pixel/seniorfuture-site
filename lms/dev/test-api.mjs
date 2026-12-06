@@ -323,7 +323,7 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal(cfg.cert.logo, png); assert.equal(cfg.cert.seal, ''); assert.equal(cfg.cert.template, 'B');
   assert.equal(s.db.settings.find((x) => x.key === 'config').value.cert.logo, undefined);   // 그림은 설정과 따로 둬요
   assert.deepEqual((await c('GET', '/student/config', null, tk)).data.theme, { preset: 'blue', color: '#1d4ed8', width: 1200, css: '.x{color:red}/style>script>' });
-  assert.deepEqual((await c('GET', '/student/product/103', null, tk)).data, { button: true, courseId: C1 });
+  assert.deepEqual((await c('GET', '/student/product/103', null, tk)).data, { button: true, courseId: C1, text: '' });
   assert.equal((await c('GET', '/student/product/999', null, tk)).data.button, false);
   await a('PATCH', '/admin/config', { productButton: false });
   assert.equal((await c('GET', '/student/product/103', null, tk)).data.button, false);

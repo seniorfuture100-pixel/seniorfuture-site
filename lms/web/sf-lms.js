@@ -135,7 +135,7 @@
         if ((filter === 'on' && !c.enrolled) || (filter === 'off' && c.enrolled) || (filter.indexOf('cat:') === 0 && filter !== 'cat:' + c.category)) continue;
         card = '<a class="lms-card" href="#/courses/' + c.id + '">' + thumb(c) + '<div class="lms-card__body">' + badge(c) +
           '<h2 class="lms-card__title">' + esc(c.title) + '</h2><p class="lms-card__desc">' + esc(c.summary) + '</p>' +
-          '<p class="lms-meta">' + ico('book') + (c.enrolled ? c.doneCount + ' / ' : '') + c.lessonCount + ' 레슨<span class="lms-gap"></span>' + ico('users') + c.students + '명 수강중</p></div></a>';
+          '<p class="lms-meta">' + ico('book') + (c.enrolled ? c.doneCount + ' / ' : '') + c.lessonCount + ' 레슨' + (c.students == null ? '' : '<span class="lms-gap"></span>' + ico('users') + c.students + '명 수강중') + '</p></div></a>';
         s = c.section || '';
         if (secs.indexOf(s) < 0) { secs.push(s); bySec[s] = ''; }
         bySec[s] += card;
@@ -156,7 +156,7 @@
   function curriculum(c, curId) {
     var h = '';
     for (var i = 0; i < c.lessons.length; i++) {
-      var l = c.lessons[i], open = c.enrolled || l.preview;
+      var l = c.lessons[i], open = (c.enrolled || l.preview) && !l.locked;
       h += '<li><a class="lms-lesson' + (l.id === curId ? ' is-current' : '') + '" href="#/learn/' + c.id + '/' + l.id + '"><span class="lms-lesson__no">' + (i + 1) + '</span>' +
         '<span class="lms-lesson__name">' + esc(l.title) + (l.id === curId ? '<em>재생중</em>' : '') + '</span>' +
         '<span class="lms-lesson__time">' + mins(l.duration) + '</span>' +
@@ -237,6 +237,7 @@
     api('GET', '/student/courses/' + courseId, null, function (st, c) {
       if (st !== 200) return fail(st, c);
       api('GET', '/student/lessons/' + lessonId, null, function (st2, l) {
+        if (st2 === 403 && l.seq) return set('<div class="lms-empty lms-locked">' + ico('lock') + '<p class="lms-empty__t">앞 강의를 먼저 끝내 주세요</p><p>이 강좌는 순서대로 듣는 강좌예요.</p><a class="lms-btn lms-btn--main" href="#/courses/' + l.id + '">강좌로 돌아가기</a></div>');
         if (st2 === 403 && l.locked) return set('<div class="lms-empty lms-locked">' + ico('lock') + '<p class="lms-empty__t">' + (l.pending ? '승인을 기다리고 있어요' : l.expired ? '수강 기간이 끝났어요' : '수강 등록이 필요합니다') + '</p>' + (l.pending || l.expired || l.full ? '' : '<p>' + esc(l.courseTitle || c.title) + ' 강좌를 신청하면 바로 볼 수 있어요.</p>') + join(l, l.productNo) + '<a class="lms-btn" href="#/my">내 학습으로</a></div>');
         if (st2 !== 200) return fail(st2, l);
         var idx = 0; for (var i = 0; i < c.lessons.length; i++) if (c.lessons[i].id === lessonId) idx = i;
@@ -375,7 +376,7 @@
         for (var i = 0; i < box.length; i++) {
           if (box[i].querySelector('.lms-go')) continue;
           var a = document.createElement('a');
-          a.className = 'lms-go'; a.href = '/learn-run#/courses/' + d.courseId; a.textContent = '수강하기';
+          a.className = 'lms-go'; a.href = '/learn-run#/courses/' + d.courseId; a.textContent = d.text || '수강하기';
           box[i].classList.add('lms-enrolled'); box[i].appendChild(a);
         }
       };

@@ -128,12 +128,12 @@ async function exposeView() {
 async function courseView(id) {
   courses = await api('GET', '/admin/courses');
   vids = await api('GET', '/admin/videos', null, true).then((d) => d.videos).catch(() => vids); // Vimeo 토큰이 없으면 조용히 넘어가요
-  const c = courses.find((x) => x.id === id);
+  const c = courses.find((x) => x.id === id), o = c.opts || {};
   main.innerHTML = `<p><button class="btn sm" id="back">← 강좌 목록</button></p>
   <form class="card" id="cf"><h3>강좌 정보</h3>
-    <label for="title">강좌 이름</label><input id="title" value="${esc(c.title)}" required>
-    <label for="category">카테고리 (예: 창업, 재테크 — 비워도 돼요)</label><input id="category" maxlength="30" value="${esc(c.category || '')}">
-    <label for="summary">강좌 소개 (1~2줄)</label><textarea id="summary" rows="2">${esc(c.summary)}</textarea>
+    <label for="title">강좌 이름 <span class="muted" id="title_n"></span></label><input id="title" maxlength="40" value="${esc(c.title)}" required>
+    <label for="category">카테고리 (눌러서 고르거나 새로 적어요 — 비워도 돼요)</label><input id="category" maxlength="30" list="cats" value="${esc(c.category || '')}"><datalist id="cats">${[...new Set(courses.map((x) => x.category).filter(Boolean))].map((k) => `<option value="${esc(k)}">`).join('')}</datalist>
+    <label for="summary">강좌 소개 (1~2줄) <span class="muted" id="summary_n"></span></label><textarea id="summary" rows="2" maxlength="100">${esc(c.summary)}</textarea>
     <label for="thumb">썸네일 그림 주소 (16:9, 상품 대표 이미지)</label><input id="thumb" value="${esc(c.thumb)}" placeholder="https://">
     <div class="grid2"><div><label for="product_no">아임웹 상품 번호 (결제하면 자동 등록)</label><input id="product_no" inputmode="numeric" list="prods" value="${c.product_no ?? ''}"><datalist id="prods">${prods.map((x) => `<option value="${x.no}">${esc(x.name)}</option>`).join('')}</datalist><button type="button" class="btn sm" id="psync" style="margin-top:6px">상품 동기화 (아임웹 상품에서 고르기)</button></div>
     <div><label for="days">수강 기간(일) — 비우면 제한 없음</label><input id="days" inputmode="numeric" value="${c.days ?? ''}"></div></div>
@@ -141,10 +141,17 @@ async function courseView(id) {
     <div><label for="capacity">정원(명) — 비우면 제한 없음. 차면 '승인 대기'로 받아요</label><input id="capacity" inputmode="numeric" value="${c.capacity ?? ''}"></div></div>
     <label for="groups">회원 그룹 코드(아임웹 그룹 코드, g로 시작) — 쉼표로 여러 개. 이 그룹 회원에게만 보이고, 들어오면 자동으로 수강 등록돼요(그룹 관리에서도 연결할 수 있어요)</label><input id="groups" value="${esc((c.groups || []).join(', '))}">
     <label for="cohort">지금 기수 (예: 12기 — 새로 등록되는 수강생에게 붙어요. 비워도 돼요)</label><input id="cohort" maxlength="30" value="${esc(c.cohort || '')}">
+    <h3 style="margin:24px 0 0">강좌 옵션</h3>
+    <div class="grid2"><div><label for="o_mode">강의 모드</label><select id="o_mode"><option value="free">자율 수강 (순서 무관)</option><option value="seq" ${o.mode === 'seq' ? 'selected' : ''}>순차 수강 (앞 강의를 끝내야 다음 강의)</option></select></div>
+    <div><label for="o_rate">수료 기준 (완료율 %) — 강의를 이만큼 보면 수료</label><input id="o_rate" inputmode="numeric" value="${o.done_rate || 100}"></div></div>
+    <div class="grid2"><div><label for="o_free">무료 공개 강의 수 — 앞에서부터 이 수만큼은 수강 전에도 볼 수 있어요 (비우면 없음)</label><input id="o_free" inputmode="numeric" value="${o.free_count || ''}"></div></div>
+    <p style="margin:16px 0 0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="o_show" ${o.show_count !== false ? 'checked' : ''}>수강생 수 표시 (강좌 화면에 수강생 수를 보여 줘요)</label></p>
+    <p style="margin:16px 0 0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="o_cert" ${o.cert !== false ? 'checked' : ''}>수료증 발급 (끄면 이 강좌는 수료증이 나오지 않아요)</label></p>
+    <p style="margin:16px 0 0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="o_tasks" ${o.need_tasks !== false ? 'checked' : ''}>과제 제출 필수 (과제를 모두 내야 수료)</label></p>
     <p style="margin:16px 0 0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="apply_open" ${c.apply_open ? 'checked' : ''}>수강 신청 받기 (강좌 화면에 [수강 신청] 버튼 → 승인 대기 → 수강생 관리에서 승인. 상품·그룹을 연결한 강좌에는 못 써요)</label></p>
     <p style="margin:16px 0 0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="approval" ${c.approval ? 'checked' : ''}>관리자 승인 뒤 수강 시작 (결제해도 '승인 대기' → 수강생 관리에서 승인)</label></p>
-    <p style="margin:16px 0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="published" ${c.published ? 'checked' : ''}>손님에게 공개</label></p>
-    <label for="open_at">예약 공개 — 날짜·시각을 넣으면 그때부터 보여요 (비우면 바로 공개)</label><input id="open_at" type="datetime-local" value="${local(c.open_at)}">
+    <div class="grid2" style="margin-top:16px"><div><label for="pub">공개 설정</label><select id="pub"><option value="off">비공개 (수강생에게 보이지 않아요)</option><option value="on" ${c.published && !c.open_at ? 'selected' : ''}>지금 공개</option><option value="later" ${c.published && c.open_at ? 'selected' : ''}>예약 공개</option></select></div>
+    <div id="open_box"><label for="open_at">예약 공개 날짜·시각</label><input id="open_at" type="datetime-local" value="${local(c.open_at)}"></div></div>
     <button class="btn main">강좌 정보 저장</button></form>
   <div class="card"><div class="row"><h3 style="margin:0">레슨 (${c.lessons.length})</h3><button class="btn" id="addl">+ 레슨 추가</button></div>
     <p class="muted">줄을 끌어다 놓으면 순서가 바뀌어요(순서 칸에 숫자를 적어도 돼요). 영상 칸을 누르면 영상 라이브러리에 올린 영상을 고를 수 있어요(Vimeo 주소를 붙여 넣어도 돼요). 길이를 비워 두면 처음 재생될 때 자동으로 채워져요.</p>
@@ -178,7 +185,9 @@ async function courseView(id) {
     tb.ondragover = (e) => { e.preventDefault(); const tr = e.target.closest('tr'); if (dragged && tr && tr !== dragged) tb.insertBefore(dragged, e.clientY < tr.getBoundingClientRect().top + tr.offsetHeight / 2 ? tr : tr.nextSibling); };
     tb.ondragend = async () => { if (!dragged) return; dragged.classList.remove('drag'); dragged = null; const rows = [...tb.querySelectorAll('tr[data-l]')]; for (let i = 0; i < rows.length; i++) if (+rows[i].querySelector('[data-f=sort]').value !== i + 1) await api('PATCH', '/admin/lessons/' + rows[i].dataset.l, { sort: i + 1 }); toast('순서를 저장했어요'); go('course', id); };
   }
-  document.getElementById('cf').onsubmit = async (e) => { e.preventDefault(); const v = (k) => document.getElementById(k).value; await api('PATCH', '/admin/courses/' + id, { title: v('title'), category: v('category'), summary: v('summary'), thumb: v('thumb'), product_no: v('product_no'), days: v('days'), published: document.getElementById('published').checked, section: v('section'), capacity: v('capacity'), approval: document.getElementById('approval').checked, groups: v('groups').split(','), cohort: v('cohort'), apply_open: document.getElementById('apply_open').checked, open_at: v('open_at') ? new Date(v('open_at')).toISOString() : null }); toast('저장했어요'); };
+  document.getElementById('cf').onsubmit = async (e) => { e.preventDefault(); const v = (k) => document.getElementById(k).value; await api('PATCH', '/admin/courses/' + id, { title: v('title'), category: v('category'), summary: v('summary'), thumb: v('thumb'), product_no: v('product_no'), days: v('days'), published: v('pub') !== 'off', section: v('section'), capacity: v('capacity'), approval: document.getElementById('approval').checked, groups: v('groups').split(','), cohort: v('cohort'), apply_open: document.getElementById('apply_open').checked, open_at: v('pub') === 'later' && v('open_at') ? new Date(v('open_at')).toISOString() : null, opts: { mode: v('o_mode'), done_rate: v('o_rate'), free_count: v('o_free'), show_count: document.getElementById('o_show').checked, cert: document.getElementById('o_cert').checked, need_tasks: document.getElementById('o_tasks').checked } }); toast('저장했어요'); };
+  const pubSync = () => { document.getElementById('open_box').hidden = document.getElementById('pub').value !== 'later'; }; document.getElementById('pub').onchange = pubSync; pubSync();
+  [['title', 40], ['summary', 100]].forEach(([k, mx]) => { const el = document.getElementById(k), cnt = () => { document.getElementById(k + '_n').textContent = el.value.length + '/' + mx; }; el.oninput = cnt; cnt(); });
   document.getElementById('addl').onclick = async () => { const title = prompt('레슨 이름 (예: 1강. ○○○)'); if (!title) return; const vimeo = prompt('Vimeo 영상 주소 (나중에 넣어도 돼요)') || ''; await api('POST', '/admin/courses/' + id + '/lessons', { title, vimeo }); go('course', id); };
   main.querySelectorAll('[data-save]').forEach((b) => b.onclick = async () => { const tr = b.closest('tr'), f = (k) => tr.querySelector(`[data-f=${k}]`); const lib = vids.find((v) => v.id === f('vimeo').value.trim()); await api('PATCH', '/admin/lessons/' + tr.dataset.l, { sort: +f('sort').value || 0, title: f('title').value, summary: f('summary').value, vimeo: f('vimeo').value, published: f('published').checked, ...(lib && lib.duration ? { duration: lib.duration } : {}) }); toast('저장했어요'); go('course', id); });
 }
@@ -359,7 +368,7 @@ async function settingsView() {
     <p class="muted">학생 화면 미리보기</p><div id="thp" style="padding:16px;border:1px solid var(--line);border-radius:8px"><span style="display:inline-block;padding:10px 16px;border-radius:8px;color:#fff;font-weight:700" data-bg>이어보기</span> <span style="font-weight:700" data-fg>수강 중</span><div class="bar" style="max-width:240px"><i style="width:60%" data-bg></i></div></div>
     <p style="margin-top:16px"><button class="btn main">테마 저장</button></p></form>
   <div class="card"><h3>동시 재생 제한</h3><p style="margin:0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="single" ${cfg.singlePlay !== false ? 'checked' : ''}>한 계정은 한 기기에서만 재생</label></p><p class="muted">다른 기기에서 재생을 누르면 먼저 보던 기기의 영상이 10초 안에 멈추고 '다른 기기에서 재생 중입니다' 안내가 나와요. 로그인은 여러 기기에서 할 수 있어요.</p></div>
-  <div class="card"><h3>상품 페이지 수강하기 버튼</h3><p style="margin:0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="pbtn" ${cfg.productButton !== false ? 'checked' : ''}>수강 중인 회원에게는 상품 화면에서 구매 대신 [수강하기] 보여 주기</label></p><p class="muted">강좌에 연결한 아임웹 상품 화면에서, 이미 수강 중인 회원이 다시 결제하지 않고 바로 강의실로 가게 해요.</p></div>
+  <div class="card"><h3>상품 페이지 수강하기 버튼</h3><p style="margin:0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="pbtn" ${cfg.productButton !== false ? 'checked' : ''}>수강 중인 회원에게는 상품 화면에서 구매 대신 [수강하기] 보여 주기</label></p><p class="muted">강좌에 연결한 아임웹 상품 화면에서, 이미 수강 중인 회원이 다시 결제하지 않고 바로 강의실로 가게 해요.</p><div class="grid2"><div><label for="ptxt">결제 후 문구 — 수강 중인 회원에게 보이는 버튼 글자 (비우면 "수강하기")</label><input id="ptxt" maxlength="20" placeholder="예: 계속 수강하기" value="${esc(cfg.productText || '')}"></div></div></div>
   <div class="card"><h3>허용 도메인</h3><p class="muted" style="margin-top:0">강의실이 열리는 주소예요. 영상은 이 주소에서만 재생돼요. 바꾸려면 서버 설정(ALLOW_ORIGINS)을 고쳐야 해요.</p><p>${(cfg.domains || []).map(esc).join(', ') || '없음'}</p><button class="btn" id="vsync">영상 재생 허용 다시 맞추기</button></div>`;
   const color = () => { const r = main.querySelector('[name=th]:checked'); return r && r.dataset.c ? r.dataset.c : document.getElementById('thc').value; };
   const paint = () => { main.querySelectorAll('#thp [data-bg]').forEach((x) => x.style.background = color()); main.querySelector('#thp [data-fg]').style.color = color(); };
@@ -367,14 +376,22 @@ async function settingsView() {
   document.getElementById('thc').oninput = () => { main.querySelector('[name=th][value=custom]').checked = true; paint(); };
   document.getElementById('thf').onsubmit = async (e) => { e.preventDefault(); await api('PATCH', '/admin/config', { theme: { preset: main.querySelector('[name=th]:checked').value, color: color(), width: document.getElementById('thw').value, css: document.getElementById('thcss').value } }); toast('저장했어요'); };
   document.getElementById('single').onchange = async (e) => { await api('PATCH', '/admin/config', { singlePlay: e.target.checked }); toast(e.target.checked ? '동시 재생 제한을 켰어요' : '동시 재생 제한을 껐어요'); };
+  document.getElementById('ptxt').onchange = async (e) => { await api('PATCH', '/admin/config', { productText: e.target.value }); toast('저장했어요'); };
   document.getElementById('pbtn').onchange = async (e) => { await api('PATCH', '/admin/config', { productButton: e.target.checked }); toast('저장했어요'); };
   document.getElementById('vsync').onclick = async () => { const r = await api('POST', '/admin/videos/domains'); toast(`영상 ${r.videos}개에 재생 허용을 다시 맞췄어요`); };
 }
 // ── 수료증 템플릿: 모양 A·B·C · 대표 색 · 로고·직인 그림 · 문구 · 미리보기 ──
+let certFor = ''; // 수료증 적용 대상: '' = 사이트 기본, 강좌 id = 그 강좌만
 async function certView() {
-  const cert = (await api('GET', '/admin/config')).cert || {}, img = { logo: cert.logo || '', seal: cert.seal || '' };
+  const base = (await api('GET', '/admin/config')).cert || {}, img = { logo: base.logo || '', seal: base.seal || '' };
+  courses = await api('GET', '/admin/courses');
+  const tc = courses.find((x) => x.id === certFor), own = tc && tc.opts && tc.opts.cert_tpl;
+  if (!tc) certFor = '';
+  const cert = own ? { ...base, ...own } : base;
   main.innerHTML = `<h2 style="margin-bottom:16px">수료증 템플릿</h2>
-  <form class="card" id="tf"><p class="muted" style="margin-top:0">이름·강좌 이름·수료일·고유 번호는 자동으로 들어가요. 문구를 비워 두면 기본 문구가 나와요. 수강생은 내 수료증에서 [인쇄·PDF 저장]으로 받아요.</p>
+  <form class="card" id="tf"><div class="grid2"><div><label for="ctg">적용 대상</label><select id="ctg"><option value="">사이트 기본 템플릿</option>${courses.map((x) => `<option value="${x.id}" ${x.id === certFor ? 'selected' : ''}>${esc(x.title)}${x.opts && x.opts.cert_tpl ? ' (전용 템플릿 있음)' : ''}</option>`).join('')}</select></div></div>
+    ${tc ? `<p class="muted">${own ? '이 강좌만의 템플릿이에요.' : '지금은 사이트 기본 템플릿을 쓰고 있어요. 저장하면 이 강좌만의 템플릿이 돼요.'} 로고·직인 그림은 사이트 기본 것을 같이 써요. ${own ? '<button type="button" class="btn sm" id="cdrop">사이트 기본으로 되돌리기</button>' : ''}</p>` : ''}
+    <p class="muted" style="margin-top:0">이름·강좌 이름·수료일·고유 번호는 자동으로 들어가요. 문구를 비워 두면 기본 문구가 나와요. 수강생은 내 수료증에서 [인쇄·PDF 저장]으로 받아요.</p>
     <div class="sw">${['A', 'B', 'C'].map((k) => `<label><input type="radio" name="tp" value="${k}" ${(cert.template || 'A') === k ? 'checked' : ''}>템플릿 ${k}</label>`).join('')}<label>대표 색 <input type="color" id="cc" value="${esc(cert.color || '#212124')}" style="width:44px;min-height:32px;padding:0"></label></div>
     <label for="ct">제목</label><input id="ct" maxlength="40" placeholder="수 료 증" value="${esc(cert.title || '')}">
     <label for="cb">본문</label><textarea id="cb" rows="2" maxlength="200" placeholder="위 사람은 아래 과정을 성실히 수료하였기에 이 증서를 드립니다.">${esc(cert.body || '')}</textarea>
@@ -388,7 +405,9 @@ async function certView() {
   document.getElementById('tf').oninput = paint; paint();
   main.querySelectorAll('input[type=file]').forEach((f) => f.onchange = () => { const file = f.files[0]; if (!file) return; if (file.size > 200 * 1024) { f.value = ''; return toast('그림은 200KB 까지 올릴 수 있어요'); } const r = new FileReader(); r.onload = () => { img[f.dataset.k] = r.result; paint(); }; r.readAsDataURL(file); });
   main.querySelectorAll('[data-clear]').forEach((b) => b.onclick = () => { img[b.dataset.clear] = ''; document.getElementById('c' + b.dataset.clear).value = ''; paint(); });
-  document.getElementById('tf').onsubmit = async (e) => { e.preventDefault(); await api('PATCH', '/admin/config', { cert: { title: v('ct'), body: v('cb'), org: v('co'), template: main.querySelector('[name=tp]:checked').value, color: v('cc'), logo: img.logo, seal: img.seal } }); toast('저장했어요'); };
+  document.getElementById('ctg').onchange = (e) => { certFor = e.target.value; certView(); };
+  if (document.getElementById('cdrop')) document.getElementById('cdrop').onclick = async () => { await api('PATCH', '/admin/courses/' + certFor, { opts: { cert_tpl: null } }); toast('사이트 기본 템플릿으로 되돌렸어요'); certView(); };
+  document.getElementById('tf').onsubmit = async (e) => { e.preventDefault(); if (certFor) { await api('PATCH', '/admin/courses/' + certFor, { opts: { cert_tpl: { title: v('ct'), body: v('cb'), org: v('co'), template: main.querySelector('[name=tp]:checked').value, color: v('cc') } } }); toast('이 강좌의 수료증 템플릿을 저장했어요'); return certView(); } await api('PATCH', '/admin/config', { cert: { title: v('ct'), body: v('cb'), org: v('co'), template: main.querySelector('[name=tp]:checked').value, color: v('cc'), logo: img.logo, seal: img.seal } }); toast('저장했어요'); };
 }
 sessionStorage.getItem('sf_lms_admin') && API ? go('dash') : loginView();
 </script>
