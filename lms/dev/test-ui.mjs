@@ -124,6 +124,8 @@ await pg.click('[data-tab=students]'); await pg.waitForSelector('#ef');
 await pg.screenshot({ path: path.join(out, 'lms-admin-3-students.png'), fullPage: true });
 await pg.click('[data-tab=qa]'); await pg.waitForSelector('#st'); await pg.click('[data-tab=comments]'); await pg.waitForSelector('#st');
 await pg.click('[data-tab=tasks]'); await pg.waitForSelector('[data-s=passed]');
+await pg.fill('#fq', '없는검색어zz'); if (await pg.locator('tbody tr:not([hidden])').count()) throw new Error('목록 검색이 줄을 숨기지 않아요'); // 런런처럼 목록 검색
+await pg.fill('#fq', ''); if (!(await pg.locator('tbody tr:not([hidden])').count())) throw new Error('검색을 지워도 줄이 안 돌아와요');
 const [fw] = await Promise.all([ctx.waitForEvent('page'), pg.locator('[data-file]').first().click()]); await fw.waitForURL(/dev-upload\/tasks\//); await fw.close(); // 올린 파일 보기
 await pg.screenshot({ path: path.join(out, 'lms-admin-4-tasks.png'), fullPage: true });
 await pg.click('[data-tab=events]'); await pg.waitForSelector('#imc');
