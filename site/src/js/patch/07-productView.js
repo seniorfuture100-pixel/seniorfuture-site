@@ -725,15 +725,19 @@ SFUI.register('productView', SFUI.__pv = function() {
   }
   // (10/23) 상세 설명을 [제목] 줄로 나눠요. '[커리큘럼]'·'【강사 소개】'처럼 괄호로 감싼 20자 이내 한 줄만 제목으로 봐요
   //   첫 제목 앞의 글은 '소개' 칸. 제목 줄이 없으면 null → 예전처럼 예시 내용 + 상세 설명
-  // (12/6) 에디터에 이미지를 넣으면 '[소개]'·'[프로그램]' 제목 줄이 이미지와 한 문단(<br>)으로 합쳐져 제목으로 안 읽히던 문제 → 제목 줄을 제 문단으로 떼어 내요
+  // (12/6) 에디터에서 '[소개]'·'[프로그램]' 제목 줄이 이미지·글과 한 문단(<br>)으로 합쳐지거나 굵게(<b>) 감싸지면 제목으로 안 읽히던 문제
+  //   → 문단 안의 제목 줄을 제 문단으로 떼어 내요 (tools/check/split-heads.js 로 확인)
   function splitHeads(W, RE) {
+    function isHd(n) {
+      return 3 === n.nodeType ? RE.test(n.nodeValue) : 1 === n.nodeType && /^(B|STRONG|SPAN|FONT|EM|U|I)$/.test(n.tagName) && !n.querySelector("img,iframe,video,br") && RE.test(n.textContent);
+    }
     [].forEach.call(W.querySelectorAll("p"), (function(p) {
-      if (!p.querySelector("img,iframe,video") || p.querySelector("p,div,table") || ![].some.call(p.childNodes, (function(n) { return 3 === n.nodeType && RE.test(n.nodeValue); }))) return;
+      if (p.querySelector("p,div,table") || !p.querySelector("img,iframe,video") && RE.test(p.textContent) || ![].some.call(p.childNodes, isHd)) return;
       var segs = [ [] ];
       [].slice.call(p.childNodes).forEach((function(n) {
-        if (3 === n.nodeType && RE.test(n.nodeValue)) {
+        if (isHd(n)) {
           var h = document.createElement("p");
-          h.textContent = n.nodeValue.trim(), segs.push(h, []);
+          h.textContent = n.textContent.trim(), segs.push(h, []);
         } else segs[segs.length - 1].push(n);
       }));
       segs.forEach((function(g) {
