@@ -83,7 +83,7 @@ const pg = await ctx.newPage();
 const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
 await pg.goto(B + '/admin/?api=/api');
 await pg.fill('#pw', 'dev-admin'); await pg.click('#login button');
-await pg.waitForSelector('.steps');                                // 첫 화면 = 대시보드
+await pg.waitForSelector('.phead');                                // 첫 화면 = 대시보드
 await pg.screenshot({ path: path.join(out, 'lms-admin-0-dash.png'), fullPage: true });
 await pg.click('[data-tab=courses]'); await pg.waitForSelector('[data-edit]');
 await pg.screenshot({ path: path.join(out, 'lms-admin-1-courses.png'), fullPage: true });
@@ -127,7 +127,7 @@ await pg.click('[data-tab=events]'); await pg.waitForSelector('#imc');
 assert.deepEqual(await pg.locator('#nav h2').allInnerTexts(), ['콘텐츠 관리', '회원', '소통', '설정']);
 assert.equal(await pg.locator('#nav [data-tab]').count(), 14);
 await pg.click('[data-tab=expose]'); await pg.waitForSelector('#xprev');
-await pg.click('[data-tab=materials]'); await pg.waitForSelector('#mf');
+await pg.click('[data-tab=materials]'); await pg.waitForSelector('#cs'); await pg.selectOption('#cs', { index: 1 }); await pg.waitForSelector('#mf');
 await pg.fill('#mt', '점검 자료'); await pg.setInputFiles('#mfile', { name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await pg.click('#mf button'); await pg.waitForSelector('[data-file^="materials/"]');
 await pg.screenshot({ path: path.join(out, 'lms-admin-7-materials.png'), fullPage: true });
 await pg.click('[data-tab=groups]'); await pg.waitForSelector('#gf'); await pg.fill('#gcode', 'gtest1'); await pg.selectOption('#cs', C2); await pg.click('#gf button'); await pg.waitForSelector('[data-ung=gtest1]');
