@@ -38,3 +38,6 @@
 :root body .sf-pv-ownbody img.fr-dib { display:block; margin:0 auto !important; border-radius:0; }
 :root body .sf-pv-ownbody > p:has(> img.fr-dib) { margin:0; line-height:0; }
 :root body .sf-pv-ownbody > p:has(> img.fr-dib) + p:has(> br:only-child) { display:block; }
+/* 이어 붙인 이미지는 1px 겹치게 — 화면 배율(125·135%)에서 생기는 실선·피그마 판 끝 0.5px 빈 줄 가림 */
+:root body .sf-pv-ownbody > p:has(> img.fr-dib) + p:has(> img.fr-dib),
+:root body .sf-pv-ownbody img.fr-dib + img.fr-dib { margin-top:-1px !important; }
