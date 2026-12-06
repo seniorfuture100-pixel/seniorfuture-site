@@ -20,7 +20,7 @@
       play: '<path d="M8 5v14l11-7z"/>', check: '<path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4"/>',
       lock: '<path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z"/>',
       list: '<path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/>', down: '<path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2"/>',
-      book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zm3 0v10h10V5z"/>', users: '<path d="M8 11a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7zm8 0a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM1.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6zm14.6 0c0-1.9-.6-3.5-1.7-4.7.5-.2 1-.3 1.6-.3 3 0 5.5 2 5.5 5z"/>'
+      search: '<path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.2 4.3-1.4 1.4-4.3-4.2A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/>', book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zm3 0v10h10V5z"/>', users: '<path d="M8 11a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7zm8 0a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM1.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6zm14.6 0c0-1.9-.6-3.5-1.7-4.7.5-.2 1-.3 1.6-.3 3 0 5.5 2 5.5 5z"/>'
     }[name];
     return '<svg class="lms-ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">' + p + '</svg>';
   }
@@ -133,7 +133,7 @@
         var c = list[i];
         if (c.category && cats.indexOf(c.category) < 0) { cats.push(c.category); opts += '<option value="cat:' + esc(c.category) + '">' + esc(c.category) + '</option>'; }
         if ((filter === 'on' && !c.enrolled) || (filter === 'off' && c.enrolled) || (filter.indexOf('cat:') === 0 && filter !== 'cat:' + c.category)) continue;
-        card = '<a class="lms-card" href="#/courses/' + c.id + '">' + thumb(c) + '<div class="lms-card__body">' + badge(c) +
+        card = '<a class="lms-card" data-title="' + esc(String(c.title + ' ' + (c.summary || '')).toLowerCase()) + '" href="#/courses/' + c.id + '">' + thumb(c) + '<div class="lms-card__body">' + badge(c) +
           '<h2 class="lms-card__title">' + esc(c.title) + '</h2><p class="lms-card__desc">' + esc(c.summary) + '</p>' +
           '<p class="lms-meta">' + ico('book') + (c.enrolled ? c.doneCount + ' / ' : '') + c.lessonCount + ' 레슨' + (c.students == null ? '' : '<span class="lms-gap"></span>' + ico('users') + c.students + '명 수강중') + '</p></div></a>';
         s = c.section || '';
@@ -145,8 +145,9 @@
         secs.sort(function (a, b) { return a === '' ? 1 : b === '' ? -1 : 0; });
         for (i = 0; i < secs.length; i++) h += '<section class="lms-sec"><h2 class="lms-h2">' + esc(secs[i] || '전체 강좌') + '</h2><div class="lms-grid">' + bySec[secs[i]] + '</div></section>';
       } else if (secs.length) h = '<div class="lms-grid">' + bySec[secs[0]] + '</div>';
-      set('<p class="lms-crumb"><a href="/" aria-label="홈">' + ico('home') + '</a> ›</p><div class="lms-head"><h1 class="lms-h1">강좌 목록</h1>' +
-        '<label class="lms-select"><span class="lms-sr">강좌 고르기</span><select data-act="filter"><option value="all">전체</option><option value="on">수강 중</option><option value="off">수강 전</option>' + opts + '</select></label></div>' +
+      set('<p class="lms-crumb"><a href="/" aria-label="홈">' + ico('home') + '</a> ›</p><h1 class="lms-h1">강좌 목록</h1><div class="lms-find">' +
+        '<label class="lms-select"><span class="lms-sr">강좌 고르기</span><select data-act="filter"><option value="all">전체</option><option value="on">수강 중</option><option value="off">수강 전</option>' + opts + '</select></label>' +
+        '<label class="lms-find__q"><span class="lms-sr">강좌 검색</span><input type="search" data-act="find" placeholder="강좌 검색" autocomplete="off">' + ico('search') + '</label></div>' +
         (h || '<div class="lms-empty"><p>해당하는 강좌가 없어요.</p></div>'));
       $('select', view).value = filter;
     });
@@ -440,6 +441,12 @@
       else if (a === 'cert') showCert(t);
       else if (a === 'certclose') app.removeChild($('.lms-certview'));
       else if (a === 'print') window.print();
+    });
+    // 강좌 검색: 서버에 다시 묻지 않고, 받은 카드 가운데 이름·소개에 글자가 든 것만 남겨요
+    app.addEventListener('input', function (e) {
+      if (e.target.getAttribute('data-act') !== 'find') return;
+      var q = e.target.value.replace(/^\s+|\s+$/g, '').toLowerCase(), cs = app.querySelectorAll('.lms-card[data-title]'), i;
+      for (i = 0; i < cs.length; i++) cs[i].style.display = !q || cs[i].getAttribute('data-title').indexOf(q) >= 0 ? '' : 'none';
     });
     app.addEventListener('change', function (e) { if (e.target.getAttribute('data-act') === 'filter') { filter = e.target.value; pageCourses(); } });
     app.addEventListener('submit', function (e) {

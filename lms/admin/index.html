@@ -43,6 +43,17 @@ tr[draggable]{cursor:grab}tr.drag{opacity:.4}.grip{color:var(--t2);font-size:20p
 .paper{max-width:520px;margin:16px auto 0;padding:32px 24px;background:#fff;text-align:center;display:grid;gap:10px;--cc:#212124;border:6px double var(--cc)}.paper.B{border:1px solid var(--line);border-top:16px solid var(--cc)}.paper.C{border:2px solid var(--cc);outline:1px solid var(--cc);outline-offset:-10px}.paper b{font-size:24px;letter-spacing:.3em;color:var(--cc)}.paper img{max-height:56px;max-width:160px;margin:0 auto}
 @media(max-width:900px){body{display:block}#side{position:static;width:auto;height:auto;border-bottom:1px solid var(--line);padding:8px 12px}#side h1,nav h2{display:none}nav{display:flex;gap:4px;overflow-x:auto}nav button{width:auto;padding:0 12px;border-radius:8px}main{padding:24px 16px 80px}#ups{padding:0 16px}.card{padding:20px}h2{font-size:24px}}
 @media(max-width:700px){.grid2{grid-template-columns:1fr}}
+.phead{margin:-40px -40px 24px;padding:28px 40px;border-bottom:1px solid #dcdde3}
+.dgrid{display:grid;gap:20px;margin-bottom:20px;align-items:start}.dgrid>.card{margin:0;padding:24px}.d5{grid-template-columns:2fr repeat(4,1fr);align-items:stretch}.d21{grid-template-columns:2fr 1fr}.d3{grid-template-columns:repeat(3,1fr)}
+.tile2{border:0;text-align:left;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:16px}.tile2:disabled{cursor:default}.tile2 span{display:flex;justify-content:space-between;color:var(--t2);font-size:14px}.tile2 i{font-style:normal;font-size:18px;line-height:1}.tile2 b{font-size:24px;color:var(--ot)}.tile2 small{font-size:18px;color:var(--t2);font-weight:500;margin-left:6px}
+.fold{padding:16px 24px}.fold summary{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.prow{padding:16px 0;border-top:1px solid var(--line)}.prow:first-of-type{border-top:0;padding-top:4px}
+.arow{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;margin-top:8px;padding:8px 12px;border:0;border-radius:8px;background:#fafafa;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.srow{display:grid;grid-template-columns:1fr auto;gap:0 12px;font-size:14px;margin-top:14px}.srow .bar{grid-column:1/-1;margin-top:6px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#c9cbd3;margin-right:8px}.dot.on{background:var(--ot)}.bar i{background:var(--ot)}
+.donut{width:160px;height:160px;border-radius:50%;margin:20px auto 8px;display:grid;place-items:center}.donut>div{width:112px;height:112px;border-radius:50%;background:#fff;display:grid;place-content:center;text-align:center;font-size:13px;color:var(--t2)}.donut b{font-size:26px;color:var(--t);line-height:1.2}
+.rank{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ot);color:#fff;font-style:normal;font-weight:700;font-size:14px;margin-right:10px}
+@media(max-width:1200px){.d5{grid-template-columns:repeat(2,1fr)}.d5>div{grid-column:1/-1}.d21,.d3{grid-template-columns:1fr}}
+@media(max-width:900px){.phead{margin:-24px -16px 20px;padding:20px 16px}}
 </style>
 </head>
 <body>
@@ -84,18 +95,26 @@ navEl.onclick = (e) => { const t = e.target.closest('[data-tab]'); if (t) go(t.d
 
 // ── 대시보드 ──
 async function dashView() {
-  const d = await api('GET', '/admin/dashboard');
-  const tile = (n, label, tab) => `<button type="button" class="card tile" ${tab ? `data-go="${tab}"` : 'disabled'}><b>${n}</b><span>${label}</span></button>`;
-  const sum = (k) => d.perCourse.reduce((a, c) => a + c[k], 0), s = d.setup;
-  const step = (ok, t, tab) => `<li class="${ok ? 'ok' : ''}"><b>${ok ? '✓ ' : ''}${t}</b><br><button type="button" class="btn sm" data-go="${tab}" style="margin-top:8px">${ok ? '보기' : '하러 가기'}</button></li>`;
-  main.innerHTML = `<h2 style="margin-bottom:16px">대시보드</h2>
-  <div class="tiles">${tile(d.courses + '개', '총 강좌', 'courses')}${tile(d.students + '명', '수강생', 'students')}${tile(d.monthNew + '건', '이번 달 등록')}${tile(d.todayActive + '명', '오늘 학습한 수강생')}</div>
-  <div class="card"><h3>시작하기</h3><ol class="steps">${step(s.course, '1. 강좌 만들기', 'courses')}${step(s.video, '2. 레슨에 영상 넣기', 'videos')}${step(s.product, '3. 상품과 연결하기', 'courses')}${step(s.open, '4. 강좌 공개하기', 'courses')}</ol></div>
-  <div class="tiles">${tile(d.unanswered + '건', '답변 안 한 Q&A', 'qa')}${tile(d.pendingTasks + '건', '확인 전 과제', 'tasks')}${tile(d.pendingEnrolls + '건', '승인 대기 수강', 'students')}${tile(d.newComments + '건', '최근 7일 새 글', 'comments')}</div>
-  <div class="card"><h3>수강생 학습 상태</h3><div class="tiles">${tile(sum('finished') + '명', '완료')}${tile(sum('doing') + '명', '진행 중')}${tile(sum('idle') + '명', '미시작')}${tile(d.weekActive + '명', '최근 7일 학습')}</div></div>
-  <div class="card"><h3>과제 현황</h3><p style="margin:0">제출(확인 전) <b>${d.tasks.submitted}</b>건 · 통과 <b>${d.tasks.passed}</b>건 · 다시 내기 <b>${d.tasks.returned}</b>건</p></div>
-  <div class="card scroll"><h3>강좌별 진도</h3><table><thead><tr><th>강좌</th><th>상태</th><th>수강생</th><th>수료</th><th>평균 진도</th></tr></thead><tbody>${d.perCourse.map((c) => `<tr><td><b>${esc(c.title)}</b></td><td><span class="chip ${c.published ? 'on' : ''}">${c.published ? '공개' : '비공개'}</span></td><td>${c.students}명</td><td>${c.finished}명</td><td style="min-width:140px">${c.percent}%<div class="bar" role="img" aria-label="평균 진도 ${c.percent}%"><i style="width:${c.percent}%"></i></div></td></tr>`).join('') || '<tr><td colspan="5" class="muted">강좌가 없어요.</td></tr>'}</tbody></table></div>
-  <div class="card"><h3>수강 Top 5</h3><ol style="margin:0;padding-left:20px">${d.perCourse.filter((c) => c.students).sort((a, b) => b.students - a.students).slice(0, 5).map((c) => `<li>${esc(c.title)} — ${c.students}명</li>`).join('') || '<li class="muted" style="list-style:none;margin-left:-20px">아직 수강생이 없어요.</li>'}</ol></div>`;
+  const [d, cfg] = await Promise.all([api('GET', '/admin/dashboard'), api('GET', '/admin/config')]);
+  const sum = (k) => d.perCourse.reduce((a, c) => a + c[k], 0), s = d.setup, fin = sum('finished'), doing = sum('doing'), idle = sum('idle'), all = fin + doing + idle, pct = (n) => (all ? Math.round(n / all * 100) : 0);
+  const steps = [[s.course, '1. 강좌 만들기', 'courses'], [s.video, '2. 레슨에 영상 넣기', 'videos'], [s.product, '3. 상품과 연결하기', 'courses'], [s.open, '4. 강좌 공개하기', 'courses']], stepsDone = steps.filter((x) => x[0]).length;
+  const site = (cfg.domains || []).map((u) => u.replace(/^https?:\/\//, '')).find((u) => !/^localhost|^127\./.test(u)) || '';
+  const tile = (n, u, label, tab) => `<button type="button" class="card tile2" ${tab ? `data-go="${tab}"` : 'disabled'}><span>${label}${tab ? '<i aria-hidden="true">›</i>' : ''}</span><b>${n}<small>${u}</small></b></button>`;
+  const alert = (label, n, tab) => `<button type="button" class="arow" data-go="${tab}"><span>${label}</span><b>${n}건</b></button>`;
+  const stat = (label, n, on) => `<div class="srow"><span><i class="dot ${on ? 'on' : ''}"></i>${label}</span><span><b>${n}건</b> ${pct(n)}%</span><div class="bar"><i style="width:${pct(n)}%"></i></div></div>`;
+  const tk = d.tasks, tAll = tk.submitted + tk.passed + tk.returned, trow = (label, n) => `<div class="srow"><span>${label}</span><span><b>${n}</b> / ${tAll}</span><div class="bar"><i style="width:${tAll ? Math.round(n / tAll * 100) : 0}%"></i></div></div>`;
+  const top = d.perCourse.filter((c) => c.students).sort((x, y) => y.students - x.students).slice(0, 5);
+  main.innerHTML = `<header class="phead"><p class="muted" style="margin:0 0 12px">홈 › 대시보드</p><h2>안녕하세요,<br>운영자님!</h2></header>
+  <div class="dgrid d5"><div class="card"><div class="row"><span class="muted">내 사이트</span><span class="chip on">연동됨</span></div><p style="margin:8px 0 4px;font-size:18px;font-weight:700">시니어퓨처</p>${site ? `<a href="https://${esc(site)}/learn-run" target="_blank" rel="noopener noreferrer" style="color:var(--ot);font-weight:700;font-size:14px">${esc(site)} ↗</a>` : ''}</div>
+    ${tile(d.courses, '개', '총 강좌', 'courses')}${tile(d.students, '명', '총 수강생', 'students')}${tile(d.monthNew, '건', '이번 달 등록')}${tile(d.todayActive, '명', '오늘 활성 수강생')}</div>
+  <details class="card fold" ${stepsDone < 4 ? 'open' : ''}><summary><b>강의실 시작하기</b> <span class="muted">네 단계를 끝내면 수강생이 들을 수 있어요.</span><span class="muted" style="margin-left:auto">${stepsDone} / 4 완료</span></summary><ol class="steps" style="margin-top:16px">${steps.map(([ok, n, tab]) => `<li class="${ok ? 'ok' : ''}"><b>${ok ? '✓ ' : ''}${n}</b><br><button type="button" class="btn sm" data-go="${tab}" style="margin-top:8px">${ok ? '보기' : '하러 가기'}</button></li>`).join('')}</ol></details>
+  <div class="dgrid d21"><div class="card"><h3>강좌별 진도 현황</h3>${d.perCourse.map((c) => `<div class="prow"><div class="row"><span><b>${esc(c.title)}</b> <span class="chip ${c.published ? 'on' : ''}">${c.published ? '공개' : '비공개'}</span></span><b style="color:var(--ot)">${c.percent}%</b></div><div class="bar" role="img" aria-label="평균 진도 ${c.percent}%"><i style="width:${c.percent}%"></i></div><p class="muted" style="margin:8px 0 0">등록 ${c.students}명 | 완료 ${c.finished}명</p></div>`).join('') || '<p class="muted">강좌가 없어요.</p>'}</div>
+    <div class="card"><h3>알림</h3>${alert('미답변 Q&A', d.unanswered, 'qa')}${alert('미채점 과제', d.pendingTasks, 'tasks')}${alert('새 댓글(7일)', d.newComments, 'comments')}${alert('승인 대기 수강', d.pendingEnrolls, 'students')}</div></div>
+  <div class="dgrid d3"><div class="card"><h3>수강생 학습 상태</h3><div class="row muted"><span>수강 등록 ${all}건</span><b style="color:var(--t)">완료율 ${pct(fin)}%</b></div>
+      <div class="donut" role="img" aria-label="완료율 ${pct(fin)}%" style="background:conic-gradient(var(--ot) ${pct(fin)}%,#e3e4ea 0)"><div><span>완료율</span><b>${pct(fin)}%</b><span>${fin} / ${all}</span></div></div>
+      ${stat('완료', fin, true)}${stat('진행 중', doing)}${stat('미시작', idle)}<p class="muted" style="margin:16px 0 0">오늘 학습 ${d.todayActive}명 · 최근 7일 학습 ${d.weekActive}명</p></div>
+    <div class="card"><div class="row"><h3>과제 현황</h3><button type="button" class="btn sm" data-go="tasks" aria-label="과제 관리로 가기">›</button></div>${trow('확인 전(제출)', tk.submitted)}${trow('통과', tk.passed)}${trow('다시 내기', tk.returned)}</div>
+    <div class="card"><h3>수강 Top 5</h3>${top.map((c, i) => `<div class="arow" style="cursor:default"><span><i class="rank">${i + 1}</i>${esc(c.title)}</span><b style="color:var(--ot)">${c.students}명 수강</b></div>`).join('') || '<p class="muted">아직 수강생이 없어요.</p>'}</div></div>`;
   main.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => go(b.dataset.go));
 }
 
