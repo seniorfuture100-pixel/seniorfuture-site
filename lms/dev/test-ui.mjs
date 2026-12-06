@@ -128,6 +128,14 @@ await pg.fill('#fq', '없는검색어zz'); if (await pg.locator('tbody tr:not([h
 await pg.fill('#fq', ''); if (!(await pg.locator('tbody tr:not([hidden])').count())) throw new Error('검색을 지워도 줄이 안 돌아와요');
 const [fw] = await Promise.all([ctx.waitForEvent('page'), pg.locator('[data-file]').first().click()]); await fw.waitForURL(/dev-upload\/tasks\//); await fw.close(); // 올린 파일 보기
 await pg.screenshot({ path: path.join(out, 'lms-admin-4-tasks.png'), fullPage: true });
+// 런런과 같은 「과제 생성」 화면: 문제 카드(객관식·주관식) → 만점 자동 → 임시저장 → 과제 목록에서 [편집] → 출제
+await pg.click('#newa'); await pg.waitForSelector('#qbox [data-add=choice]'); await pg.click('[data-add=choice]'); await pg.click('[data-add=short]');
+await pg.fill('#q0', '화면 시험 객관식'); await pg.fill('[data-q="0"] [data-opt="0"]', '가'); await pg.fill('[data-q="0"] [data-opt="1"]', '나'); await pg.check('[data-q="0"] [data-ans="1"]'); await pg.fill('#qp0', '10');
+await pg.fill('#q1', '화면 시험 주관식'); await pg.fill('#qa1', '답'); await pg.fill('#qp1', '5'); assert.equal(await pg.inputValue('#t_total'), '15점');
+await pg.fill('#t_title', '화면에서 만든 과제'); await pg.selectOption('#t_course', { index: 1 }); await pg.click('#t_draft');
+const trow = pg.locator('tr', { hasText: '화면에서 만든 과제' }).first(); await trow.waitFor(); assert.match(await trow.innerText(), /임시저장/);
+await trow.locator('[data-aedit]').click(); await pg.waitForSelector('[data-q="1"]'); assert.equal(await pg.isChecked('[data-q="0"] [data-ans="1"]'), true); await pg.click('#t_pub');
+await pg.locator('tr', { hasText: '화면에서 만든 과제' }).first().waitFor(); assert.match(await pg.locator('tr', { hasText: '화면에서 만든 과제' }).first().innerText(), /출제/);
 await pg.click('[data-tab=events]'); await pg.waitForSelector('#imc');
 // 12/6 런런과 같게: 왼쪽 메뉴 4묶음 14개 + 새 화면(노출·자료·그룹·환경설정·수료증 템플릿), 손님 화면 반영
 assert.deepEqual(await pg.locator('#nav h2').allInnerTexts(), ['콘텐츠 관리', '회원', '소통', '설정']);
