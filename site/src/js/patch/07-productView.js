@@ -725,9 +725,33 @@ SFUI.register('productView', SFUI.__pv = function() {
   }
   // (10/23) 상세 설명을 [제목] 줄로 나눠요. '[커리큘럼]'·'【강사 소개】'처럼 괄호로 감싼 20자 이내 한 줄만 제목으로 봐요
   //   첫 제목 앞의 글은 '소개' 칸. 제목 줄이 없으면 null → 예전처럼 예시 내용 + 상세 설명
+  // (12/6) 에디터에 이미지를 넣으면 '[소개]'·'[프로그램]' 제목 줄이 이미지와 한 문단(<br>)으로 합쳐져 제목으로 안 읽히던 문제 → 제목 줄을 제 문단으로 떼어 내요
+  function splitHeads(W, RE) {
+    [].forEach.call(W.querySelectorAll("p"), (function(p) {
+      if (!p.querySelector("img,iframe,video") || p.querySelector("p,div,table") || ![].some.call(p.childNodes, (function(n) { return 3 === n.nodeType && RE.test(n.nodeValue); }))) return;
+      var segs = [ [] ];
+      [].slice.call(p.childNodes).forEach((function(n) {
+        if (3 === n.nodeType && RE.test(n.nodeValue)) {
+          var h = document.createElement("p");
+          h.textContent = n.nodeValue.trim(), segs.push(h, []);
+        } else segs[segs.length - 1].push(n);
+      }));
+      segs.forEach((function(g) {
+        if (g.nodeType) return void p.parentNode.insertBefore(g, p);
+        while (g.length && "BR" === g[0].nodeName) g.shift(); // 제목 앞뒤 줄바꿈은 빼요
+        while (g.length && "BR" === g[g.length - 1].nodeName) g.pop();
+        if (!g.some((function(n) { return 1 === n.nodeType ? "STYLE" !== n.tagName : n.nodeValue.trim(); }))) return;
+        var q = p.cloneNode(!1);
+        g.forEach((function(n) { q.appendChild(n); })), p.parentNode.insertBefore(q, p);
+      }));
+      p.parentNode.removeChild(p);
+    }));
+  }
   function ownSecs(W) {
     // (10/26) 아임웹이 본문을 겹겹이 감싸고 옆에 '하단 공통' 상자를 붙이면 [제목] 줄을 못 찾던 문제 → 제목 줄이 들어 있는 상자를 직접 찾아요
-    var RE = /^\s*[\[【]\s*([^\[\]【】]{1,20}?)\s*[\]】]\s*$/, hd = [].filter.call(W.querySelectorAll("p,h1,h2,h3,h4,h5,h6,div"), (function(x) {
+    var RE = /^\s*[\[【]\s*([^\[\]【】]{1,20}?)\s*[\]】]\s*$/;
+    splitHeads(W, RE);
+    var hd = [].filter.call(W.querySelectorAll("p,h1,h2,h3,h4,h5,h6,div"), (function(x) {
       return !x.querySelector("p,div,img,iframe,video,table") && RE.test(x.textContent);
     }))[0];
     if (!hd) return null;
