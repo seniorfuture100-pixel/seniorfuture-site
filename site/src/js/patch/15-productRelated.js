@@ -5,13 +5,21 @@
      → 지금 교육 목록(/course)에 보이는 상품만 받아서 만들어요(품절·판매 종료·이 상품은 빼요) · 하나도 없으면 칸을 만들지 않아요
    (12/6) 관리자 '연관상품'으로 지정한 상품이 있으면 그 상품만 보여 줘요(교육·무료 라이브 상세 둘 다).
      아임웹이 연관상품을 손님 페이지에 안 실어 줘서, 관리자 화면에서 읽어 아래 SFUI.relMap 에 적어 둬요
-     (상품 번호: [연관상품 번호…]). 연관상품을 바꾸면 tools/site/rel-sync.md 순서로 다시 맞춰요. */
+     (상품 번호: [연관상품 번호…]). 연관상품을 바꾸면 tools/site/rel-sync.md 순서로 다시 맞춰요.
+   (12/6) 매일 자동 점검이 관리자 연관상품을 읽어 저장소 site/rel.json 을 고쳐요 → 화면은 그 파일을 먼저 읽어요(5분 캐시, 재배포 없이 반영).
+     못 읽으면 아래 SFUI.relMap(빌드할 때의 사본)을 써요. 브랜치를 옮기면 SFUI.relUrl 도 바꿔요. */
+SFUI.relUrl = 'https://raw.githubusercontent.com/seniorfuture100-pixel/seniorfuture-site/claude/cta-restore-1204/site/rel.json';
 SFUI.relMap = /*REL*/{"115":[116],"116":[115]}/*REL*/;
 SFUI.register('productRelated', function () {
   var pv = document.querySelector('.sf-pv--course, .sf-pv--live');
   if (!pv || !window.fetch || !SFUI.once(pv, 'Related')) return;
   var idx = +new URLSearchParams(location.search).get('idx');
-  var rel = (SFUI.relMap[idx] || []).filter(function (x) { return x !== idx; });
+  var relMap = new Promise(function (ok) {
+    setTimeout(function () { ok(SFUI.relMap); }, 3000);
+    fetch(SFUI.relUrl).then(function (r) { return r.ok ? r.json() : SFUI.relMap; }).then(function (m) { ok(m && typeof m === 'object' ? m : SFUI.relMap); })['catch'](function () { ok(SFUI.relMap); });
+  });
+  relMap.then(function (m) { build(((m || {})[idx] || []).map(Number).filter(function (x) { return x && x !== idx; })); });
+  function build(rel) {
   if (!rel.length && !pv.classList.contains('sf-pv--course')) return; // 무료 라이브는 연관상품을 지정했을 때만
   var pq = /preview_mode=1/.test(location.search) ? '?preview_mode=1' : '';
   var tmp = document.createElement('div');
@@ -53,4 +61,5 @@ SFUI.register('productRelated', function () {
     pv.parentNode.insertBefore(sec, pv.nextSibling);
     if (SFUI.init) SFUI.init(sec);
   })['catch'](function () {});
+  }
 })
