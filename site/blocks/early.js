@@ -26,6 +26,19 @@
   // 시간으로는 풀지 않아요(12/6 측정: 느린 휴대폰은 본문이 21~48초에 걸쳐 끊겨 와서, 몇 초로 정해 풀면 꾸미기 전 화면이 비쳐요).
   //   꾸밈이 끝나거나 문서를 다 읽으면(DOMContentLoaded) 보여요.
   var show = function () { html.classList.add('sf-init'); };
+  // (12/6 사장님) 약관·개인정보 주소(?mode=policy|privacy)는 아임웹이 홈을 먼저 그리고 나중에(느린 휴대폰 7초 뒤) 약관 창을 띄워요.
+  //   그 사이 홈만 보이지 않게, 첫 그림부터 약관 창 자리(제목 + 불러오는 중)를 보여 주고 진짜 창이 뜨면 걷어요.
+  var pm = /[?&]mode=(policy|privacy)(&|$)/.exec(w.location.search);
+  if (pm) {
+    st.textContent += 'html.sf-pol::before{content:"";position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.5);z-index:2147483646}' +
+      'html.sf-pol::after{content:attr(data-sf-pol) "\\A\\A불러오는 중이에요…";white-space:pre;position:fixed;top:80px;bottom:0;left:50%;width:600px;max-width:100%;-webkit-transform:translateX(-50%);transform:translateX(-50%);box-sizing:border-box;padding:24px;background:#fff;color:#212529;font-size:18px;line-height:1.6;z-index:2147483647}';
+    html.setAttribute('data-sf-pol', pm[1] === 'policy' ? '이용약관' : '개인정보처리방침');
+    html.classList.add('sf-pol');
+    var pmo, polOff = function () { html.classList.remove('sf-pol'); if (pmo) pmo.disconnect(); };
+    pmo = new MutationObserver(function () { var m = d.getElementById('cocoaModal'); if (m && /(^| )in( |$)/.test(m.className)) polOff(); });
+    pmo.observe(html, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    w.addEventListener('load', function () { setTimeout(polOff, 8000); }); // 창이 끝내 안 뜨면 홈을 보여요
+  }
   setTimeout(function () { html.classList.add('sf-shop-free'); }, 4000);
   var A = w.Element && Element.prototype.attachShadow;
   if (A && !A.__sf) {
