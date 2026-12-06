@@ -120,7 +120,14 @@ if (window.SF_PG_HIDE) {
   st.textContent += 'html:not(.sf-pay-free):not(.sf-pay-ready) #oms-shop-payment>*{visibility:hidden!important}';
   // Keep the footer anchored when payment or points history changes during loading.
   st.textContent += '.sf-oc-list,.sf-pt-list{overflow-anchor:none}';
+  // (12/6 사장님) 느린 휴대폰에서 본문이 조금씩 도착하면 꾸미기 전 화면(옛 화면)이 먼저 그려졌어요(홈: 약 2.8초).
+  //   꾸밈이 한 번 끝날 때까지 본문을 숨겨요. 이 코드는 꾸밈 묶음(SFUI)이 읽혔을 때만 돌아서, 묶음이 안 오면 숨기지 않아요.
+  //   opacity 도 같이: 안쪽 요소가 visibility:visible 을 따로 가지면 숨김을 뚫고 보여요(/business 카드)
+  st.textContent += 'html:not(.sf-init) body{visibility:hidden!important;opacity:0!important}';
   (d.head || html).appendChild(st);
+  // 시간으로는 풀지 않아요(12/6 측정: 느린 휴대폰은 본문이 21~48초에 걸쳐 끊겨 와서, 몇 초로 정해 풀면 꾸미기 전 화면이 비쳐요).
+  //   꾸밈이 끝나거나 문서를 다 읽으면(DOMContentLoaded) 보여요.
+  var show = function () { html.classList.add('sf-init'); };
   setTimeout(function () { html.classList.add('sf-shop-free'); }, 4000);
   var A = w.Element && Element.prototype.attachShadow;
   if (A && !A.__sf) {
@@ -137,15 +144,17 @@ if (window.SF_PG_HIDE) {
   var done = false, mo;
   function ready() { var f = d.getElementById('doz_footer_wrap'); return f && f.nextSibling; }
   function go() {
-    if (done || !ready()) return;
+    if (done) return;
+    if (!ready()) return;
     done = true; if (mo) mo.disconnect();
-    w.SFUI.init(d);
+    try { w.SFUI.init(d); } finally { show(); }
     try { w.performance.mark('sf-early-init'); } catch (e) {}
   }
   mo = new MutationObserver(go);
   mo.observe(html, { childList: true, subtree: true });
   d.addEventListener('DOMContentLoaded', function () {
     if (mo) mo.disconnect();
+    html.classList.add('sf-init'); // 푸터가 없는 화면도 여기서는 보여요(묶음의 꾸밈이 이 줄보다 먼저 돌아요)
     setTimeout(function () { html.classList.add('sf-pay-free'); }, 6000); // 결제 꾸밈이 실패해도 6초 뒤엔 원본을 보여요
     if (!d.body || !d.body.classList.contains('shop_view') || html.classList.contains('sf-pv-on')) return;
     // The listing timeout must not reveal a product while its HTML is still arriving.
