@@ -398,17 +398,27 @@ async function staffView() {
   const cfg = await api('GET', '/admin/config'), staff = cfg.staff || [], ROLE = { admin: '관리자 (모든 강좌 열람)', instructor: '강사', ta: '조교' };
   main.innerHTML = `<h2 style="margin-bottom:16px">강사·조교 관리</h2>
   <div class="card">
-    <p class="muted" style="margin-top:0">이미 가입한 회원에게 권한을 줘요. 관리자는 모든 강좌를, 강사·조교는 맡은 강좌를 결제 없이 열어 보고(비공개·예약 전 강좌 포함) 강의 화면에서 Q&A 에 바로 답할 수 있어요.</p>
+    <p class="muted" style="margin-top:0">회원을 찾아 목록에서 고른 뒤 역할을 정해요. 강의실에 한 번이라도 들어온 회원이 검색돼요. 관리자는 모든 강좌를, 강사·조교는 맡은 강좌를 결제 없이 열어 보고(비공개·예약 전 강좌 포함) 강의 화면에서 Q&A 에 바로 답할 수 있어요.</p>
     <div class="scroll"><table><thead><tr><th>회원</th><th>역할</th><th>맡은 강좌</th><th></th></tr></thead><tbody>${staff.map((s, i) => `<tr><td>${esc(s.name || '')} <span class="muted">${esc(s.code)}</span></td><td>${ROLE[s.role]}</td><td>${s.role === 'admin' ? '전체' : esc(s.courses.map((id) => (courses.find((c) => c.id === id) || {}).title || '').filter(Boolean).join(', ') || '-')}</td><td><button class="btn sm" data-del="${i}">권한 빼기</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">아직 없어요.</td></tr>'}</tbody></table></div>
-    <form id="sf"><div class="grid2"><div><label for="scode">회원 코드 또는 이메일</label><input id="scode" required placeholder="m2026… 또는 이메일"></div><div><label for="srole">역할</label><select id="srole">${Object.keys(ROLE).map((k) => `<option value="${k}">${ROLE[k]}</option>`).join('')}</select></div></div>
+    <form id="sf"><div class="grid2"><div><label for="scode">회원 찾기 (이름·이메일·회원 코드)</label><input id="scode" required autocomplete="off" placeholder="이름이나 이메일을 적어 보세요"><ul id="sfind" class="chk" aria-live="polite"></ul></div><div><label for="srole">역할</label><select id="srole">${Object.keys(ROLE).map((k) => `<option value="${k}">${ROLE[k]}</option>`).join('')}</select></div></div>
     <label for="scourses">맡을 강좌 (강사·조교만. Ctrl 을 누른 채 여러 개 고르기)</label><select id="scourses" multiple size="4" style="min-height:120px">${courses.map((c) => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select>
     <p style="margin-top:16px"><button class="btn main">권한 주기</button></p></form></div>`;
   const saveStaff = async (list) => { await api('PATCH', '/admin/config', { staff: list }); toast('저장했어요'); go('staff'); };
   main.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => saveStaff(staff.filter((_, i) => i !== +b.dataset.del)));
+  // 회원 찾기: 적는 대로 이름·이메일이 맞는 회원을 보여 주고, 누르면 그 회원이 골라져요
+  const sc = document.getElementById('scode'), sfind = document.getElementById('sfind'); let picked = null, seq = 0;
+  sc.oninput = async () => {
+    picked = null; const q = sc.value.trim(), my = ++seq;
+    if (q.length < 2) { sfind.innerHTML = ''; return; }
+    const list = (await api('GET', '/admin/members?q=' + encodeURIComponent(q), null, true).catch(() => [])).slice(0, 8);
+    if (my !== seq) return; // 그새 더 적었으면 늦게 온 답은 버려요
+    sfind.innerHTML = list.map((x, i) => `<li><button type="button" class="btn sm" data-pick="${i}">${esc(x.name || '이름 없음')} · ${esc(x.email || x.code)}</button></li>`).join('') || '<li class="muted">찾는 회원이 없어요. 그 회원이 강의실(/learn-run)에 한 번 들어온 뒤 다시 찾아 주세요.</li>';
+    sfind.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => { picked = list[+b.dataset.pick]; sc.value = (picked.name || '이름 없음') + ' · ' + (picked.email || picked.code); sfind.innerHTML = `<li class="ok">✓ ${esc(sc.value)} 회원을 골랐어요</li>`; });
+  };
   document.getElementById('sf').onsubmit = async (e) => {
     e.preventDefault();
-    const q = document.getElementById('scode').value.trim(), found = (await api('GET', '/admin/members?q=' + encodeURIComponent(q))).find((x) => x.code === q || x.email === q);
-    if (!found && !/^m[0-9a-zA-Z]{8,40}$/.test(q)) return toast('회원을 찾지 못했어요. 회원 코드를 넣어 주세요');
+    const q = sc.value.trim(), found = picked || (await api('GET', '/admin/members?q=' + encodeURIComponent(q))).find((x) => x.code === q || x.email === q);
+    if (!found && !/^m[0-9a-zA-Z]{8,40}$/.test(q)) return toast('목록에서 회원을 골라 주세요');
     const code = found ? found.code : q;
     saveStaff(staff.filter((s) => s.code !== code).concat({ code, name: found ? found.name : '', role: document.getElementById('srole').value, courses: [...document.getElementById('scourses').selectedOptions].map((o) => o.value) }));
   };

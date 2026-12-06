@@ -116,7 +116,7 @@ assert.equal(await pg.locator('#vids option[value="' + vid + '"]').count(), 1);
 await pg.locator('tr[data-l] [data-f=vimeo]').first().fill(vid); await pg.locator('tr[data-l] [data-save]').first().click();
 await pg.waitForFunction((v) => { const i = document.querySelector('tr[data-l] [data-f=vimeo]'); return i && i.value === v && i.closest('td').innerText.includes('1분'); }, vid);
 await pg.click('[data-tab=staff]'); await pg.waitForSelector('#sf');
-await pg.fill('#scode', 'm20261205testmember001'); await pg.click('#sf button'); await pg.waitForSelector('[data-del]');
+await pg.fill('#scode', '김시'); await pg.click('#sfind [data-pick]'); await pg.selectOption('#srole', 'instructor'); await pg.click('#sf button.main'); await pg.waitForSelector('[data-del]'); // 이름으로 찾아 목록에서 골라요
 await pg.screenshot({ path: path.join(out, 'lms-admin-5-settings.png'), fullPage: true });
 await pg.click('[data-del]'); await pg.waitForFunction(() => !document.querySelector('[data-del]') && document.querySelector('#sf'));
 await pg.click('[data-tab=students]'); await pg.waitForSelector('#ef');
