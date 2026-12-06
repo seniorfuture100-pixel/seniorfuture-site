@@ -192,3 +192,7 @@
 /* 상품 화면 [수강하기]: 수강 중인 회원에게는 구매 버튼 줄의 다른 버튼을 숨기고 이것만 */
 .buy_btns.lms-enrolled>*:not(.lms-go){display:none!important}
 .buy_btns .lms-go{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:8px;background:#ff6f0f;color:#fff;font-size:17px;font-weight:700;text-decoration:none}
+/* 과제 안의 문제: 보기(라디오)는 작게, 답 칸은 넓게 */
+#sf-lms-app .lms-taskform .lms-tq label{font-weight:400}
+#sf-lms-app .lms-taskform .lms-tq input[type=radio]{width:22px;height:22px;padding:0}
+#sf-lms-app .lms-taskform .lms-tq input[type=text],#sf-lms-app .lms-taskform .lms-tq textarea{width:100%;height:auto}

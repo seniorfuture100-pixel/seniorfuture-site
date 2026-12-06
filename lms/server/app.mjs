@@ -103,6 +103,8 @@ const canApply = (c) => !!(c.apply_open && !c.product_no && !(Array.isArray(c.gr
 const quizOf = (c) => (Array.isArray(c.quiz) ? c.quiz : []);
 // 강좌 옵션(런런과 같게 12/6). 값이 없으면 예전 동작 그대로예요: 자율 수강 · 완료율 100% · 수강생 수 표시 · 수료증 발급 · 과제 필수
 const optsOf = (c) => { const o = (c && c.opts) || {}; return { mode: o.mode === 'seq' ? 'seq' : 'free', done_rate: o.done_rate >= 1 && o.done_rate <= 100 ? Math.round(o.done_rate) : 100, show_count: o.show_count !== false, cert: o.cert !== false, need_tasks: o.need_tasks !== false, free_count: o.free_count > 0 ? Math.min(50, Math.round(o.free_count)) : 0, cert_tpl: o.cert_tpl || null }; };
+// 과제 옵션: 문제(객관식 choice · 주관식 short · 서술형 essay)와 배점, 합격 기준 점수, 첨부할 수 있는 파일 수. 문제가 없으면 예전처럼 '제출 → 통과/다시 내기'
+const taskOpts = (a) => { const o = (a && a.opts) || {}, questions = Array.isArray(o.questions) ? o.questions : [], total = questions.reduce((s, q) => s + (q.points || 0), 0); return { questions, total, pass: Math.min(total, o.pass > 0 ? o.pass : 0), photos: o.photos >= 1 && o.photos <= 5 ? o.photos : 1 }; };
 const pubLessons = async (store, courseId) => (await store.list('lessons', { course_id: courseId })).filter((l) => l.published).sort((a, b) => a.sort - b.sort);
 // 수강 전에도 볼 수 있는 레슨: 맛보기 표시가 있거나, 강좌의 '무료 공개 강의 수' 안에 드는 앞쪽 레슨
 async function isFree(store, l, c) { if (l.preview) return true; const k = optsOf(c).free_count; if (!k) return false; const i = (await pubLessons(store, l.course_id)).findIndex((x) => x.id === l.id); return i >= 0 && i < k; }
@@ -235,7 +237,7 @@ async function admin(store, env, req, path, body) {
     if ('productText' in body) patch.productText = String(body.productText || '').trim().slice(0, 20);
     if ('theme' in patch) { // 테마: 대표 색 · 콘텐츠 최대 너비 · 직접 쓰는 CSS(관리자만 넣어요. 태그는 못 넣게 < 를 지워요)
       const t = patch.theme || {}, w = Math.round(+t.width);
-      patch.theme = { preset: String(t.preset || '').slice(0, 20), color: hex(t.color), width: w >= 720 && w <= 1600 ? w : null, css: String(t.css || '').replace(/</g, '').slice(0, 5000) };
+      patch.theme = { preset: String(t.preset || '').slice(0, 20), color: hex(t.color), bg: hex(t.bg), width: w >= 720 && w <= 1600 ? w : null, css: String(t.css || '').replace(/</g, '').slice(0, 5000) };
     }
     const value = { ...(await config(store)), ...patch };
     await log(store, 'config.update', value);
@@ -299,6 +301,20 @@ async function admin(store, env, req, path, body) {
     const file = 'materials/' + mm[1] + '/' + uid() + '.' + ext;
     return { file, url: await store.signUpload(file) };
   }
+  if ((mm = path.match(/^\/admin\/courses\/([\w-]+)\/materials\/opens$/)) && m === 'GET') { // 자료를 누가 언제 받았는지 + 아직 안 받은 수강생(지금 수강 중인 사람만 세요)
+    const title = new URL(req.url).searchParams.get('title') || '';
+    const [opens, enrolls, ms] = await Promise.all([store.list('material_opens', { course_id: mm[1] }), store.list('enrollments', { course_id: mm[1] }), store.list('members')]);
+    const live = [...new Set(enrolls.filter(isActive).map((e) => e.member_code))], nm = (c) => { const x = ms.find((y) => y.code === c) || {}; return { name: x.name || '', email: x.email || '' }; };
+    const got = opens.filter((o) => o.title === title && live.includes(o.member_code));
+    return { got: got.map((o) => ({ ...nm(o.member_code), at: o.updated_at })), not: live.filter((c) => !got.some((o) => o.member_code === c)).map(nm) };
+  }
+  if ((mm = path.match(/^\/admin\/courses\/([\w-]+)\/materials\/rename$/)) && m === 'POST') { // 자료명만 바꿔요. 파일과 받은 기록은 그대로 따라가요
+    const c = await store.get('courses', { id: mm[1] }) || bad(404, '강좌가 없어요'), from = String(body.from || ''), to = String(body.to || '').trim().slice(0, 100), mats = c.materials || [];
+    if (!to || !mats.some((x) => x.title === from) || mats.some((x) => x.title === to)) bad(400, '자료 이름을 다시 확인해 주세요(같은 이름은 쓸 수 없어요)');
+    await store.update('courses', { id: c.id }, { materials: mats.map((x) => (x.title === from ? { ...x, title: to } : x)) });
+    await store.update('material_opens', { course_id: c.id, title: from }, { title: to });
+    return { ok: true };
+  }
   if ((mm = path.match(/^\/admin\/courses\/([\w-]+)\/lessons$/)) && m === 'POST') {
     if (!body.title) bad(400, '레슨 이름을 넣어 주세요');
     const sib = await store.list('lessons', { course_id: mm[1] });
@@ -315,18 +331,30 @@ async function admin(store, env, req, path, body) {
     return store.insert('assignments', { id: uid(), course_id: mm[1], sort: sib.length + 1, title: body.title, body: body.body || '', kind: 'text', due_at: null, published: body.published !== false, created_at: now() });
   }
   if ((mm = path.match(/^\/admin\/assignments\/([\w-]+)$/)) && m === 'PATCH') {
-    const patch = pick(body, ['title', 'body', 'sort', 'published', 'kind', 'due_at']);
+    const patch = pick(body, ['title', 'body', 'sort', 'published', 'kind', 'due_at', 'opts']);
+    if ('opts' in patch) {
+      const o = patch.opts || {}, qs = Array.isArray(o.questions) ? o.questions.slice(0, 50) : [];
+      if (qs.some((q) => !q || !String(q.q || '').trim() || !['choice', 'short', 'essay'].includes(q.type) || (q.type === 'choice' && (!Array.isArray(q.options) || q.options.length < 2 || !(q.answer >= 0 && q.answer < q.options.length))) || (q.type === 'short' && !String(q.answer == null ? '' : q.answer).trim()))) bad(400, '문제 형식이 올바르지 않아요(객관식은 보기 2개 이상·정답 1개, 주관식은 정답 필요)');
+      const questions = qs.map((q) => ({ type: q.type, q: String(q.q).trim().slice(0, 500), options: q.type === 'choice' ? q.options.map((x) => String(x).slice(0, 200)) : [], answer: q.type === 'choice' ? +q.answer : q.type === 'short' ? String(q.answer).trim().slice(0, 200) : '', points: Math.max(1, Math.min(100, Math.round(+q.points) || 1)) }));
+      patch.opts = { questions, pass: Math.max(0, Math.round(+o.pass) || 0), photos: Math.max(1, Math.min(5, Math.round(+o.photos) || 1)) };
+    }
     if ('kind' in patch && !['text', 'link', 'photo'].includes(patch.kind)) bad(400, '과제 종류가 올바르지 않아요');
     if ('due_at' in patch) { if (patch.due_at && isNaN(Date.parse(patch.due_at))) bad(400, '마감 시각을 다시 확인해 주세요'); patch.due_at = patch.due_at ? new Date(patch.due_at).toISOString() : null; }
     return (await store.update('assignments', { id: mm[1] }, patch))[0] || bad(404, '과제가 없어요');
   }
   if (path === '/admin/submissions' && m === 'GET') {
     const [ss, as, ms, cs] = await Promise.all([store.list('submissions'), store.list('assignments'), store.list('members'), store.list('courses')]);
-    return ss.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)).slice(0, 200).map((s) => { const a = as.find((x) => x.id === s.assignment_id) || {}; return { ...s, assignment: a.title, course_id: a.course_id, course: (cs.find((c) => c.id === a.course_id) || {}).title, name: (ms.find((x) => x.code === s.member_code) || {}).name }; });
+    return ss.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)).slice(0, 200).map((s) => { const a = as.find((x) => x.id === s.assignment_id) || {}; const o = taskOpts(a); return { ...s, total: o.total, pass: o.pass, qs: o.questions.map((q) => ({ type: q.type, q: q.q, options: q.options })), assignment: a.title, course_id: a.course_id, course: (cs.find((c) => c.id === a.course_id) || {}).title, name: (ms.find((x) => x.code === s.member_code) || {}).name }; });
   }
   if ((mm = path.match(/^\/admin\/submissions\/([\w-]+)\/(\w+)$/)) && m === 'PATCH') { // 과제 확인: 통과 / 다시 내기 + 한마디
     if (body.status && !['submitted', 'passed', 'returned'].includes(body.status)) bad(400, '상태 값이 올바르지 않아요');
-    return (await store.update('submissions', { assignment_id: mm[1], member_code: mm[2] }, pick(body, ['status', 'feedback'])))[0] || bad(404, '제출물이 없어요');
+    const patch = pick(body, ['status', 'feedback']);
+    if ('score' in body) { // 점수로 채점: 합격 기준 이상이면 통과, 아니면 다시 내기
+      const o = taskOpts(await store.get('assignments', { id: mm[1] }));
+      if (!o.total || !(+body.score >= 0 && +body.score <= o.total)) bad(400, '점수는 0 ~ ' + o.total + '점 사이로 넣어 주세요');
+      patch.score = Math.round(+body.score); if (!patch.status) patch.status = patch.score >= o.pass ? 'passed' : 'returned';
+    }
+    return (await store.update('submissions', { assignment_id: mm[1], member_code: mm[2] }, patch))[0] || bad(404, '제출물이 없어요');
   }
   if (path === '/admin/file' && m === 'GET') { // 과제 파일 보기: 10분짜리 주소
     const p = new URL(req.url).searchParams.get('path') || '';
@@ -526,8 +554,8 @@ export async function handle(req, env, store) {
         const res = [];
         for (const a of as.filter((x) => x.published).sort((x, y) => x.sort - y.sort)) {
           if (!(await activeEnroll(store, code, a.course_id))) continue;
-          const s = subs.find((x) => x.assignment_id === a.id);
-          res.push({ id: a.id, courseId: a.course_id, course: (cs.find((c) => c.id === a.course_id) || {}).title, title: a.title, body: a.body, kind: a.kind || 'text', dueAt: a.due_at || null, submission: s ? { body: s.body, link: s.link, status: s.status, feedback: s.feedback, late: !!s.late, file: !!s.file, at: s.updated_at } : null });
+          const s = subs.find((x) => x.assignment_id === a.id), o = taskOpts(a);
+          res.push({ questions: o.questions.map((q) => ({ type: q.type, q: q.q, options: q.options, points: q.points })), total: o.total, pass: o.pass, photos: o.photos, id: a.id, courseId: a.course_id, course: (cs.find((c) => c.id === a.course_id) || {}).title, title: a.title, body: a.body, kind: a.kind || 'text', dueAt: a.due_at || null, submission: s ? { score: s.score == null ? null : s.score, answers: s.answers || null, body: s.body, link: s.link, status: s.status, feedback: s.feedback, late: !!s.late, file: !!s.file, at: s.updated_at } : null });
         }
         return out(res);
       }
@@ -547,14 +575,21 @@ export async function handle(req, env, store) {
         if (!(await activeEnroll(store, code, a.course_id))) bad(403, '수강 등록이 필요합니다');
         const text = String(body.body || '').trim().slice(0, 5000), link = String(body.link || '').trim().slice(0, 500);
         const file = String(body.file || '');
-        if (file && !file.startsWith('tasks/' + a.id + '/' + code + '/')) bad(400, '파일을 다시 올려 주세요'); // 내가 이 과제에 올린 파일만
-        if (!text && !link && !file) bad(400, '내용이나 링크·파일을 넣어 주세요');
+        const o = taskOpts(a), qs = o.questions, files = file.split('\n').filter(Boolean); // 파일 여러 개는 줄바꿈으로 이어서 보내요
+        if (files.some((p) => !p.startsWith('tasks/' + a.id + '/' + code + '/'))) bad(400, '파일을 다시 올려 주세요'); // 내가 이 과제에 올린 파일만
+        if (files.length > o.photos) bad(400, '파일은 ' + o.photos + '개까지 올릴 수 있어요');
+        const ans = qs.map((q, i) => String((Array.isArray(body.answers) ? body.answers[i] : '') == null ? '' : (Array.isArray(body.answers) ? body.answers[i] : '')).trim().slice(0, 3000));
+        if (qs.length && ans.some((x) => !x)) bad(400, '모든 문제에 답해 주세요');
+        if (!qs.length && !text && !link && !file) bad(400, '내용이나 링크·파일을 넣어 주세요');
+        // 객관식·주관식은 서버가 바로 채점해요. 서술형이 있으면 강사가 점수를 줄 때까지 '확인 전'
+        const score = qs.reduce((n, q, i) => n + ((q.type === 'choice' ? +ans[i] === q.answer : q.type === 'short' ? ans[i].toLowerCase() === String(q.answer).toLowerCase() : false) ? q.points : 0), 0);
+        const status = !qs.length || qs.some((q) => q.type === 'essay') ? 'submitted' : score >= o.pass ? 'passed' : 'returned';
         if (link && !/^https?:\/\//i.test(link)) bad(400, '링크는 http 로 시작해야 해요');
         if (a.kind && a.kind !== 'text' && !link && !(file && a.kind === 'photo')) bad(400, a.kind === 'photo' ? '사진·파일을 올려 주세요' : '링크를 넣어 주세요');
         const old = await store.get('submissions', { assignment_id: a.id, member_code: code });
         if (old && old.status === 'passed') bad(409, '이미 통과한 과제예요');
-        await store.upsert('submissions', { assignment_id: a.id, member_code: code, body: text, link, file: file || null, status: 'submitted', late: !!(a.due_at && a.due_at < now()), created_at: now(), updated_at: now() }, ['assignment_id', 'member_code']); // 마감 뒤에도 받되 '지각'으로 표시해요
-        return out({ ok: true });
+        await store.upsert('submissions', { assignment_id: a.id, member_code: code, body: text, link, file: file || null, ...(qs.length ? { answers: ans, score } : {}), status, late: !!(a.due_at && a.due_at < now()), created_at: now(), updated_at: now() }, ['assignment_id', 'member_code']); // 마감 뒤에도 받되 '지각'으로 표시해요
+        return out({ ok: true, status, score: qs.length ? score : null });
       }
       if ((mm = path.match(/^\/student\/courses\/([\w-]+)$/))) {
         const c = await store.get('courses', { id: mm[1] });

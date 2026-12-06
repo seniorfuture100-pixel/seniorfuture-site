@@ -293,12 +293,20 @@
       if (st !== 200) return fail(st, list);
       var h = '';
       for (var i = 0; i < list.length; i++) {
-        var a = list[i], s = a.submission, done = s && s.status === 'passed';
+        var a = list[i], s = a.submission, done = s && s.status === 'passed', qs = a.questions || [], qh = '', j, k, q, old;
+        for (j = 0; j < qs.length; j++) {
+          q = qs[j]; old = s && s.answers ? s.answers[j] || '' : '';
+          qh += '<fieldset class="lms-q lms-tq" data-type="' + q.type + '"><legend>' + (j + 1) + '. ' + esc(q.q) + ' (' + q.points + '점)</legend>';
+          if (q.type === 'choice') for (k = 0; k < q.options.length; k++) qh += '<label><input type="radio" name="t' + i + 'q' + j + '" value="' + k + '"' + (old === String(k) ? ' checked' : '') + '> ' + esc(q.options[k]) + '</label>';
+          else if (q.type === 'short') qh += '<input type="text" maxlength="200" aria-label="' + (j + 1) + '번 답" value="' + esc(old) + '">';
+          else qh += '<textarea rows="5" maxlength="3000" aria-label="' + (j + 1) + '번 답">' + esc(old) + '</textarea>';
+          qh += '</fieldset>';
+        }
         h += '<li class="lms-post lms-task"><p class="lms-post__who">' + esc(a.course) + '</p><h2 class="lms-card__title">' + esc(a.title) + '</h2>' + (a.body ? '<p class="lms-task__body">' + esc(a.body) + '</p>' : '') + (a.dueAt ? '<p class="lms-meta">마감 ' + day(a.dueAt) + (s && s.late ? ' · 마감 뒤에 제출했어요(지각)' : '') + '</p>' : '') +
-          (s ? '<p class="lms-chip' + (done ? ' is-on' : '') + '">' + TASK_STATE[s.status] + '</p>' + (s.feedback ? '<p class="lms-post__ans"><b>강사 한마디</b> ' + esc(s.feedback) + '</p>' : '') : '') +
-          (done ? '<p>' + esc(s.body) + '</p>' : '<form class="lms-taskform" data-id="' + a.id + '"><label for="lms-task-' + i + '">' + (a.kind === 'link' || a.kind === 'photo' ? '설명(선택)' : '내용') + '</label><textarea id="lms-task-' + i + '" rows="4" maxlength="5000">' + esc(s ? s.body : '') + '</textarea>' +
+          (s ? '<p class="lms-chip' + (done ? ' is-on' : '') + '">' + TASK_STATE[s.status] + '</p>' + (s.score !== null && s.score !== undefined && a.total ? '<p class="lms-meta">점수 ' + s.score + ' / ' + a.total + '점 · 합격 ' + a.pass + '점 이상</p>' : '') + (s.feedback ? '<p class="lms-post__ans"><b>강사 한마디</b> ' + esc(s.feedback) + '</p>' : '') : (qs.length ? '<p class="lms-meta">' + qs.length + '문제 · 만점 ' + a.total + '점 · 합격 ' + a.pass + '점 이상</p>' : '')) +
+          (done ? '<p>' + esc(s.body) + '</p>' : '<form class="lms-taskform" data-id="' + a.id + '" data-photos="' + (a.photos || 1) + '"><label for="lms-task-' + i + '">' + (qs.length ? '하고 싶은 말(선택)' : a.kind === 'link' || a.kind === 'photo' ? '설명(선택)' : '내용') + '</label><textarea id="lms-task-' + i + '" rows="4" maxlength="5000">' + esc(s ? s.body : '') + '</textarea>' +
             '<label for="lms-link-' + i + '">' + (a.kind === 'photo' ? '사진·파일 주소 — 구글 드라이브 등에 올린 뒤 공유 주소를 붙여 넣어 주세요' : a.kind === 'link' ? '링크 — 문서·블로그 주소' : '링크(선택) — 문서·블로그 주소') + '</label><input id="lms-link-' + i + '" type="url" inputmode="url" placeholder="https://" value="' + esc(s ? s.link : '') + '">' +
-            '<label for="lms-file-' + i + '">파일(선택) — 사진·PDF, 10MB 까지' + (s && s.file ? ' · 올린 파일이 있어요(새로 고르면 바뀌어요)' : '') + '</label><input id="lms-file-' + i + '" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">' +
+            '<label for="lms-file-' + i + '">파일(선택) — 사진·PDF, 10MB 까지' + (a.photos > 1 ? ', ' + a.photos + '개까지' : '') + (s && s.file ? ' · 올린 파일이 있어요(새로 고르면 바뀌어요)' : '') + '</label><input id="lms-file-' + i + '" type="file"' + (a.photos > 1 ? ' multiple' : '') + ' accept="image/jpeg,image/png,image/webp,application/pdf">' + qh +
             '<button type="submit" class="lms-btn lms-btn--main">' + (s ? '다시 제출' : '제출하기') + '</button></form>') + '</li>';
       }
       set('<h1 class="lms-h1">내 과제</h1>' + (h ? '<ul class="lms-posts lms-posts--page">' + h + '</ul>' : '<div class="lms-empty"><p>등록된 과제가 없어요.</p></div>'));
@@ -362,6 +370,7 @@
     api('GET', '/student/config', null, function (st, d) {
       var th = (st === 200 && d.theme) || {};
       if (/^#[0-9a-fA-F]{6}$/.test(th.color || '')) { app.style.setProperty('--o', th.color); app.style.setProperty('--ot', th.color); }
+      if (/^#[0-9a-fA-F]{6}$/.test(th.bg || '')) app.style.background = th.bg;
       if (th.width) app.style.maxWidth = th.width + 'px';
       if (th.css) { var s = document.createElement('style'); s.id = 'sf-lms-theme'; s.textContent = th.css; document.head.appendChild(s); }
     });
@@ -437,25 +446,35 @@
       var f = e.target;
       if (f.classList.contains('lms-taskform')) {
         e.preventDefault();
-        var tb = $('button', f), fi = $('input[type=file]', f), file = fi && fi.files && fi.files[0], aid = f.getAttribute('data-id');
+        var tb = $('button', f), fi = $('input[type=file]', f), files = fi && fi.files ? fi.files : [], aid = f.getAttribute('data-id'), paths = [], tq = f.querySelectorAll('.lms-tq'), answers = [], n, el;
+        for (n = 0; n < tq.length; n++) {
+          el = tq[n].getAttribute('data-type') === 'choice' ? tq[n].querySelector('input:checked') : tq[n].querySelector('input,textarea');
+          if (!el || !String(el.value).replace(/\s/g, '')) return alert((n + 1) + '번 문제에 답해 주세요.');
+          answers.push(el.value);
+        }
+        if (files.length > +f.getAttribute('data-photos')) return alert('파일은 ' + f.getAttribute('data-photos') + '개까지 올릴 수 있어요.');
         var oops = function (m) { tb.disabled = false; alert(m || '제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); };
         var send = function (path) {
-          api('POST', '/student/assignments/' + aid, { body: $('textarea', f).value, link: $('input', f).value, file: path || '' }, function (st, d) {
+          api('POST', '/student/assignments/' + aid, { body: $('textarea', f).value, link: $('input', f).value, file: path || '', answers: answers }, function (st, d) {
             if (st !== 200) return oops(d.error);
             pageAssignments();
           });
         };
         tb.disabled = true;
-        if (!file) return send();
-        // 파일은 서버가 내준 올리기 주소로 저장소에 바로 보내고, 다 올라가면 제출해요
-        return api('POST', '/student/assignments/' + aid + '/upload', { name: file.name, type: file.type, size: file.size }, function (st, d) {
-          if (st !== 200) return oops(d.error);
-          var x = new XMLHttpRequest();
-          x.open('PUT', d.url, true);
-          x.setRequestHeader('content-type', file.type);
-          x.onreadystatechange = function () { if (x.readyState !== 4) return; if (x.status >= 200 && x.status < 300) send(d.file); else oops('파일을 올리지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'); };
-          x.send(file);
-        });
+        // 파일은 서버가 내준 올리기 주소로 저장소에 바로 보내고(여러 개면 하나씩 차례로), 다 올라가면 제출해요
+        var up = function (k) {
+          if (k >= files.length) return send(paths.join('\n'));
+          var file = files[k];
+          api('POST', '/student/assignments/' + aid + '/upload', { name: file.name, type: file.type, size: file.size }, function (st, d) {
+            if (st !== 200) return oops(d.error);
+            var x = new XMLHttpRequest();
+            x.open('PUT', d.url, true);
+            x.setRequestHeader('content-type', file.type);
+            x.onreadystatechange = function () { if (x.readyState !== 4) return; if (x.status >= 200 && x.status < 300) { paths.push(d.file); up(k + 1); } else oops('파일을 올리지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'); };
+            x.send(file);
+          });
+        };
+        return up(0);
       }
       if (f.classList.contains('lms-quiz')) {
         e.preventDefault();

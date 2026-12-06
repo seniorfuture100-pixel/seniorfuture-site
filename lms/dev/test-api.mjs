@@ -317,12 +317,12 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal((await c('POST', '/student/courses/' + C1 + '/materials', { title: '링크' }, tk)).data.url, 'https://example.com/a');
   // 테마·수료증·상품 화면 버튼 설정
   const png = 'data:image/png;base64,iVBORw0KGgo=';
-  await a('PATCH', '/admin/config', { theme: { preset: 'blue', color: '#1d4ed8', width: 1200, css: '.x{color:red}</style><script>' }, cert: { title: '수료증', template: 'B', color: '#123456', logo: png, seal: 'javascript:alert(1)' } });
+  await a('PATCH', '/admin/config', { theme: { preset: 'blue', color: '#1d4ed8', bg: '', width: 1200, css: '.x{color:red}</style><script>' }, cert: { title: '수료증', template: 'B', color: '#123456', logo: png, seal: 'javascript:alert(1)' } });
   let cfg = (await a('GET', '/admin/config')).data;
   assert.equal(cfg.theme.css, '.x{color:red}/style>script>');                               // 태그는 못 넣어요
   assert.equal(cfg.cert.logo, png); assert.equal(cfg.cert.seal, ''); assert.equal(cfg.cert.template, 'B');
   assert.equal(s.db.settings.find((x) => x.key === 'config').value.cert.logo, undefined);   // 그림은 설정과 따로 둬요
-  assert.deepEqual((await c('GET', '/student/config', null, tk)).data.theme, { preset: 'blue', color: '#1d4ed8', width: 1200, css: '.x{color:red}/style>script>' });
+  assert.deepEqual((await c('GET', '/student/config', null, tk)).data.theme, { preset: 'blue', color: '#1d4ed8', bg: '', width: 1200, css: '.x{color:red}/style>script>' });
   assert.deepEqual((await c('GET', '/student/product/103', null, tk)).data, { button: true, courseId: C1, text: '' });
   assert.equal((await c('GET', '/student/product/999', null, tk)).data.button, false);
   await a('PATCH', '/admin/config', { productButton: false });
