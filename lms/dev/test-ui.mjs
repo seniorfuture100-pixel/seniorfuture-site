@@ -147,7 +147,7 @@ await pg.screenshot({ path: path.join(out, 'lms-admin-7-materials.png'), fullPag
 await pg.click('[data-tab=groups]'); await pg.waitForSelector('#gf'); await pg.fill('#gcode', 'gtest1'); await pg.selectOption('#cs', C2); await pg.click('#gf button'); await pg.waitForSelector('[data-ung=gtest1]');
 await pg.screenshot({ path: path.join(out, 'lms-admin-8-groups.png'), fullPage: true });
 await pg.click('[data-ung=gtest1]'); await pg.waitForFunction(() => document.querySelector('#gf') && !document.querySelector('[data-c]'));
-await pg.click('[data-tab=settings]'); await pg.waitForSelector('#thf'); await pg.check('[name=th][value=green]'); await pg.click('#thf button.main'); await pg.waitForSelector('.msg');
+await pg.click('[data-tab=settings]'); await pg.waitForSelector('#thf'); await pg.click('label:has([name=th][value=green])'); await pg.click('[data-w="1200"]'); assert.equal(await pg.inputValue('#thw'), '1200'); await pg.click('[data-w=""]'); await pg.click('[form=thf]'); await pg.waitForSelector('.msg');
 await pg.screenshot({ path: path.join(out, 'lms-admin-9-settings.png'), fullPage: true });
 await pg.click('[data-tab=cert]'); await pg.waitForSelector('#pv'); await pg.check('[name=tp][value=C]'); assert.match(await pg.locator('#pv').getAttribute('class'), /C/); await pg.click('#tf button.main');
 await pg.screenshot({ path: path.join(out, 'lms-admin-10-cert.png'), fullPage: true });

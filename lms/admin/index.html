@@ -76,6 +76,10 @@ tr[draggable]{cursor:grab}tr.drag{opacity:.4}.grip{color:var(--t2);font-size:20p
 @media(max-width:900px){.tgrid{grid-template-columns:1fr}}
 .fbar{display:flex;gap:4px 8px;align-items:center;flex-wrap:wrap;background:#fff;border-radius:8px;padding:4px 10px;margin-bottom:20px}
 .fbar select,.fbar input{border:0;width:auto;flex:none;background:transparent}.fbar input[type=search]{flex:1;min-width:180px;max-width:none!important;border-left:1px solid var(--line);border-radius:0}.fbar #st,.fbar #ch{order:9;border-left:1px solid var(--line);border-radius:0}.fbar input[type=search]:first-child{border-left:0}
+.sgrid{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2fr);gap:20px;align-items:start;margin-bottom:20px}.sgrid .card{margin-bottom:20px}@media(max-width:1100px){.sgrid{grid-template-columns:1fr}}
+.pre{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pre label{display:grid;justify-items:center;gap:8px;margin:0;padding:14px 4px;border:1px solid var(--line);border-radius:8px;color:var(--t);font-size:13px;cursor:pointer;position:relative}.pre i{width:22px;height:22px;border-radius:6px}.pre label:has(:checked){border-color:var(--ot);background:var(--tint)}.pre label:focus-within{outline:2px solid var(--o)}
+.crow{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-top:8px;background:#fafafa;border-radius:8px}.crow p{flex:1;margin:0;display:grid}.crow small{color:var(--t2);font-size:12px}.crow input{width:44px;min-height:36px;padding:0;flex:none}.crow code{width:76px;font-size:13px}
+.mock{border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:13px}.mtab{display:flex;gap:24px;padding:0 20px;border-bottom:1px solid var(--line)}.mtab>*{padding:12px 0;border-bottom:2px solid transparent;color:var(--t2)}.mbody{padding:20px;background:#fff}.mcards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}.mcards>div{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.mcards>div>i{display:block;aspect-ratio:16/9;background:#2a2a2e}.mcards p{margin:0;padding:10px;display:grid;gap:4px}.mcards small{color:var(--t2)}.mb{justify-self:start;padding:1px 6px;border-radius:4px;color:#fff;font-size:11px}.mbtn{display:inline-block;padding:8px 14px;border-radius:8px;color:#fff;font-weight:700}@media(max-width:700px){.mcards{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
@@ -539,26 +543,37 @@ async function staffView() {
   };
 }
 // ── 환경설정: 테마 · 콘텐츠 최대 너비 · 동시 재생 제한 · 상품 페이지 수강하기 버튼 · 허용 도메인 ──
-const THEMES = [['orange', '주황(기본)', '#ff6f0f'], ['blue', '파랑', '#2563eb'], ['green', '초록', '#0a7a4b'], ['purple', '보라', '#7c3aed'], ['navy', '남색', '#1e3a5f'], ['ink', '먹색', '#212124']];
+const THEMES = [['orange', '기본', '#ff6f0f'], ['purple', '퍼플', '#7c3aed'], ['green', '그린', '#0a7a4b'], ['blue', '블루', '#2563eb'], ['navy', '네이비', '#1e3a5f'], ['ink', '슬레이트', '#212124']];
 async function settingsView() {
   const cfg = await api('GET', '/admin/config'), th = cfg.theme || {}, cur = th.color || '#ff6f0f';
-  main.innerHTML = `${head('환경설정')}
-  <form class="card" id="thf"><h3>테마</h3>
-    <div class="sw">${THEMES.map(([k, n, c]) => `<label><input type="radio" name="th" value="${k}" data-c="${c}" ${(th.preset || 'orange') === k ? 'checked' : ''}><i style="background:${c}"></i>${n}</label>`).join('')}<label><input type="radio" name="th" value="custom" ${th.preset === 'custom' ? 'checked' : ''}>직접 색 <input type="color" id="thc" value="${esc(cur)}" style="width:44px;min-height:32px;padding:0" aria-label="직접 고른 색"></label></div>
-    <p style="margin:12px 0 0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="thbgon" ${th.bg ? 'checked' : ''}>배경 색 바꾸기</label> <input type="color" id="thbg" value="${esc(th.bg || '#ffffff')}" style="width:44px;min-height:32px;padding:0" aria-label="배경 색"></p>
-    <div class="grid2"><div><label for="thw">콘텐츠 최대 너비(px) — 720~1600, 비우면 기본 1120</label><input id="thw" inputmode="numeric" value="${th.width || ''}"></div></div>
-    <label for="thcss">커스텀 CSS (선택 — 강의실 화면에만 적용돼요)</label><textarea id="thcss" rows="3" maxlength="5000" placeholder="#sf-lms-app .lms-h1{letter-spacing:0}">${esc(th.css || '')}</textarea>
-    <p class="muted">학생 화면 미리보기</p><div id="thp" style="padding:16px;border:1px solid var(--line);border-radius:8px"><span style="display:inline-block;padding:10px 16px;border-radius:8px;color:#fff;font-weight:700" data-bg>이어보기</span> <span style="font-weight:700" data-fg>수강 중</span><div class="bar" style="max-width:240px"><i style="width:60%" data-bg></i></div></div>
-    <p style="margin-top:16px"><button class="btn main">테마 저장</button></p></form>
+  main.innerHTML = `${head('환경설정', '<button class="btn main" form="thf">저장</button>')}
+  <form id="thf" class="sgrid">
+  <div class="card"><h3>테마 프리셋</h3><p class="hint" style="margin:0 0 12px">전체 색상 조합을 바꿔요.</p>
+    <div class="pre">${THEMES.map(([k, n, c]) => `<label><input type="radio" class="vh" name="th" value="${k}" data-c="${c}" ${(th.preset || 'orange') === k ? 'checked' : ''}><i style="background:${c}"></i>${n}</label>`).join('')}<label><input type="radio" class="vh" name="th" value="custom" ${th.preset === 'custom' ? 'checked' : ''}><i style="background:conic-gradient(#f66,#fc3,#6c6,#39f,#96f,#f66)"></i>직접 선택</label></div>
+    <h3 style="margin-top:28px">커스텀 색상</h3><p class="hint" style="margin:0 0 12px">각 색상을 직접 정해요.</p>
+    <div class="crow"><p><b>강조 색상</b><small>버튼, 활성 상태</small></p><input type="color" id="thc" value="${esc(cur)}" aria-label="강조 색상"><code id="thc_t"></code></div>
+    <div class="crow"><p><b>배경 색상</b><small>페이지 전체 배경</small></p><input type="color" id="thbg" value="${esc(th.bg || '#ffffff')}" aria-label="배경 색상"><code id="thbg_t"></code></div>
+    <p class="sw" style="margin:8px 0 0;align-items:center"><span class="hint" style="margin:0">빠른 선택</span><button type="button" class="btn sm" data-bgq="">화이트 (기본)</button><button type="button" class="btn sm" data-bgq="#f1f6fd">라이트 블루</button><input type="checkbox" id="thbgon" hidden ${th.bg ? 'checked' : ''}></p>
+    <h3 style="margin-top:28px">커스텀 CSS</h3><p class="hint" style="margin:0 0 12px">학생 화면에만 적용돼요. 관리 화면에는 적용되지 않아요.</p>
+    <textarea id="thcss" rows="8" maxlength="5000" aria-label="커스텀 CSS" style="font-family:ui-monospace,Consolas,monospace;font-size:13px" placeholder="#sf-lms-app .lms-h1{letter-spacing:0}">${esc(th.css || '')}</textarea><p class="cnt" id="thcss_n"></p></div>
+  <div>
+  <div class="card"><div class="row"><h3 style="margin:0">학생 화면 미리보기</h3><a class="lnk" target="_blank" rel="noopener" href="https://${esc((cfg.domains || [])[0] || 'seniorfuture.kr')}/learn-run">실제 화면에서 보기 ↗</a></div><p class="hint" style="margin:6px 0 14px">왼쪽에서 고른 색상이 수강생 화면에 어떻게 보이는지 저장 전에 확인해요.</p>
+    <div id="thp" class="mock"><div class="mtab"><b data-fg data-ul>강좌목록</b><span>내 학습</span><span>내 Q&A</span><span>내 과제</span><span>내 수료증</span></div><div class="mbody"><b style="font-size:20px">강좌 목록</b><div class="mcards">${[['수강중', '기초 과정', '1 / 5 강의'], ['수강 전', '심화 과정', '8 강의'], ['수강완료', '라이브 클래스', '4 / 4 강의'], ['수강 전', '특강', '3 강의']].map(([st, t, m], i) => `<div><i></i><p><span class="mb" data-bg>${st}</span><b>${t}</b><small>${m}</small>${i === 0 ? '<span class="bar"><i style="width:20%" data-bg></i></span>' : ''}</p></div>`).join('')}</div><span class="mbtn" data-bg>이어보기</span></div></div></div>
+  <div class="card"><h3>컨텐츠 최대 너비</h3><p class="hint" style="margin:0 0 12px">PC에서 강의실 내용이 놓이는 가로 폭이에요. 사이트 본문 폭과 같은 숫자를 넣으면 줄이 맞아요. 720~1600, 비우면 기본 1120.</p>
+    <p class="sw" style="margin:0;align-items:center"><input id="thw" inputmode="numeric" aria-label="콘텐츠 최대 너비" placeholder="기본" style="width:110px" value="${th.width || ''}"><span>px</span>${[['', '기본'], ['1080', '1080'], ['1200', '1200'], ['1280', '1280'], ['1440', '1440']].map(([v, n]) => `<button type="button" class="btn sm" data-w="${v}">${n}</button>`).join('')}</p></div>
+  </div></form>
   <div class="card"><h3>동시 재생 제한</h3><p style="margin:0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="single" ${cfg.singlePlay !== false ? 'checked' : ''}>한 계정은 한 기기에서만 재생</label></p><p class="muted">다른 기기에서 재생을 누르면 먼저 보던 기기의 영상이 10초 안에 멈추고 '다른 기기에서 재생 중입니다' 안내가 나와요. 로그인은 여러 기기에서 할 수 있어요.</p></div>
   <div class="card"><h3>상품 페이지 수강하기 버튼</h3><p style="margin:0"><label style="display:inline;color:inherit;font-size:16px"><input type="checkbox" id="pbtn" ${cfg.productButton !== false ? 'checked' : ''}>수강 중인 회원에게는 상품 화면에서 구매 대신 [수강하기] 보여 주기</label></p><p class="muted">강좌에 연결한 아임웹 상품 화면에서, 이미 수강 중인 회원이 다시 결제하지 않고 바로 강의실로 가게 해요.</p><div class="grid2"><div><label for="ptxt">결제 후 문구 — 수강 중인 회원에게 보이는 버튼 글자 (비우면 "수강하기")</label><input id="ptxt" maxlength="20" placeholder="예: 계속 수강하기" value="${esc(cfg.productText || '')}"></div></div></div>
   <div class="card"><h3>허용 도메인</h3><p class="muted" style="margin-top:0">강의실이 열리는 주소예요. 영상은 이 주소에서만 재생돼요. 바꾸려면 서버 설정(ALLOW_ORIGINS)을 고쳐야 해요.</p><p>${(cfg.domains || []).map(esc).join(', ') || '없음'}</p><button class="btn" id="vsync">영상 재생 허용 다시 맞추기</button></div>`;
   const color = () => { const r = main.querySelector('[name=th]:checked'); return r && r.dataset.c ? r.dataset.c : document.getElementById('thc').value; };
   const bg = () => (document.getElementById('thbgon').checked ? document.getElementById('thbg').value : '');
-  const paint = () => { main.querySelectorAll('#thp [data-bg]').forEach((x) => x.style.background = color()); main.querySelector('#thp [data-fg]').style.color = color(); document.getElementById('thp').style.background = bg(); };
-  document.getElementById('thf').oninput = paint; paint();
-  document.getElementById('thbg').oninput = () => { document.getElementById('thbgon').checked = true; paint(); };
-  document.getElementById('thc').oninput = () => { main.querySelector('[name=th][value=custom]').checked = true; paint(); };
+  const paint = () => { main.querySelectorAll('#thp [data-bg]').forEach((x) => x.style.background = color()); main.querySelector('#thp [data-fg]').style.color = color(); main.querySelector('#thp [data-ul]').style.borderBottomColor = color(); main.querySelector('#thp .mbody').style.background = bg(); };
+  const sync = () => { document.getElementById('thc_t').textContent = color().toUpperCase(); document.getElementById('thbg_t').textContent = (bg() || '#ffffff').toUpperCase(); document.getElementById('thcss_n').textContent = document.getElementById('thcss').value.length.toLocaleString() + ' / 5,000'; const w = document.getElementById('thw').value; main.querySelectorAll('[data-w]').forEach((x) => x.classList.toggle('main', x.dataset.w === w)); main.querySelectorAll('[data-bgq]').forEach((x) => x.classList.toggle('main', x.dataset.bgq === bg())); paint(); };
+  document.getElementById('thf').oninput = sync; sync();
+  main.querySelectorAll('[data-w]').forEach((x) => x.onclick = () => { document.getElementById('thw').value = x.dataset.w; sync(); });
+  main.querySelectorAll('[data-bgq]').forEach((x) => x.onclick = () => { document.getElementById('thbgon').checked = !!x.dataset.bgq; if (x.dataset.bgq) document.getElementById('thbg').value = x.dataset.bgq; sync(); });
+  document.getElementById('thbg').oninput = () => { document.getElementById('thbgon').checked = true; sync(); };
+  document.getElementById('thc').oninput = () => { main.querySelector('[name=th][value=custom]').checked = true; sync(); };
   document.getElementById('thf').onsubmit = async (e) => { e.preventDefault(); await api('PATCH', '/admin/config', { theme: { preset: main.querySelector('[name=th]:checked').value, color: color(), bg: bg(), width: document.getElementById('thw').value, css: document.getElementById('thcss').value } }); toast('저장했어요'); };
   document.getElementById('single').onchange = async (e) => { await api('PATCH', '/admin/config', { singlePlay: e.target.checked }); toast(e.target.checked ? '동시 재생 제한을 켰어요' : '동시 재생 제한을 껐어요'); };
   document.getElementById('ptxt').onchange = async (e) => { await api('PATCH', '/admin/config', { productText: e.target.value }); toast('저장했어요'); };
