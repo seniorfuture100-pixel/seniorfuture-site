@@ -147,6 +147,7 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
     if (url.pathname === '/oauth2/token') { refreshes++; return J({ accessToken: 'at' + refreshes, refreshToken: 'rt' + refreshes }); }
     if (init.headers.authorization !== 'Bearer at' + refreshes) return J(null, 401);
     if (url.pathname === '/site-info') return J({ unitList: [{ unitCode: 'u1' }] });
+    if (url.pathname === '/member-info/members' && !url.searchParams.get('memberCode')) return J({ totalPage: 1, list: [{ memberCode: 'm20261206teacher0009', name: '최강사', email: 't@example.com' }, { memberCode: BUYER, name: '박구매', email: 'b@example.com' }] });
     if (url.pathname === '/member-info/members') return J({ list: url.searchParams.get('memberCode') === BUYER && url.searchParams.get('unitCode') === 'u1' ? [{ memberCode: BUYER, name: '박구매', email: 'b@example.com', callnum: '' }] : [] });
     if (url.pathname === '/orders') return J({ totalPage: 1, list: [{ orderNo: 2026120599, memberCode: BUYER, ordererName: '박구매', payments: [{ paymentStatus: payStatus }], sections: [{ orderSectionStatus: 'PRODUCT_PREPARATION', sectionItems: [{ productInfo: { prodNo: 82 } }] }] }] });
     return J(null, 404);
@@ -160,6 +161,8 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal((await call2('POST', '/auth/session', { memberCode: 'm20261205nobody0000001' })).status, 401); // 아임웹에 없는 회원
   const bt = (await call2('POST', '/auth/session', { memberCode: BUYER })).data.token;
   assert.equal((await call2('GET', '/student/lessons/' + L(4), null, bt)).status, 200);             // 들어오자마자 주문이 등록돼요
+  assert.deepEqual((await call2('GET', '/admin/members?q=' + encodeURIComponent('최강'), null, 'dev-admin')).data.map((x) => x.code), ['m20261206teacher0009']); // 강의실에 안 들어온 아임웹 회원도 검색돼요
+  assert.equal((await call2('GET', '/admin/members?q=' + encodeURIComponent('박구'), null, 'dev-admin')).data.length, 1);                              // 이미 있는 회원은 한 번만
   payStatus = 'REFUND_COMPLETE';
   assert.match((await call2('POST', '/cron/sync', {}, 'dev-cron')).data.orders[0], /1건 제외/);
   assert.equal((await call2('GET', '/student/lessons/' + L(4), null, bt)).status, 403);

@@ -61,6 +61,18 @@ export async function getMember(env, store, code) {
   const groups = [].concat(m && m.group || []).reduce((a, g) => a.concat(typeof g === 'string' ? [g] : [g && g.title, g && g.siteGroupCode]), []).filter(Boolean).map(String);
   return m && m.memberCode === code ? { name: m.name || '', email: m.email || '', phone: m.callnum || '', groups } : null;
 }
+// 회원 검색(강사 지정·손 등록용): 아임웹 회원 목록을 쪽마다 받아 이름·이메일·회원 코드에 글자가 든 사람을 찾아요
+// shortcut: 아임웹에 검색 조건이 없어 앞에서부터 최대 2,000명(20쪽)만 훑어요. 회원이 더 많아지면 회원 표를 주기적으로 맞추는 방식으로 바꿔요
+export async function searchMembers(env, store, q) {
+  const out = [], unitCode = await unit(env, store); q = q.toLowerCase();
+  for (let page = 1; page <= 20 && out.length < 20; page++) {
+    const d = await call(env, store, '/member-info/members?' + new URLSearchParams({ page, limit: 100, unitCode }));
+    if (!d) break;
+    out.push(...(d.list || []).filter((m) => m && m.memberCode && [m.memberCode, m.name, m.email].some((v) => String(v || '').toLowerCase().includes(q))).map((m) => ({ code: m.memberCode, name: m.name || '', email: m.email || '' })));
+    if (page >= (d.totalPage || 1)) break;
+  }
+  return out;
+}
 // 상품 목록(상품 동기화). 권한(product:read)이 없으면 null. ⚠ 목록 항목 이름(prodNo·name·prodStatus)은 실제 응답으로 확인 필요
 export async function products(env, store) {
   const out = [], unitCode = await unit(env, store);

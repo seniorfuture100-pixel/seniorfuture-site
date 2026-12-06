@@ -402,7 +402,7 @@ async function staffView() {
   <dialog id="sdlg" aria-labelledby="sdlg_t" style="width:min(560px,92vw);border:0;border-radius:12px;padding:24px"><form id="sf"><h3 id="sdlg_t" style="margin-top:0">강사 추가</h3>
     <label for="scode">회원 검색</label><div class="row" style="flex-wrap:nowrap"><input id="scode" autocomplete="off" placeholder="이름 또는 이메일로 검색"><button type="button" class="btn" id="sgo" style="flex:none;white-space:nowrap">검색</button></div>
     <ul id="sfind" class="chk" aria-live="polite"></ul>
-    <p class="muted">강의실에 로그인한 회원이 자동으로 목록에 들어와요. 찾는 분이 안 나오면 사이트에 로그인해서 강의실을 한 번 열어 달라고 해 주세요.</p>
+    <p class="muted">사이트에 가입한 아임웹 회원이면 누구나 검색돼요. 이름이나 이메일을 두 글자 이상 적어 주세요.</p>
     <label for="srole">역할</label><select id="srole">${Object.keys(ROLE).map((k) => `<option value="${k}">${ROLE[k]}</option>`).join('')}</select>
     <div id="sonly"><label id="scl">맡을 강좌</label><div role="group" aria-labelledby="scl" style="max-height:160px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px">${courses.map((c) => `<label style="display:flex;gap:8px;align-items:center;min-height:36px;font-weight:400"><input type="checkbox" name="sc" value="${c.id}" style="width:20px;height:20px;flex:none"> ${esc(c.title)}</label>`).join('') || '<span class="muted">강좌가 아직 없어요.</span>'}</div>
     <div id="scohbox"><label for="scoh">맡을 기수 (강사만 · 비우면 전체 기수 · 여러 개는 쉼표로)</label><input id="scoh" maxlength="200" placeholder="예: 12기, 13기"></div></div>

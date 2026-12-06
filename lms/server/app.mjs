@@ -400,7 +400,10 @@ async function admin(store, env, req, path, body) {
   }
   if (path === '/admin/members' && m === 'GET') {
     const q = (new URL(req.url).searchParams.get('q') || '').toLowerCase();
-    return (await store.list('members')).filter((x) => !q || [x.code, x.name, x.email, x.phone].some((v) => String(v || '').toLowerCase().includes(q))).slice(0, 50);
+    const local = (await store.list('members')).filter((x) => !q || [x.code, x.name, x.email, x.phone].some((v) => String(v || '').toLowerCase().includes(q))).slice(0, 50);
+    // 런런과 같게: 강의실에 아직 안 들어온 회원도 아임웹 회원이면 검색돼요(아임웹이 연결돼 있을 때, 두 글자 이상)
+    const more = q.length >= 2 && await imweb.ready(env, store) ? await imweb.searchMembers(env, store, q).catch(() => []) : [];
+    return local.concat(more.filter((x) => !local.some((y) => y.code === x.code))).slice(0, 50);
   }
   if (path === '/admin/comments' && m === 'GET') {
     const [cs, ls, ms] = await Promise.all([store.list('comments'), store.list('lessons'), store.list('members')]);
