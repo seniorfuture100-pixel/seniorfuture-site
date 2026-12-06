@@ -362,6 +362,15 @@ async function admin(store, env, req, path, body) {
     if (!imweb.configured(env) || !env.IMWEB_REDIRECT_URI) bad(400, '서버에 아임웹 앱 정보(IMWEB_CLIENT_ID 등)가 아직 없어요');
     return { url: imweb.authorizeUrl(env, await signToken(env, 'imweb-connect', 0.25)) };
   }
+  // 점검용: 최근 주문을 아임웹에서 받아 '상태 값·상품 번호·우리가 읽은 결과'만 보여 줘요(이름·연락처는 안 내려가요). ?member=회원코드 를 주면 그 회원 것만
+  if (path === '/admin/order-check' && m === 'GET') {
+    const sp = new URL(req.url).searchParams, q = { page: 1, limit: 50 };
+    if (sp.get('member')) q.memberCode = sp.get('member'); else q.startWtime = new Date(Date.now() - 90 * 864e5).toISOString();
+    if (sp.get('unit')) q.unitCode = sp.get('unit');
+    const r = await imweb.probe(env, store, '/orders?' + new URLSearchParams(q)), d = r.body && (r.body.data !== undefined ? r.body.data : r.body), list = (d && d.list) || [];
+    return { status: r.status, error: list.length ? undefined : r.body, total: d && (d.totalCount || d.totalPage), keys: list[0] ? Object.keys(list[0]) : [],
+      orders: list.map((o) => { const s = imweb.shape(o) || {}; return { orderNo: o.orderNo, hasMember: !!o.memberCode, orderStatus: o.orderStatus, pay: (o.payments || []).map((p) => p.paymentStatus + '/' + (p.method || p.payType || '')), secs: (o.sections || []).map((x) => ({ st: x.orderSectionStatus, itemKeys: Object.keys(((x.sectionItems || [])[0]) || {}), prodKeys: Object.keys((((x.sectionItems || [])[0]) || {}).productInfo || {}) })), read: { productNos: s.productNos, paid: s.paid, canceled: s.canceled } }; }) };
+  }
   if (path === '/admin/events' && m === 'GET') return (await store.list('order_events')).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 100);
   bad(404, '없는 주소예요');
 }

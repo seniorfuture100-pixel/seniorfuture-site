@@ -101,4 +101,11 @@ export async function recentOrders(env, store) {
   }
   return out.map(shape).filter((o) => o && o.memberCode);
 }
+// 점검용: 아임웹이 실제로 준 응답을 상태 코드와 함께 그대로 돌려줘요(관리자만 불러요)
+export async function probe(env, store, path) {
+  const c = await conf(store); if (!c) return { status: 0, body: null };
+  const r = await fetch(BASE(env) + path, { headers: { authorization: 'Bearer ' + c.accessToken } });
+  let body = null; try { body = await r.json(); } catch (e) {}
+  return { status: r.status, body };
+}
 export const orderNoOf = (body) => String((body && (body.orderNo || (body.data && body.data.orderNo))) || '');
