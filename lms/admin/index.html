@@ -68,6 +68,12 @@ tr[draggable]{cursor:grab}tr.drag{opacity:.4}.grip{color:var(--t2);font-size:20p
 .sec{font-size:22px;margin:28px 0 12px}.sub{margin:28px 0 14px;padding-top:20px;border-top:1px solid var(--line);font-size:16px}.sub small{font-weight:400;color:var(--t2);font-size:13px;margin-left:6px}
 .cntb{display:inline-block;padding:1px 10px;border-radius:12px;background:var(--ot);color:#fff;font-size:13px;vertical-align:2px}
 .cgrid{display:grid;grid-template-columns:220px 1fr;gap:20px;align-items:start}.cgrid>.card{margin:0}@media(max-width:900px){.cgrid{grid-template-columns:1fr}}
+.tgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);gap:20px;align-items:start;max-width:1200px}.tgrid .card{margin-bottom:12px}.side{padding:24px}.side .seg button{font-size:13px;padding:0 4px}
+.qempty{display:grid;place-items:center;min-height:320px;border:1px dashed #e0b9a3;background:#fffaf7;text-align:center}.qadd{display:flex;gap:10px;flex-wrap:wrap}.btn.line{background:#fff;border:1px solid #e0b9a3;color:var(--ot);font-weight:500}
+.qt{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:700;vertical-align:3px;background:var(--ot);color:#fff}.qt.s{background:#ffd84d;color:#4a3a00}.qt.e{background:#0a8f5c}
+.qopt{display:flex;align-items:center;gap:10px;margin-top:8px}.qopt label{display:flex;align-items:center;gap:6px;margin:0;color:var(--t);font-size:15px}.qopt input[type=radio]{width:18px;height:18px;min-height:18px;margin:0;accent-color:var(--ot)}
+.qpt{display:flex;align-items:center;gap:8px;margin:20px 0 0}.qpt label{margin:0;color:var(--t);font-weight:700}.qpt input{width:80px}
+@media(max-width:900px){.tgrid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -100,9 +106,9 @@ function loginView() {
 // 왼쪽 메뉴: 런런 관리자와 같은 묶음·이름(콘텐츠 관리 · 회원 · 소통 · 설정)
 const NAV = [['', [['dash', '대시보드']]], ['콘텐츠 관리', [['courses', '강좌 관리'], ['expose', '강좌 노출 관리'], ['tasks', '과제 관리'], ['materials', '자료 관리'], ['videos', '영상 라이브러리']]], ['회원', [['students', '수강생 관리'], ['groups', '그룹 관리'], ['staff', '강사·조교 관리']]], ['소통', [['qa', 'Q&A 관리'], ['comments', '댓글 관리']]], ['설정', [['settings', '환경설정'], ['cert', '수료증 템플릿'], ['events', '주문 연동 기록']]]];
 function go(tab, arg) {
-  const cur = tab === 'course' ? 'courses' : tab;
+  const cur = tab === 'course' ? 'courses' : tab === 'task' ? 'tasks' : tab;
   navEl.innerHTML = NAV.map(([g, items]) => (g ? `<h2>${g}</h2>` : '') + items.map(([k, n]) => `<button type="button" data-tab="${k}" ${k === cur ? 'aria-current="page"' : ''}>${n}</button>`).join('')).join('');
-  ({ dash: dashView, courses: coursesView, course: courseView, expose: exposeView, tasks: tasksView, materials: materialsView, videos: videosView, students: studentsView, groups: groupsView, staff: staffView, qa: (a) => postsView('qa', a), comments: (a) => postsView('comment', a), events: eventsView, settings: settingsView, cert: certView })[tab](arg).catch((e) => console.warn(e));
+  ({ dash: dashView, courses: coursesView, course: courseView, expose: exposeView, tasks: tasksView, task: taskEditView, materials: materialsView, videos: videosView, students: studentsView, groups: groupsView, staff: staffView, qa: (a) => postsView('qa', a), comments: (a) => postsView('comment', a), events: eventsView, settings: settingsView, cert: certView })[tab](arg).catch((e) => console.warn(e));
 }
 const pickCourse = (id, all) => `<select id="cs" style="max-width:420px" aria-label="강좌 고르기">${all ? '<option value="">전체 강좌</option>' : ''}${courses.map((c) => `<option value="${c.id}" ${c.id === id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select>`;
 navEl.onclick = (e) => { const t = e.target.closest('[data-tab]'); if (t) go(t.dataset.tab); };
@@ -226,7 +232,7 @@ async function courseView(id) {
     <p style="margin-top:16px"><button class="btn main">수료 시험 저장</button></p></form>
   <div class="card"><div class="row"><h3 style="margin:0">과제 (${c.assignments.length})</h3><button class="btn" id="adda">+ 과제 추가</button></div>
     <p class="muted">과제가 있으면 수강생이 모두 제출해야 수료증이 나와요. 제출물은 왼쪽 '과제 관리'에서 봐요.</p>
-    <div class="scroll"><table><thead><tr><th>과제 이름 · 안내 · 문제</th><th>출제<br><span class="muted">끄면 임시저장</span></th><th></th></tr></thead><tbody>${c.assignments.map((a) => `<tr data-a="${a.id}"><td><input data-f="title" value="${esc(a.title)}" aria-label="과제 이름"><textarea data-f="body" rows="2" aria-label="과제 안내" style="margin-top:6px">${esc(a.body)}</textarea><div class="grid2" style="margin-top:6px"><select data-f="kind" aria-label="과제 종류">${[['text', '글로 제출'], ['link', '링크 제출'], ['photo', '사진·파일 제출(올린 주소)']].map(([k, n]) => `<option value="${k}" ${(a.kind || 'text') === k ? 'selected' : ''}>${n}</option>`).join('')}</select><input data-f="due_at" type="datetime-local" aria-label="마감 (비우면 없음)" value="${local(a.due_at)}"></div><details style="margin-top:6px" ${a.opts && a.opts.questions && a.opts.questions.length ? 'open' : ''}><summary>문제 만들기 · 점수 (만점 ${((a.opts && a.opts.questions) || []).reduce((s, q) => s + q.points, 0)}점)</summary><p class="muted">문제 사이는 빈 줄로 나눠요. 첫 줄은 <b>[배점] 문제</b>. 아래에 보기를 줄마다 적고 정답 앞에 * 를 붙이면 객관식, <b>=정답</b> 한 줄이면 주관식, 아무것도 없으면 서술형(강사가 점수를 줘요). 만점은 배점을 더해 자동으로 계산돼요.</p><textarea data-f="qs" rows="8" aria-label="문제" placeholder="[10] 시니어 시장에서 가장 먼저 볼 것은?&#10;*고객&#10;유행&#10;&#10;[10] 우리 학회 이름은?&#10;=시니어이슈학회&#10;&#10;[30] 내 사업 계획을 5줄로 써 보세요.">${esc(qText(a.opts && a.opts.questions))}</textarea><div class="grid2" style="margin-top:6px"><div><label>합격 기준 점수</label><input data-f="pass" inputmode="numeric" value="${(a.opts && a.opts.pass) || 0}"></div><div><label>첨부할 수 있는 사진·파일 수</label><select data-f="photos">${[1, 2, 3, 4, 5].map((n) => `<option ${((a.opts && a.opts.photos) || 1) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div></details></td><td><input type="checkbox" data-f="published" ${a.published ? 'checked' : ''} aria-label="공개"></td><td><button class="btn sm" data-asave>저장</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">과제가 없어요.</td></tr>'}</tbody></table></div></div>`);
+    <div class="scroll"><table><thead><tr><th>과제</th><th>유형</th><th>마감</th><th>상태</th><th></th></tr></thead><tbody>${c.assignments.map((a) => `<tr><td><b>${esc(a.title)}</b></td><td>${KINDN[a.kind || 'text']}${a.opts && a.opts.questions && a.opts.questions.length ? ' · 문제 ' + a.opts.questions.length + '개' : ''}</td><td>${a.due_at ? local(a.due_at).replace('T', ' ') : '없음'}</td><td><span class="chip ${a.published ? 'on' : ''}">${a.published ? '출제' : '임시저장'}</span></td><td><button class="btn sm" data-aedit="${a.id}">편집</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">과제가 없어요.</td></tr>'}</tbody></table></div></div>`);
   document.getElementById('cf').onsubmit = async (e) => { e.preventDefault(); const v = (k) => document.getElementById(k).value;
     if (v('pub') === 'later' && !v('open_at')) return toast('예약 공개 날짜·시각을 정해 주세요');
     if (v('pub') !== 'off' && !c.published && (!live.length || noVid.length) && !confirm((live.length ? '영상을 확인할 강의가 ' + noVid.length + '개 있어요.' : '공개된 강의가 없어요.') + ' 그래도 공개할까요?')) return;
@@ -241,6 +247,8 @@ async function courseView(id) {
   [['title', 40], ['summary', 100]].forEach(([k, mx]) => { const el = document.getElementById(k), cnt = () => { document.getElementById(k + '_n').textContent = el.value.length + '/' + mx; }; el.oninput = cnt; cnt(); });
   if (isNew) return;
   document.getElementById('tomat').onclick = () => go('materials', id);
+  document.getElementById('adda').onclick = () => go('task', { course: id, from: 'course' });
+  main.querySelectorAll('[data-aedit]').forEach((b) => b.onclick = () => go('task', { id: b.dataset.aedit, course: id, from: 'course' }));
   document.getElementById('qf').onsubmit = async (e) => {
     e.preventDefault();
     const quiz = document.getElementById('quiz').value.split(/\n\s*\n/).map((b) => b.split('\n').map((x) => x.trim()).filter(Boolean)).filter((b) => b.length).map((b) => { const opts = b.slice(1); return { q: b[0], options: opts.map((o) => o.replace(/^\*\s*/, '')), answer: opts.findIndex((o) => o.startsWith('*')) }; });
@@ -248,8 +256,6 @@ async function courseView(id) {
     if (badQ >= 0) return toast((badQ + 1) + '번 문제: 보기 2개 이상, 정답 앞에 * 를 붙여 주세요');
     await api('PATCH', '/admin/courses/' + id, { quiz, pass_score: +document.getElementById('pass').value || 0 }); toast('저장했어요');
   };
-  document.getElementById('adda').onclick = async () => { const title = prompt('과제 이름'); if (!title) return; await api('POST', '/admin/courses/' + id + '/assignments', { title }); go('course', id); };
-  main.querySelectorAll('[data-asave]').forEach((b) => b.onclick = async () => { const tr = b.closest('tr'), f = (k) => tr.querySelector(`[data-f=${k}]`); const questions = qParse(f('qs').value), badQ = questions.findIndex((q) => q.type === 'choice' && (q.answer < 0 || q.options.length < 2)); if (badQ >= 0) return toast((badQ + 1) + '번 문제: 보기를 2개 이상 적고 정답 앞에 * 를 붙여 주세요'); await api('PATCH', '/admin/assignments/' + tr.dataset.a, { opts: { questions, pass: f('pass').value, photos: f('photos').value }, title: f('title').value, body: f('body').value, published: f('published').checked, kind: f('kind').value, due_at: f('due_at').value ? new Date(f('due_at').value).toISOString() : null }); toast(f('published').checked ? '출제했어요(수강생에게 보여요)' : '임시저장했어요(수강생에게 안 보여요)'); go('course', id); });
   // 강의 줄을 끌어다 놓으면 1,2,3… 으로 다시 매겨 저장해요
   let dragged = null;
   const tb = main.querySelector('tr[data-l]') && main.querySelector('tr[data-l]').parentNode;
@@ -353,22 +359,83 @@ async function postsView(kind, opt) {
   main.querySelectorAll('[data-hide]').forEach((b) => b.onclick = async () => { await api('PATCH', '/admin/comments/' + b.dataset.hide, { hidden: b.dataset.v === '1' }); back(); });
 }
 // ── 과제 관리: 과제 생성 + 제출물 확인(강좌·상태로 거르기) ──
-const qText = (qs) => (qs || []).map((q) => '[' + q.points + '] ' + q.q + (q.type === 'choice' ? '\n' + q.options.map((o, i) => (i === q.answer ? '*' : '') + o).join('\n') : q.type === 'short' ? '\n=' + q.answer : '')).join('\n\n');
-const qParse = (txt) => txt.split(/\n\s*\n/).map((b) => b.split('\n').map((x) => x.trim()).filter(Boolean)).filter((b) => b.length).map((b) => { const m = b[0].match(/^\[(\d+)\]\s*(.*)$/), q = m ? m[2] : b[0], points = m ? +m[1] : 1, rest = b.slice(1); if (!rest.length) return { type: 'essay', q, points }; if (rest.length === 1 && rest[0].startsWith('=')) return { type: 'short', q, points, answer: rest[0].slice(1).trim() }; return { type: 'choice', q, points, options: rest.map((o) => o.replace(/^\*\s*/, '')), answer: rest.findIndex((o) => o.startsWith('*')) }; });
 async function tasksView(opt) {
-  if (!courses.length) courses = await api('GET', '/admin/courses');
+  courses = await api('GET', '/admin/courses');
   const o = opt || {}, ST = { submitted: '확인 전', passed: '통과', returned: '다시 내기' };
   const list = (await api('GET', '/admin/submissions')).filter((s) => (!o.course || s.course_id === o.course) && (!o.st || s.status === o.st));
   main.innerHTML = `<div class="row" style="margin-bottom:16px"><h2>과제 관리</h2><div class="row">${pickCourse(o.course, true)}<select id="st" style="max-width:160px" aria-label="상태 고르기"><option value="">전체 상태</option>${Object.keys(ST).map((k) => `<option value="${k}" ${k === o.st ? 'selected' : ''}>${ST[k]}</option>`).join('')}</select>${findBox('과제명 또는 수강생 검색')}<button class="btn main" id="newa">과제 생성</button></div></div>
-  <div class="card scroll"><table><thead><tr><th>날짜</th><th>강좌 · 과제</th><th>수강생</th><th>제출 내용</th><th>상태 · 한마디</th><th></th></tr></thead><tbody>${list.map((s) => `<tr><td>${day(s.updated_at)}</td><td>${esc(s.course || '')}<br><b>${esc(s.assignment || '')}</b></td><td>${esc(s.name || s.member_code)}</td><td style="white-space:pre-line">${(s.qs || []).map((q, i) => `<b>${i + 1}. ${esc(q.q)}</b>\n${esc(q.type === 'choice' ? (q.options[+(s.answers || [])[i]] || '') : ((s.answers || [])[i] || ''))}\n`).join('')}${esc(s.body)}${/^https?:\/\//i.test(s.link) ? `<br><a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${esc(s.link)}</a>` : ''}${(s.file || '').split('\n').filter(Boolean).map((p, i) => `<br><button class="btn sm" data-file="${esc(p)}">올린 파일 ${i + 1} 보기</button>`).join('')}</td><td>${s.total ? `<b>${s.score == null ? '-' : s.score} / ${s.total}점</b> (합격 ${s.pass}점)<br>` : ''}<span class="chip ${s.status === 'passed' ? 'on' : s.status === 'returned' ? 'off' : ''}">${ST[s.status]}</span>${s.late ? ' <span class="chip off">지각</span>' : ''}<br>${esc(s.feedback || '')}</td><td style="white-space:nowrap">${s.total ? `<button class="btn sm" data-sc="${s.assignment_id}/${s.member_code}" data-max="${s.total}" data-cur="${s.score == null ? '' : s.score}">점수 주기</button> ` : ''}<button class="btn sm" data-t="${s.assignment_id}/${s.member_code}" data-s="passed">통과</button> <button class="btn sm" data-t="${s.assignment_id}/${s.member_code}" data-s="returned">다시 내기</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">제출된 과제가 없어요.</td></tr>'}</tbody></table></div>
-  <p class="muted">과제 안내·종류·마감은 강좌 관리 › 편집 › 과제에서 고쳐요.</p>`;
+  <div class="card scroll"><h3>과제 목록</h3><table><thead><tr><th>강좌</th><th>과제</th><th>유형</th><th>마감</th><th>상태</th><th></th></tr></thead><tbody>${courses.filter((c) => !o.course || c.id === o.course).flatMap((c) => c.assignments.map((a) => `<tr><td>${esc(c.title)}</td><td><b>${esc(a.title)}</b></td><td>${KINDN[a.kind || 'text']}</td><td>${a.due_at ? local(a.due_at).replace('T', ' ') : '없음'}</td><td><span class="chip ${a.published ? 'on' : ''}">${a.published ? '출제' : '임시저장'}</span></td><td><button class="btn sm" data-aedit="${a.id}">편집</button></td></tr>`)).join('') || '<tr><td colspan="6" class="muted" style="text-align:center;padding:28px">조건에 맞는 과제가 없어요</td></tr>'}</tbody></table></div>
+  <div class="card scroll"><h3>제출물</h3><table><thead><tr><th>날짜</th><th>강좌 · 과제</th><th>수강생</th><th>제출 내용</th><th>상태 · 한마디</th><th></th></tr></thead><tbody>${list.map((s) => `<tr><td>${day(s.updated_at)}</td><td>${esc(s.course || '')}<br><b>${esc(s.assignment || '')}</b></td><td>${esc(s.name || s.member_code)}</td><td style="white-space:pre-line">${(s.qs || []).map((q, i) => `<b>${i + 1}. ${esc(q.q)}</b>\n${esc(q.type === 'choice' ? (q.options[+(s.answers || [])[i]] || '') : ((s.answers || [])[i] || ''))}\n`).join('')}${esc(s.body)}${/^https?:\/\//i.test(s.link) ? `<br><a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${esc(s.link)}</a>` : ''}${(s.file || '').split('\n').filter(Boolean).map((p, i) => `<br><button class="btn sm" data-file="${esc(p)}">올린 파일 ${i + 1} 보기</button>`).join('')}</td><td>${s.total ? `<b>${s.score == null ? '-' : s.score} / ${s.total}점</b> (합격 ${s.pass}점)<br>` : ''}<span class="chip ${s.status === 'passed' ? 'on' : s.status === 'returned' ? 'off' : ''}">${ST[s.status]}</span>${s.late ? ' <span class="chip off">지각</span>' : ''}<br>${esc(s.feedback || '')}</td><td style="white-space:nowrap">${s.total ? `<button class="btn sm" data-sc="${s.assignment_id}/${s.member_code}" data-max="${s.total}" data-cur="${s.score == null ? '' : s.score}">점수 주기</button> ` : ''}<button class="btn sm" data-t="${s.assignment_id}/${s.member_code}" data-s="passed">통과</button> <button class="btn sm" data-t="${s.assignment_id}/${s.member_code}" data-s="returned">다시 내기</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">제출된 과제가 없어요.</td></tr>'}</tbody></table></div>`;
+  main.querySelectorAll('[data-aedit]').forEach((b) => b.onclick = () => go('task', { id: b.dataset.aedit, course: o.course }));
   findOn();
   document.getElementById('cs').onchange = (e) => go('tasks', { ...o, course: e.target.value });
   document.getElementById('st').onchange = (e) => go('tasks', { ...o, st: e.target.value });
-  document.getElementById('newa').onclick = async () => { const cid = o.course || (courses.length === 1 && courses[0].id); if (!cid) return toast(courses.length ? '위에서 강좌를 먼저 골라 주세요' : '강좌를 먼저 만들어 주세요'); const title = prompt('과제 이름'); if (!title) return; await api('POST', '/admin/courses/' + cid + '/assignments', { title, published: false }); toast('임시저장했어요. 안내·문제를 넣고 [출제]를 켜서 저장하면 수강생에게 보여요'); go('course', cid); };
+  document.getElementById('newa').onclick = () => go('task', { course: o.course });
   main.querySelectorAll('[data-file]').forEach((b) => b.onclick = () => openFile(b.dataset.file));
   main.querySelectorAll('[data-sc]').forEach((b) => b.onclick = async () => { const sc = prompt('점수 (0 ~ ' + b.dataset.max + '점). 합격 기준 이상이면 통과, 아니면 다시 내기로 바뀌어요', b.dataset.cur); if (sc === null || sc.trim() === '') return; const feedback = prompt('수강생에게 남길 한마디 (비워도 돼요)'); if (feedback === null) return; await api('PATCH', '/admin/submissions/' + b.dataset.sc, { score: sc, feedback }); go('tasks', o); });
   main.querySelectorAll('[data-t]').forEach((b) => b.onclick = async () => { const feedback = prompt('수강생에게 남길 한마디 (비워도 돼요)'); if (feedback === null) return; await api('PATCH', '/admin/submissions/' + b.dataset.t, { status: b.dataset.s, feedback }); go('tasks', o); });
+}
+// ── 과제 생성·수정: 런런 「과제 생성」과 같은 배치(왼쪽 문제 카드, 오른쪽 설정, 위에 취소·임시저장·출제) ──
+const KINDN = { text: '문제 풀이형', photo: '사진·파일 제출형', link: '링크 제출형' };
+async function taskEditView(arg) {
+  courses = await api('GET', '/admin/courses');
+  const a0 = arg || {}, cur = a0.id ? courses.flatMap((c) => c.assignments).find((x) => x.id === a0.id) : null;
+  const backTo = (cid) => a0.from === 'course' ? go('course', a0.course) : go('tasks', cid || a0.course ? { course: cid || a0.course } : null);
+  if (a0.id && !cur) { toast('과제를 찾지 못했어요'); return backTo(); }
+  const o = (cur && cur.opts) || {}, qs = JSON.parse(JSON.stringify(o.questions || [])), name = cur ? '과제 수정' : '과제 생성';
+  let kind = (cur && cur.kind) || 'text', dueOn = !!(cur && cur.due_at);
+  const KHELP = { text: '', photo: '수강생이 사진·파일을 올려 제출하고, 강사가 보고 통과·다시 내기를 정해요. 문제는 만들지 않고, 과제 내용은 「설명」에 적어요.', link: '수강생이 링크(노션·블로그·구글 문서 주소 등)를 제출하고, 강사가 보고 통과·다시 내기를 정해요. 문제는 만들지 않고, 과제 내용은 「설명」에 적어요.' };
+  const TYPE = { choice: ['객관식', 'c'], short: ['주관식', 's'], essay: ['서술형', 'e'] };
+  main.innerHTML = `<div class="phead"><nav class="crumb" aria-label="현재 위치"><button type="button" id="tb0" aria-label="대시보드">⌂</button> › <button type="button" id="tb1">과제 관리</button> › <span>${name}</span></nav><div class="row"><h2>${name}</h2><div><button type="button" class="btn" id="t_x">취소</button> <button type="button" class="btn" id="t_draft">임시저장</button> <button type="button" class="btn main" id="t_pub">출제</button></div></div></div>
+  <div class="tgrid"><div id="qbox"></div>
+  <div class="card side">
+    <label id="kl" style="margin-top:0">과제 유형</label><div class="seg" role="radiogroup" aria-labelledby="kl">${Object.keys(KINDN).map((k) => `<button type="button" role="radio" data-kind="${k}">${KINDN[k]}</button>`).join('')}</div>
+    <label for="t_title">제목 <span style="color:#b42318">*</span></label><input id="t_title" maxlength="80" placeholder="과제 제목" value="${esc(cur ? cur.title : '')}">
+    <label for="t_body">설명</label><textarea id="t_body" rows="4" placeholder="설명을 입력하세요">${esc(cur ? cur.body : '')}</textarea>
+    <label for="t_course">강좌</label><select id="t_course" ${cur ? 'disabled' : ''}><option value="">선택해주세요</option>${courses.map((c) => `<option value="${c.id}" ${c.id === (cur ? cur.course_id : a0.course) ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select>
+    <div id="t_score"><div class="grid2"><div><label for="t_way">채점 방식</label><input id="t_way" value="점수제" disabled></div><div><label for="t_total">만점 (자동 계산)</label><input id="t_total" disabled></div></div>
+      <label for="t_pass">합격 기준 점수</label><input id="t_pass" inputmode="numeric" placeholder="미설정" value="${o.pass || ''}"><p class="hint">이 점수 이상이면 통과로 처리돼요. 비워 두면 합격·불합격을 가리지 않아요.</p></div>
+    <label id="dl">마감일</label><div class="seg" role="radiogroup" aria-labelledby="dl"><button type="button" role="radio" data-due="0">마감일 없음</button><button type="button" role="radio" data-due="1">마감일 있음</button></div>
+    <input id="t_due" type="datetime-local" aria-label="마감 날짜·시각" style="margin-top:8px" value="${local(cur && cur.due_at)}"><p class="hint" id="t_due_h"></p>
+    <div id="t_ph"><label for="t_photos">첨부 가능한 사진·파일 수</label><select id="t_photos">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${(o.photos || 1) === n ? 'selected' : ''}>${n}개</option>`).join('')}</select></div>
+  </div></div>`;
+  const box = document.getElementById('qbox'), qi = (el) => +el.closest('[data-q]').dataset.q;
+  const total = () => { document.getElementById('t_total').value = qs.reduce((s, q) => s + (+q.points || 0), 0) + '점'; };
+  const addBtns = `<div class="qadd">${Object.keys(TYPE).map((t) => `<button type="button" class="btn line" data-add="${t}">+ ${TYPE[t][0]} 문제</button>`).join('')}</div>`;
+  const draw = () => {
+    main.querySelectorAll('[data-kind]').forEach((x) => { const on = x.dataset.kind === kind; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+    main.querySelectorAll('[data-due]').forEach((x) => { const on = (x.dataset.due === '1') === dueOn; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+    document.getElementById('t_due').hidden = !dueOn; document.getElementById('t_due_h').textContent = dueOn ? '마감이 지나도 제출은 받고 \'지각\'으로 표시해요.' : '마감 없이 언제든 제출할 수 있어요.';
+    document.getElementById('t_score').hidden = kind !== 'text'; document.getElementById('t_ph').hidden = kind !== 'photo';
+    box.innerHTML = kind !== 'text' ? `<div class="card qempty"><div><b>${KINDN[kind]} 과제</b><p class="hint">${KHELP[kind]}</p></div></div>` : !qs.length ? `<div class="card qempty">${addBtns}</div>` : qs.map((q, i) => `<div class="card qcard" data-q="${i}"><div class="row"><p style="margin:0"><b style="font-size:18px">Q${i + 1}</b> <span class="qt ${TYPE[q.type][1]}">${TYPE[q.type][0]}</span></p><button type="button" class="lnk" data-qdel="${i}" style="color:var(--t)" aria-label="${i + 1}번 문제 삭제">삭제</button></div>
+      <label for="q${i}">문제 내용</label><textarea id="q${i}" data-qf="q" rows="3" maxlength="500" placeholder="내용을 입력하세요">${esc(q.q)}</textarea>
+      ${q.type === 'choice' ? `<p class="hint" style="margin:12px 0 6px">정답 항목을 선택하세요</p>${q.options.map((op, k) => `<div class="qopt"><label><input type="radio" name="qa${i}" data-ans="${k}" ${q.answer === k ? 'checked' : ''} aria-label="${k + 1}번 보기를 정답으로">${k + 1}</label><input data-opt="${k}" maxlength="200" value="${esc(op)}" placeholder="보기를 작성하세요" aria-label="${k + 1}번 보기">${q.options.length > 2 ? `<button type="button" class="lnk" data-optdel="${k}" style="color:var(--t2)" aria-label="${k + 1}번 보기 지우기">✕</button>` : ''}</div>`).join('')}<p style="text-align:right;margin:6px 0 0"><button type="button" class="lnk" data-optadd="1" style="color:var(--t)">+ 보기 추가</button></p>` : q.type === 'short' ? `<label for="qa${i}">정답</label><input id="qa${i}" data-qf="answer" maxlength="200" value="${esc(q.answer || '')}" placeholder="정답을 입력하세요"><p class="hint">수강생 답과 정확히 같으면 자동으로 채점돼요</p>` : ''}
+      <p class="qpt"><label for="qp${i}">배점</label><input id="qp${i}" data-qf="points" inputmode="numeric" value="${q.points || ''}" placeholder="0"> 점</p></div>`).join('') + addBtns;
+    total();
+  };
+  box.oninput = (e) => { const t = e.target; if (t.dataset.qf === 'points') { qs[qi(t)].points = Math.max(0, Math.round(+t.value) || 0); total(); } else if (t.dataset.qf) qs[qi(t)][t.dataset.qf] = t.value; else if (t.dataset.opt) qs[qi(t)].options[+t.dataset.opt] = t.value; };
+  box.onchange = (e) => { if (e.target.dataset.ans) qs[qi(e.target)].answer = +e.target.dataset.ans; };
+  box.onclick = (e) => { const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.add) qs.push(t.dataset.add === 'choice' ? { type: 'choice', q: '', points: 0, options: ['', ''], answer: -1 } : t.dataset.add === 'short' ? { type: 'short', q: '', points: 0, answer: '' } : { type: 'essay', q: '', points: 0 });
+    else if (t.dataset.qdel) qs.splice(+t.dataset.qdel, 1);
+    else if (t.dataset.optadd) qs[qi(t)].options.push('');
+    else if (t.dataset.optdel) { const q = qs[qi(t)], k = +t.dataset.optdel; q.options.splice(k, 1); q.answer = q.answer === k ? -1 : q.answer > k ? q.answer - 1 : q.answer; }
+    else return;
+    draw(); };
+  main.querySelectorAll('[data-kind]').forEach((x) => x.onclick = () => { kind = x.dataset.kind; draw(); });
+  main.querySelectorAll('[data-due]').forEach((x) => x.onclick = () => { dueOn = x.dataset.due === '1'; draw(); });
+  draw();
+  const save = async (published) => { const v = (k) => document.getElementById(k).value.trim(), cid = cur ? cur.course_id : v('t_course');
+    if (!v('t_title')) return toast('제목을 적어 주세요'); if (!cid) return toast('강좌를 골라 주세요'); if (dueOn && !v('t_due')) return toast('마감 날짜·시각을 정해 주세요');
+    // 빈 보기는 빼고 정답 번호를 다시 맞춰요
+    const questions = kind !== 'text' ? [] : qs.map((q) => { if (q.type !== 'choice') return q; const keep = q.options.map((x, k) => [x.trim(), k]).filter((x) => x[0]); return { ...q, options: keep.map((x) => x[0]), answer: keep.findIndex((x) => x[1] === q.answer) }; });
+    const badQ = questions.findIndex((q) => !q.q.trim() || !(q.points >= 1) || (q.type === 'choice' && (q.options.length < 2 || q.answer < 0)) || (q.type === 'short' && !String(q.answer).trim()));
+    if (badQ >= 0) { const q = questions[badQ]; return toast('Q' + (badQ + 1) + ': ' + (!q.q.trim() ? '문제 내용을 적어 주세요' : !(q.points >= 1) ? '배점을 1점 이상 적어 주세요' : q.type === 'choice' ? '보기를 2개 이상 적고 정답을 골라 주세요' : '정답을 적어 주세요')); }
+    const id = cur ? cur.id : (await api('POST', '/admin/courses/' + cid + '/assignments', { title: v('t_title'), published: false })).id;
+    await api('PATCH', '/admin/assignments/' + id, { title: v('t_title'), body: v('t_body'), kind, published, due_at: dueOn ? new Date(v('t_due')).toISOString() : null, opts: { questions, pass: v('t_pass'), photos: v('t_photos') } });
+    toast(published ? '출제했어요 — 수강생에게 보여요' : '임시저장했어요 — 수강생에게 안 보여요'); backTo(cid); };
+  document.getElementById('t_draft').onclick = () => save(false); document.getElementById('t_pub').onclick = () => save(true);
+  document.getElementById('t_x').onclick = () => backTo(); document.getElementById('tb1').onclick = () => backTo(); document.getElementById('tb0').onclick = () => go('dash');
 }
 // ── 주문 연동 기록 ──
 async function eventsView() {
