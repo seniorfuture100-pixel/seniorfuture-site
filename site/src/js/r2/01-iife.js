@@ -657,7 +657,8 @@
           try { sessionStorage.removeItem(summaryKey); } catch (ignore) {}
           SFUI.toast ? SFUI.toast("프로필을 저장했어요") : alert("프로필을 저장했어요");
         };
-        SITE_MEMBER.joinSubmit(!1);
+        // (12/6) 소셜로만 가입한 회원은 아임웹 단추가 joinSubmit(true)로 저장해요(비밀번호 확인 없음) → 단추의 원래 값을 그대로 따라요
+        SITE_MEMBER.joinSubmit(/joinSubmit\(\s*(true|1|!0)\s*\)/.test(btn.getAttribute("onclick") || ""));
         setTimeout((function() { btn.disabled && (btn.disabled = !1, btn.textContent = savedLabel); }), 15e3);
       }), !0);
     }
