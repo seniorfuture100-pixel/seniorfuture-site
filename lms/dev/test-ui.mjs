@@ -88,6 +88,9 @@ await pg.screenshot({ path: path.join(out, 'lms-admin-0-dash.png'), fullPage: tr
 await pg.click('[data-tab=courses]'); await pg.waitForSelector('[data-edit]');
 await pg.screenshot({ path: path.join(out, 'lms-admin-1-courses.png'), fullPage: true });
 await pg.locator('[data-edit]').first().click(); await pg.waitForSelector('#cf');
+// 공개 상태 띠·공개 버튼 3개·화면 안 레슨 추가
+assert.match(await pg.locator('#pubbar').innerText(), /공개 중|비공개|공개 예약/); assert.equal(await pg.locator('[data-pub]').count(), 3);
+const nl0 = await pg.locator('tr[data-l]').count(); await pg.click('#addl'); await pg.fill('#nl_t', '화면 안 레슨 추가 시험'); await pg.click('#lform button.main'); await pg.waitForFunction((k) => document.querySelectorAll('tr[data-l]').length === k + 1, nl0);
 await pg.screenshot({ path: path.join(out, 'lms-admin-2-course.png'), fullPage: true });
 // 런런과 같은 운영 기능: 노출 섹션 저장 → 손님 목록에 묶음 제목, 레슨 끌어서 순서 바꾸기, 설정(운영진·수료증 틀)
 await pg.fill('#section', '추천 강좌'); await pg.click('#cf button.main'); await pg.waitForSelector('.msg');
