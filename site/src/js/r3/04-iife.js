@@ -130,17 +130,13 @@
         var e = t.closest("._post_item_wrap"), n = t.querySelector(".writer"), a = t.querySelector(".date");
         if (n) {
           var r = e ? e.textContent : "", s = n.textContent.trim();
-          n.textContent = /정동호 대표 칼럼/.test(r) ? "정동호 대표" : !s || /관리자|admin|^정동호$/i.test(s) ? "시니어퓨처" : s;
+          n.textContent = /정동호 대표 칼럼/.test(r) ? "정동호 대표" : !s || /관리자|admin/i.test(s) ? "시니어퓨처" : s;
         }
         if (a) {
           var i = (a.getAttribute("title") || "").match(/(\d{4})-(\d{2})-(\d{2})/);
           i && (a.textContent = i[1] + "." + i[2] + "." + i[3]);
         }
       }
-    }));
-    // (12/6 사장님) 글 상세 작성자도 운영자 계정 이름 대신 '시니어퓨처'
-    a(".author .write", t).forEach((function(w) {
-      "정동호" === w.textContent.trim() && (w.textContent = "시니어퓨처");
     }));
   }
   SFUI.register("r3ShareText", (function() {
