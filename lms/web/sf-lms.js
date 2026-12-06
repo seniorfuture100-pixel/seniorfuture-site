@@ -75,9 +75,11 @@
 
   // ── 위 메뉴 (런런과 같은 순서) ──
   var MENU = [['courses', '강좌목록'], ['my', '내 학습'], ['qna', '내 Q&A'], ['assignments', '내 과제'], ['certificates', '내 수료증']];
+  var teach = false, navCur = ''; // 강사·조교·관리자로 등록된 회원에게만 '강의 관리' 메뉴가 보여요
   function nav(cur) {
-    var h = '';
-    for (var i = 0; i < MENU.length; i++) h += '<a class="lms-gnb__link' + (MENU[i][0] === cur ? ' is-active' : '') + '" href="#/' + MENU[i][0] + '"' + (MENU[i][0] === cur ? ' aria-current="page"' : '') + '>' + MENU[i][1] + '</a>';
+    var h = '', M = teach ? MENU.concat([['teach', '강의 관리']]) : MENU;
+    navCur = cur;
+    for (var i = 0; i < M.length; i++) h += '<a class="lms-gnb__link' + (M[i][0] === cur ? ' is-active' : '') + '" href="#/' + M[i][0] + '"' + (M[i][0] === cur ? ' aria-current="page"' : '') + '>' + M[i][1] + '</a>';
     $('.lms-gnb').innerHTML = h;
   }
   function thumb(c) {
@@ -313,6 +315,37 @@
       set('<h1 class="lms-h1">내 과제</h1>' + (h ? '<ul class="lms-posts lms-posts--page">' + h + '</ul>' : '<div class="lms-empty"><p>등록된 과제가 없어요.</p></div>'));
     });
   }
+  // ── 강의 관리(강사·조교): 맡은 강좌의 과제 확인 · 수강생 진도 ──
+  var TEACH_STATE = { submitted: '확인 전', passed: '통과', returned: '다시 내기' };
+  function pageTeach() {
+    loading();
+    api('GET', '/student/teach', null, function (st, list) {
+      if (st !== 200) return fail(st, list);
+      var h = '', i, j, k, c, s, x, y, wait;
+      for (i = 0; i < list.length; i++) {
+        c = list[i]; x = ''; y = ''; wait = 0;
+        for (j = 0; j < c.submissions.length; j++) {
+          s = c.submissions[j]; if (s.status === 'submitted') wait++;
+          x += '<li class="lms-post"><p class="lms-post__who">' + esc(s.name || '수강생') + ' · ' + esc(s.assignment) + ' · ' + day(s.at) + (s.late ? ' · 지각' : '') + '</p><p class="lms-chip' + (s.status === 'passed' ? ' is-on' : '') + '">' + TEACH_STATE[s.status] + '</p>' +
+            (s.total ? '<p class="lms-meta">점수 ' + (s.score === null ? '-' : s.score) + ' / ' + s.total + '점 · 합격 ' + s.pass + '점 이상</p>' : '');
+          for (k = 0; k < s.qs.length; k++) x += '<p class="lms-meta">' + (k + 1) + '. ' + esc(s.qs[k].q) + '</p><p>' + esc(s.qs[k].type === 'choice' ? s.qs[k].options[+((s.answers || [])[k])] || '' : (s.answers || [])[k] || '') + '</p>';
+          x += (s.body ? '<p>' + esc(s.body) + '</p>' : '') + (/^https?:\/\//i.test(s.link) ? '<p><a href="' + esc(s.link) + '" target="_blank" rel="noopener">낸 링크 열기</a></p>' : '');
+          for (k = 0; k < s.files.length; k++) x += '<button type="button" class="lms-btn" data-act="tfile" data-p="' + esc(s.files[k]) + '">파일 ' + (k + 1) + ' 보기</button> ';
+          x += (s.feedback ? '<p class="lms-post__ans"><b>남긴 한마디</b> ' + esc(s.feedback) + '</p>' : '') + '<p>' +
+            (s.total ? '<button type="button" class="lms-btn lms-btn--main" data-act="grade" data-id="' + esc(s.key) + '" data-max="' + s.total + '">점수 주기</button>'
+              : '<button type="button" class="lms-btn lms-btn--main" data-act="grade" data-id="' + esc(s.key) + '" data-s="passed">통과</button> <button type="button" class="lms-btn" data-act="grade" data-id="' + esc(s.key) + '" data-s="returned">다시 내기</button>') + '</p></li>';
+        }
+        for (j = 0; j < c.students.length; j++) {
+          s = c.students[j];
+          y += '<li class="lms-post"><p class="lms-post__who">' + esc(s.name || '이름 없음') + (s.cohort ? ' · ' + esc(s.cohort) : '') + '</p>' + bar(s.percent) + '<p class="lms-meta">진도 ' + s.percent + '% · ' + (s.lastSeen ? '마지막 학습 ' + day(s.lastSeen) : '아직 시작 전') + '</p></li>';
+        }
+        h += '<section class="lms-intro"><h2 class="lms-h3"><a href="#/courses/' + c.id + '">' + esc(c.title) + '</a></h2>' +
+          '<details class="lms-acc"' + (wait ? ' open' : '') + '><summary>과제 제출물 <b>(' + c.submissions.length + (wait ? ' · 확인 전 ' + wait : '') + ')</b>' + ico('down') + '</summary><ul class="lms-posts">' + (x || '<li class="lms-meta">아직 제출물이 없어요.</li>') + '</ul></details>' +
+          '<details class="lms-acc"><summary>수강생 진도 <b>(' + c.students.length + ')</b>' + ico('down') + '</summary><ul class="lms-posts">' + (y || '<li class="lms-meta">수강 중인 사람이 없어요.</li>') + '</ul></details></section>';
+      }
+      set('<h1 class="lms-h1">강의 관리</h1><p class="lms-meta">맡은 강좌의 과제를 확인하고 수강생 진도를 봐요. Q&A 답변은 각 강의 화면 아래에서 해요.</p>' + (h || '<div class="lms-empty"><p>맡은 강좌가 없어요.</p><p>관리자에게 강좌 배정을 요청해 주세요.</p></div>'));
+    });
+  }
   // ── 수료 시험 ──
   function pageQuiz(courseId) {
     loading();
@@ -363,6 +396,7 @@
     else if (h[0] === 'assignments') pageAssignments();
     else if (h[0] === 'quiz' && h[1]) pageQuiz(h[1]);
     else if (h[0] === 'certificates') pageCerts();
+    else if (h[0] === 'teach') pageTeach();
     else location.replace('#/my');
   }
 
@@ -370,6 +404,7 @@
   function theme() {
     api('GET', '/student/config', null, function (st, d) {
       var th = (st === 200 && d.theme) || {};
+      if (st === 200 && d.teach) { teach = true; nav(navCur); }
       if (/^#[0-9a-fA-F]{6}$/.test(th.color || '')) { app.style.setProperty('--o', th.color); app.style.setProperty('--ot', th.color); }
       if (/^#[0-9a-fA-F]{6}$/.test(th.bg || '')) app.style.background = th.bg;
       if (th.width) app.style.maxWidth = th.width + 'px';
@@ -426,6 +461,16 @@
           api('GET', '/student/lessons/' + state.lesson + '/comments', null, function (s3, list) { if (s3 === 200) comments(state.lesson, 'qa', list); });
         });
         return;
+      }
+      if (a === 'grade') { // 과제 확인: 점수(문제가 있는 과제) 또는 통과·다시 내기 + 한마디
+        var gb = {}, mx = t.getAttribute('data-max');
+        if (mx) { var sc = window.prompt('점수 (0 ~ ' + mx + '점). 합격 기준 이상이면 통과, 아니면 다시 내기로 바뀌어요'); if (sc === null || !/\d/.test(sc)) return; gb.score = sc; } else gb.status = t.getAttribute('data-s');
+        var fb = window.prompt('수강생에게 남길 한마디 (비워도 돼요)'); if (fb === null) return; gb.feedback = fb;
+        return api('POST', '/student/teach/submissions/' + t.getAttribute('data-id'), gb, function (st, d) { if (st !== 200) return alert(d.error || '저장하지 못했어요.'); pageTeach(); });
+      }
+      if (a === 'tfile') { // 창은 누른 순간에 먼저 열어야 막히지 않아요
+        var tw = window.open('', '_blank');
+        return api('GET', '/student/teach/file?path=' + encodeURIComponent(t.getAttribute('data-p')), null, function (st, d) { if (st === 200 && d.url) tw.location = d.url; else { tw.close(); alert(d.error || '파일을 열지 못했어요.'); } });
       }
       if (a === 'apply') {
         t.disabled = true;

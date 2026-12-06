@@ -333,4 +333,29 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal(typeof d.perCourse[0].doing, 'number'); assert.equal(typeof d.tasks.submitted, 'number');
 }
 
+// ── 강의 관리(강사·조교): 회원 로그인만으로 맡은 강좌의 과제 확인·진도. 남의 강좌는 못 봐요 ──
+{
+  const st = memoryStore(seed());
+  const c = async (method, path, body, token) => { const r = await handle(new Request('http://x' + path, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }), ENV, st); return { status: r.status, data: await r.json() }; };
+  const adm = (method, path, body) => c(method, path, body, 'dev-admin');
+  const tk = async (code) => (await c('POST', '/auth/session', { memberCode: code })).data.token;
+  const T = 'm20261206teacher0001', me = await tk(MEMBER), t = await tk(T);
+  const task = (await adm('POST', '/admin/courses/' + C1 + '/assignments', { title: '강사 확인 과제' })).data;
+  assert.equal((await c('POST', '/student/assignments/' + task.id, { body: '냈어요' }, me)).status, 200);
+  assert.equal((await c('GET', '/student/teach', null, me)).status, 403);                        // 운영진이 아니면 못 봐요
+  assert.equal((await c('GET', '/student/config', null, me)).data.teach, false);
+  await adm('PATCH', '/admin/config', { staff: [{ code: T, role: 'instructor', courses: [C2] }] });
+  assert.deepEqual((await c('GET', '/student/teach', null, t)).data.map((x) => x.id), [C2]);       // 맡은 강좌만
+  assert.equal((await c('POST', '/student/teach/submissions/' + task.id + '/' + MEMBER, { status: 'passed' }, t)).status, 403);
+  assert.equal((await c('GET', '/student/teach/file?path=tasks/' + task.id + '/' + MEMBER + '/a.pdf', null, t)).status, 403);
+  await adm('PATCH', '/admin/config', { staff: [{ code: T, role: 'instructor', courses: [C1] }] });
+  const mine = (await c('GET', '/student/teach', null, t)).data[0];
+  assert.equal(mine.submissions[0].key, task.id + '/' + MEMBER);
+  assert.ok(mine.students.length && !JSON.stringify(mine).includes('@') && !('email' in mine.students[0])); // 이메일·전화는 안 내려가요
+  assert.equal((await c('POST', '/student/teach/submissions/' + mine.submissions[0].key, { status: 'returned', feedback: '조금 더요' }, t)).data.status, 'returned');
+  assert.equal((await c('GET', '/student/assignments', null, me)).data.find((a) => a.id === task.id).submission.feedback, '조금 더요');
+  assert.equal((await c('GET', '/student/config', null, t)).data.teach, true);
+  assert.equal((await c('GET', '/admin/courses', null, t)).status, 401);                          // 관리자 화면은 여전히 관리자 암호로만
+}
+
 console.log('✓ 서버 본체 점검 통과');
