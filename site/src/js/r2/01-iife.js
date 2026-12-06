@@ -627,6 +627,8 @@
         at.parentNode.insertBefore(em, at.nextSibling), at = em;
       }
       tg && at && at.parentNode.insertBefore(tg, at.nextSibling);
+      // (12/6) 소셜로만 가입한 회원은 아임웹이 '현재 비밀번호' 칸을 주지 않아요(비밀번호 없음) → '비밀번호 변경'도 숨겨요
+      if (tg && !c.querySelector("input[name=passwd_org]")) tg.classList.add("r2-hide"), pw && pw.classList.add("r2-hide");
       pw && tg && tg.parentNode.insertBefore(pw, tg.nextSibling);
       if (cur) {
         cur.classList.add("r2-hide");
