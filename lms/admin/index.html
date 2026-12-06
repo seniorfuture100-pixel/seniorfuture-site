@@ -97,11 +97,13 @@ let courses = [], prods = [], vids = [];
 const local = (iso) => iso ? new Date(Date.parse(iso) - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''; // datetime-local 칸에 넣을 모양
 
 function toast(t) { const d = document.createElement('div'); d.className = 'msg'; d.setAttribute('role', 'status'); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2500); }
+let viewSeq = 0; // go() 마다 올라가요
 async function api(method, path, body, quiet) {
-  const r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (sessionStorage.getItem('sf_lms_admin') || '') }, body: body ? JSON.stringify(body) : undefined });
+  const seq = viewSeq, r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (sessionStorage.getItem('sf_lms_admin') || '') }, body: body ? JSON.stringify(body) : undefined });
   const d = await r.json().catch(() => ({}));
   if (r.status === 401) { sessionStorage.removeItem('sf_lms_admin'); loginView(); throw new Error('로그인 필요'); }
   if (!r.ok) { if (!quiet) toast(d.error || '처리하지 못했어요'); throw new Error(d.error); }
+  if (seq !== viewSeq) return new Promise(() => {}); // 화면을 옮긴 뒤 도착한 응답은 버려요(늦게 온 화면이 새 화면을 덮지 않게)
   return d;
 }
 function loginView() {
@@ -112,6 +114,7 @@ function loginView() {
 // 왼쪽 메뉴: 런런 관리자와 같은 묶음·이름(콘텐츠 관리 · 회원 · 소통 · 설정)
 const NAV = [['', [['dash', '대시보드']]], ['콘텐츠 관리', [['courses', '강좌 관리'], ['expose', '강좌 노출 관리'], ['tasks', '과제 관리'], ['materials', '자료 관리'], ['videos', '영상 라이브러리']]], ['회원', [['students', '수강생 관리'], ['groups', '그룹 관리'], ['staff', '강사·조교 관리']]], ['소통', [['qa', 'Q&A 관리'], ['comments', '댓글 관리']]], ['설정', [['settings', '환경설정'], ['cert', '수료증 템플릿'], ['events', '주문 연동 기록']]]];
 function go(tab, arg) {
+  viewSeq++;
   const cur = tab === 'course' ? 'courses' : tab === 'task' ? 'tasks' : tab;
   navEl.innerHTML = NAV.map(([g, items]) => (g ? `<h2>${g}</h2>` : '') + items.map(([k, n]) => `<button type="button" data-tab="${k}" ${k === cur ? 'aria-current="page"' : ''}>${n}</button>`).join('')).join('');
   ({ dash: dashView, courses: coursesView, course: courseView, expose: exposeView, tasks: tasksView, task: taskEditView, materials: materialsView, videos: videosView, students: studentsView, groups: groupsView, staff: staffView, qa: (a) => postsView('qa', a), comments: (a) => postsView('comment', a), events: eventsView, settings: settingsView, cert: certView })[tab](arg).catch((e) => console.warn(e));
@@ -588,22 +591,26 @@ async function certView() {
   const tc = courses.find((x) => x.id === certFor), own = tc && tc.opts && tc.opts.cert_tpl;
   if (!tc) certFor = '';
   const cert = own ? { ...base, ...own } : base;
-  main.innerHTML = `${head('수료증 템플릿')}
-  <form class="card" id="tf"><div class="grid2"><div><label for="ctg">적용 대상</label><select id="ctg"><option value="">사이트 기본 템플릿</option>${courses.map((x) => `<option value="${x.id}" ${x.id === certFor ? 'selected' : ''}>${esc(x.title)}${x.opts && x.opts.cert_tpl ? ' (전용 템플릿 있음)' : ''}</option>`).join('')}</select></div></div>
-    ${tc ? `<p class="muted">${own ? '이 강좌만의 템플릿이에요.' : '지금은 사이트 기본 템플릿을 쓰고 있어요. 저장하면 이 강좌만의 템플릿이 돼요.'} 로고·직인 그림은 사이트 기본 것을 같이 써요. ${own ? '<button type="button" class="btn sm" id="cdrop">사이트 기본으로 되돌리기</button>' : ''}</p>` : ''}
-    <p class="muted" style="margin-top:0">이름·강좌 이름·수료일·고유 번호는 자동으로 들어가요. 문구를 비워 두면 기본 문구가 나와요. 수강생은 내 수료증에서 [인쇄·PDF 저장]으로 받아요.</p>
-    <div class="sw">${['A', 'B', 'C'].map((k) => `<label><input type="radio" name="tp" value="${k}" ${(cert.template || 'A') === k ? 'checked' : ''}>템플릿 ${k}</label>`).join('')}<label>대표 색 <input type="color" id="cc" value="${esc(cert.color || '#212124')}" style="width:44px;min-height:32px;padding:0"></label></div>
+  main.innerHTML = `${head('수료증 템플릿', '<button type="button" class="btn" id="creset">기본값 복원</button><button class="btn main" form="tf">저장</button>')}
+  <div class="sgrid"><form class="card" id="tf"><h3>수료증 설정</h3>
+    <label for="ctg">적용 대상</label><select id="ctg"><option value="">사이트 기본 템플릿</option>${courses.map((x) => `<option value="${x.id}" ${x.id === certFor ? 'selected' : ''}>${esc(x.title)}${x.opts && x.opts.cert_tpl ? ' (전용 템플릿 있음)' : ''}</option>`).join('')}</select>
+    ${tc ? `<p class="hint">${own ? '이 강좌만의 템플릿이에요.' : '지금은 사이트 기본 템플릿을 쓰고 있어요. 저장하면 이 강좌만의 템플릿이 돼요.'} 로고·직인 그림은 사이트 기본 것을 같이 써요. ${own ? '<button type="button" class="btn sm" id="cdrop">사이트 기본으로 되돌리기</button>' : ''}</p>` : ''}
+    <label id="tpl">템플릿 스타일</label><div class="pre" role="radiogroup" aria-labelledby="tpl">${['A', 'B', 'C'].map((k) => `<label><input type="radio" class="vh" name="tp" value="${k}" ${(cert.template || 'A') === k ? 'checked' : ''}>템플릿 ${k}</label>`).join('')}</div>
+    <label id="llogo">로고 이미지</label><label class="drop" data-drop="logo" style="aspect-ratio:auto;min-height:120px" aria-labelledby="llogo"><input id="clogo" type="file" accept="image/png,image/jpeg,image/webp" data-k="logo" class="vh"><img alt="" hidden style="object-fit:contain;max-height:110px"><span><i aria-hidden="true">↥</i><b>이미지를 드래그하거나 클릭하여 업로드</b><small>권장: 가로형 PNG, 200KB 이하</small></span></label><p style="margin:4px 0 0;text-align:right"><button type="button" class="lnk" data-clear="logo" hidden>로고 이미지 빼기</button></p>
+    <label id="lseal">직인/도장 이미지</label><label class="drop" data-drop="seal" style="aspect-ratio:auto;min-height:120px" aria-labelledby="lseal"><input id="cseal" type="file" accept="image/png,image/jpeg,image/webp" data-k="seal" class="vh"><img alt="" hidden style="object-fit:contain;max-height:110px"><span><i aria-hidden="true">↥</i><b>이미지를 드래그하거나 클릭하여 업로드</b><small>권장: 정사각형 PNG (투명 배경), 200KB 이하</small></span></label><p style="margin:4px 0 0;text-align:right"><button type="button" class="lnk" data-clear="seal" hidden>직인/도장 이미지 빼기</button></p>
+    <label for="cc">대표 색상</label><div class="crow" style="margin-top:0"><input type="color" id="cc" value="${esc(cert.color || '#212124')}"><code id="cc_t"></code></div><p class="hint">테두리, 제목, 강좌명에 적용돼요</p>
+    <label for="co">발급기관명</label><input id="co" maxlength="40" placeholder="시니어퓨처" value="${esc(cert.org || '')}"><p class="hint">수료증에 표시될 발급기관명이에요. 비워 두면 '시니어퓨처'로 나와요.</p>
     <label for="ct">제목</label><input id="ct" maxlength="40" placeholder="수 료 증" value="${esc(cert.title || '')}">
-    <label for="cb">본문</label><textarea id="cb" rows="2" maxlength="200" placeholder="위 사람은 아래 과정을 성실히 수료하였기에 이 증서를 드립니다.">${esc(cert.body || '')}</textarea>
-    <label for="co">발급기관명</label><input id="co" maxlength="40" placeholder="시니어퓨처" value="${esc(cert.org || '')}">
-    <div class="grid2"><div><label for="clogo">로고 그림 (PNG·JPG·WEBP, 200KB 까지)</label><input id="clogo" type="file" accept="image/png,image/jpeg,image/webp" data-k="logo"><button type="button" class="btn sm" data-clear="logo" style="margin-top:6px">로고 빼기</button></div>
-    <div><label for="cseal">직인 그림 (PNG·JPG·WEBP, 200KB 까지)</label><input id="cseal" type="file" accept="image/png,image/jpeg,image/webp" data-k="seal"><button type="button" class="btn sm" data-clear="seal" style="margin-top:6px">직인 빼기</button></div></div>
-    <p style="margin-top:16px"><button class="btn main">수료증 템플릿 저장</button></p></form>
-  <div class="card"><h3>미리보기</h3><div class="paper" id="pv"></div></div>`;
+    <label for="cb">본문</label><textarea id="cb" rows="3" maxlength="200" placeholder="위 사람은 아래 과정을 성실히 수료하였기에 이 증서를 드립니다.">${esc(cert.body || '')}</textarea>
+    <p class="hint">이름·강좌 이름·수료일·고유 번호는 자동으로 들어가요. 수강생은 내 수료증에서 [인쇄·PDF 저장]으로 받아요.</p></form>
+  <div class="card"><h3>미리보기</h3><div class="paper" id="pv"></div></div></div>`;
   const v = (k) => document.getElementById(k).value.trim();
-  const paint = () => { const p = document.getElementById('pv'); p.className = 'paper ' + main.querySelector('[name=tp]:checked').value; p.style.setProperty('--cc', v('cc')); p.innerHTML = `${img.logo ? `<img src="${esc(img.logo)}" alt="로고">` : ''}<b>${esc(v('ct') || '수 료 증')}</b><p style="margin:0;font-size:20px;font-weight:700">김시험</p><p style="margin:0">${esc(v('cb') || '위 사람은 아래 과정을 성실히 수료하였기에 이 증서를 드립니다.')}</p><p style="margin:0;font-weight:700">강좌 이름</p><p style="margin:0">2026.12.06 · 제 SF-20261206-ABC123 호</p><p style="margin:0;font-size:18px;font-weight:700">${esc(v('co') || '시니어퓨처')}${img.seal ? ` <img src="${esc(img.seal)}" alt="직인" style="display:inline;vertical-align:middle;max-height:48px">` : ''}</p>`; };
+  const paint = () => { const p = document.getElementById('pv'); p.className = 'paper ' + main.querySelector('[name=tp]:checked').value; p.style.setProperty('--cc', v('cc')); document.getElementById('cc_t').textContent = v('cc').toUpperCase(); main.querySelectorAll('[data-drop]').forEach((d) => { const u = img[d.dataset.drop], im = d.querySelector('img'); im.hidden = !u; if (u) im.src = u; d.querySelector('span').hidden = !!u; main.querySelector('[data-clear=' + d.dataset.drop + ']').hidden = !u; }); p.innerHTML = `${img.logo ? `<img src="${esc(img.logo)}" alt="로고">` : ''}<b>${esc(v('ct') || '수 료 증')}</b><p style="margin:0;font-size:20px;font-weight:700">김시험</p><p style="margin:0">${esc(v('cb') || '위 사람은 아래 과정을 성실히 수료하였기에 이 증서를 드립니다.')}</p><p style="margin:0;font-weight:700">강좌 이름</p><p style="margin:0">2026.12.06 · 제 SF-20261206-ABC123 호</p><p style="margin:0;font-size:18px;font-weight:700">${esc(v('co') || '시니어퓨처')}${img.seal ? ` <img src="${esc(img.seal)}" alt="직인" style="display:inline;vertical-align:middle;max-height:48px">` : ''}</p>`; };
   document.getElementById('tf').oninput = paint; paint();
-  main.querySelectorAll('input[type=file]').forEach((f) => f.onchange = () => { const file = f.files[0]; if (!file) return; if (file.size > 200 * 1024) { f.value = ''; return toast('그림은 200KB 까지 올릴 수 있어요'); } const r = new FileReader(); r.onload = () => { img[f.dataset.k] = r.result; paint(); }; r.readAsDataURL(file); });
+  const put = (k, file) => { if (!file) return; if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return toast('PNG·JPG·WEBP 그림만 올릴 수 있어요'); if (file.size > 200 * 1024) return toast('그림은 200KB 까지 올릴 수 있어요'); const r = new FileReader(); r.onload = () => { img[k] = r.result; paint(); }; r.readAsDataURL(file); };
+  main.querySelectorAll('input[type=file]').forEach((f) => f.onchange = () => { put(f.dataset.k, f.files[0]); f.value = ''; });
+  main.querySelectorAll('[data-drop]').forEach((d) => { d.ondragover = (e) => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over'); d.ondrop = (e) => { e.preventDefault(); d.classList.remove('over'); put(d.dataset.drop, e.dataTransfer.files[0]); }; });
+  document.getElementById('creset').onclick = () => { main.querySelector('[name=tp][value=A]').checked = true; document.getElementById('cc').value = '#212124'; ['ct', 'cb', 'co'].forEach((k) => document.getElementById(k).value = ''); if (!certFor) img.logo = img.seal = ''; paint(); toast('기본값으로 돌렸어요 — [저장]을 눌러야 반영돼요'); };
   main.querySelectorAll('[data-clear]').forEach((b) => b.onclick = () => { img[b.dataset.clear] = ''; document.getElementById('c' + b.dataset.clear).value = ''; paint(); });
   document.getElementById('ctg').onchange = (e) => { certFor = e.target.value; certView(); };
   if (document.getElementById('cdrop')) document.getElementById('cdrop').onclick = async () => { await api('PATCH', '/admin/courses/' + certFor, { opts: { cert_tpl: null } }); toast('사이트 기본 템플릿으로 되돌렸어요'); certView(); };

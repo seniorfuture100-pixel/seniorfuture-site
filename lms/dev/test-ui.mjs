@@ -149,7 +149,7 @@ await pg.screenshot({ path: path.join(out, 'lms-admin-8-groups.png'), fullPage: 
 await pg.click('[data-ung=gtest1]'); await pg.waitForFunction(() => document.querySelector('#gf') && !document.querySelector('[data-c]'));
 await pg.click('[data-tab=settings]'); await pg.waitForSelector('#thf'); await pg.click('label:has([name=th][value=green])'); await pg.click('[data-w="1200"]'); assert.equal(await pg.inputValue('#thw'), '1200'); await pg.click('[data-w=""]'); await pg.click('[form=thf]'); await pg.waitForSelector('.msg');
 await pg.screenshot({ path: path.join(out, 'lms-admin-9-settings.png'), fullPage: true });
-await pg.click('[data-tab=cert]'); await pg.waitForSelector('#pv'); await pg.check('[name=tp][value=C]'); assert.match(await pg.locator('#pv').getAttribute('class'), /C/); await pg.click('#tf button.main');
+await pg.click('[data-tab=cert]'); await pg.waitForSelector('#pv'); await pg.click('label:has([name=tp][value=C])'); assert.match(await pg.locator('#pv').getAttribute('class'), /C/); await pg.click('#creset'); assert.match(await pg.locator('#pv').getAttribute('class'), /A/); await pg.click('label:has([name=tp][value=C])'); await pg.click('[form=tf]');
 await pg.screenshot({ path: path.join(out, 'lms-admin-10-cert.png'), fullPage: true });
 await pg.goto(B + '/#/courses/' + C1); await pg.waitForSelector('.lms-files a[data-file]');
 await pg.waitForFunction(() => document.getElementById('sf-lms-app').style.getPropertyValue('--o') === '#0a7a4b'); // 테마 색이 손님 화면에
