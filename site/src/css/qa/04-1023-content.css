@@ -33,3 +33,8 @@
 @media (max-width:767px) {
   :root .sf-pv-ownbody { font-size:16px; }
 }
+/* (12/6) 상세 설명에 한 장씩 올린 이미지가 틈 없이 이어지게 — 아임웹 에디터 기본 위아래 5px·문단 12px·둥근 모서리 없앰.
+   띄우고 싶으면 이미지 사이에 엔터(빈 줄)를 넣으면 그 빈 줄만큼 벌어져요. */
+:root body .sf-pv-ownbody img.fr-dib { display:block; margin:0 auto !important; border-radius:0; }
+:root body .sf-pv-ownbody > p:has(> img.fr-dib) { margin:0; line-height:0; }
+:root body .sf-pv-ownbody > p:has(> img.fr-dib) + p:has(> br:only-child) { display:block; }
