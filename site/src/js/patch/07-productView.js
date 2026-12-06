@@ -885,7 +885,7 @@ SFUI.register('productView', SFUI.__pv = function() {
   }
   // (10/23) 상세 '수강생 후기' — 예시 후기 대신 공식 사이트(apply.seniorfuture.kr/reviews)의 실제 멤버 후기. 수강평 게시판에 진짜 후기가 생기면 r3ReviewData 가 그걸로 바꿔요
   function rc(e) {
-    return '<a class="sf-review sf-slide" href="' + (e[3] ? "/review/?bmode=view&idx=" + e[3] : "/review") + '"><span class="sf-review__course">' + oe(e[0]) + '</span><span class="sf-review__top">' + (e[4] ? '<img class="sf-review__thumb" src="' + oe(e[4]) + '" alt="" loading="lazy">' : "") + '<span class="sf-review__quote">' + oe(e[1]) + '</span></span><span class="sf-review__body">' + oe(e[2].length > 76 ? e[2].slice(0, 76).replace(/\s+\S*$/, "") + "…" : e[2]) + '</span><span class="sf-review__more">후기 자세히 보기 →</span></a>';
+    return '<a class="sf-review sf-slide" href="' + (e[3] ? "/review/?bmode=view&idx=" + e[3] : "/review") + '"><span class="sf-review__course">' + oe(e[0]) + '</span><span class="sf-review__top">' + (e[4] ? '<img class="sf-review__thumb" src="' + oe(e[4]) + '" alt="" loading="lazy">' : '<span class="sf-review__thumb sf-review__init" aria-hidden="true">' + oe((e[0].split("·").pop().trim() || "후").charAt(0)) + "</span>") + '<span class="sf-review__quote">' + oe(e[1]) + '</span></span><span class="sf-review__body">' + oe(e[2].length > 76 ? e[2].slice(0, 76).replace(/\s+\S*$/, "") + "…" : e[2]) + '</span><span class="sf-review__more">후기 자세히 보기 →</span></a>';
   }
   function ue() {
     // (11/1) 첫 그림 전엔 앞의 6장만 그리고, 나머지는 첫 그림 바로 뒤에 이어 붙여요 — 47장을 한 번에 그리면 상세 첫 화면이

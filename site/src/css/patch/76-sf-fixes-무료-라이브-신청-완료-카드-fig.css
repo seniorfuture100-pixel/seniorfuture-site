@@ -416,3 +416,24 @@ html body .sf-fix-end {
     font-size:17px;
   }
 }
+/* (12/6 사장님) 사진 없는 후기(원본에 본인 사진 없음 15개) — 사진 자리에 이름 첫 글자 칸을 둬서 사진 있는 카드와 높이·모양을 맞춰요 */
+:root .sf-review__top .sf-review__init {
+  height:135px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+  align-self:flex-start;
+  border-radius:8px;
+  background:var(--sf-surface);
+  color:var(--sf-text-2);
+  font-size:28px;
+  font-weight:700;
+}
+@media (max-width:767.98px) {
+  :root .sf-review__top .sf-review__init {
+    width:88px;
+    height:66px;
+    font-size:22px;
+  }
+}
