@@ -148,6 +148,10 @@ await pg.waitForFunction(() => document.getElementById('sf-lms-app').style.getPr
 const [mw] = await Promise.all([ctx.waitForEvent('page'), pg.click('.lms-files a[data-file]')]); await mw.waitForURL(/dev-upload\/materials\//); await mw.close(); // 올린 자료 파일 열기
 await pg.goto(B + '/shop_view/?idx=103'); await pg.waitForSelector('.buy_btns .lms-go');                   // 상품 화면: 수강 중이면 [수강하기]만
 assert.equal(await pg.locator('._btn_buy').isVisible(), false);
+// 런런처럼 [새 강좌]는 바로 편집 화면: 이름·상품을 적고 저장하면 그때 만들어져요
+await pg.goto(B + '/admin/?api=/api'); await pg.click('[data-tab=courses]'); await pg.click('#new'); await pg.waitForSelector('#drop');
+assert.equal(await pg.locator('#pubbar').count(), 0); await pg.fill('#title', '새 강좌 화면 시험'); await pg.click('#o_cert'); await pg.click('#cf button.main'); await pg.waitForSelector('#pubbar');
+assert.equal(await pg.inputValue('#title'), '새 강좌 화면 시험'); assert.equal(await pg.isChecked('#o_cert'), false); assert.match(await pg.locator('#pubbar').innerText(), /비공개/);
 assert.deepEqual(errs, []);
 await b.close();
 console.log('✓ 화면 점검 통과');
