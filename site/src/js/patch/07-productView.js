@@ -483,6 +483,12 @@ SFUI.register('productView', SFUI.__pv = function() {
             pl && V && V.parentNode.insertBefore(pe("p", "sf-pv-when sf-pv-period", h + "<span>수강 기간 " + oe(pl) + "</span>"), V);
           } else if ("room" === k || "meet" === k) {
             // 숨김 ([모임 안내]는 위 '모임 안내' 상자로)
+            // (12/6) [라이브 안내]·[모임 안내] 아래에 붙인 이미지부터는 버리지 않고 '소개' 칸으로 (임기웅 무료 라이브 상세 이미지가 안 보이던 문제)
+            var mi = -1;
+            "meet" === k && e.n.some((function(x, s) {
+              return 1 === x.nodeType && (/^(IMG|IFRAME|VIDEO)$/.test(x.tagName) || x.querySelector("img,iframe,video")) && (mi = s, !0);
+            }));
+            mi >= 0 && OG.intro.push({ n: e.n.slice(mi) });
           } else if ("faq" === k) {
             var qa = parseQA(e.n);
             qa ? qa.forEach((function(x) { MQ.push({ q: x[0], n: x[1] }); })) : MQ.push({ q: e.t, n: e.n });
