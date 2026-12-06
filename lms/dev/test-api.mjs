@@ -146,7 +146,7 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
     const url = new URL(u), J = (d, st) => new Response(JSON.stringify({ statusCode: st || 200, data: d }), { status: st || 200 });
     if (url.pathname === '/oauth2/token') { refreshes++; return J({ accessToken: 'at' + refreshes, refreshToken: 'rt' + refreshes }); }
     if (init.headers.authorization !== 'Bearer at' + refreshes) return J(null, 401);
-    if (url.pathname === '/site-info/integration-complete') return J({}, init.method === 'PATCH' ? 200 : 405);
+    if (url.pathname === '/site-info/integration-complete') return J({}, init.method === 'PATCH' && !init.body ? 200 : 400);
     if (url.pathname === '/site-info') return J({ unitList: [{ unitCode: 'u1' }] });
     if (url.pathname === '/member-info/members' && !url.searchParams.get('memberCode')) return J({ totalPage: 1, list: [{ memberCode: 'm20261206teacher0009', name: '최강사', email: 't@example.com' }, { memberCode: BUYER, name: '박구매', email: 'b@example.com' }] });
     if (url.pathname === '/member-info/members') return J({ list: url.searchParams.get('memberCode') === BUYER && url.searchParams.get('unitCode') === 'u1' ? [{ memberCode: BUYER, name: '박구매', email: 'b@example.com', callnum: '' }] : [] });

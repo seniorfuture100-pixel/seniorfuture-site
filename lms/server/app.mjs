@@ -411,6 +411,7 @@ async function admin(store, env, req, path, body) {
   }
   if ((mm = path.match(/^\/admin\/comments\/([\w-]+)$/)) && m === 'PATCH') return (await store.update('comments', { id: mm[1] }, pick(body, ['hidden', 'answer'])))[0] || bad(404, '글이 없어요');
   if (path === '/admin/imweb' && m === 'GET') return imweb.status(env, store);
+  if (path === '/admin/imweb/complete' && m === 'POST') return (await imweb.complete(env, store)) || bad(400, '아임웹 연결이 먼저 필요해요'); // '연동 완료' 알림 다시 보내기
   if (path === '/admin/imweb/connect' && m === 'POST') { // 사장님이 열 동의 화면 주소(15분 동안만 유효한 서명 포함)
     if (!imweb.configured(env) || !env.IMWEB_REDIRECT_URI) bad(400, '서버에 아임웹 앱 정보(IMWEB_CLIENT_ID 등)가 아직 없어요');
     return { url: imweb.authorizeUrl(env, await signToken(env, 'imweb-connect', 0.25)) };

@@ -14,7 +14,7 @@ const conf = async (store) => { const r = await store.get('settings', { key: 'im
 const save = (store, value) => store.upsert('settings', { key: 'imweb', value, updated_at: new Date().toISOString() }, ['key']);
 
 export const configured = (env) => !!(env.IMWEB_CLIENT_ID && env.IMWEB_CLIENT_SECRET);
-export async function status(env, store) { const c = await conf(store); return { configured: configured(env), connected: !!(c && c.refreshToken), refreshedAt: c && c.at ? new Date(c.at).toISOString() : null, completed: !!(c && c.completed), completeStatus: (c && c.completeStatus) || 0 }; }
+export async function status(env, store) { const c = await conf(store); return { configured: configured(env), connected: !!(c && c.refreshToken), refreshedAt: c && c.at ? new Date(c.at).toISOString() : null, completed: !!(c && c.completed), completeStatus: (c && c.completeStatus) || 0, completeMsg: (c && c.completeMsg) || '' }; }
 export async function ready(env, store) { return configured(env) && !!((await conf(store)) || {}).refreshToken; }
 export const authorizeUrl = (env, state) => BASE(env) + '/oauth2/authorize?' + new URLSearchParams({ responseType: 'code', clientId: env.IMWEB_CLIENT_ID, redirectUri: env.IMWEB_REDIRECT_URI, scope: env.IMWEB_SCOPE || SCOPE, siteCode: env.IMWEB_SITE_CODE || '', state });
 
@@ -31,9 +31,17 @@ async function token(env, store, body) {
 // 토큰을 받은 뒤 '연동 완료'를 아임웹에 알려요(앱 승인 요청의 조건: 사이트 상태가 테스트연동 → 연동완료). 실패해도 연결은 그대로 둬요.
 export async function connect(env, store, code) {
   const c = await token(env, store, { grantType: 'authorization_code', redirectUri: env.IMWEB_REDIRECT_URI, code });
-  const r = await fetch(BASE(env) + '/site-info/integration-complete', { method: 'PATCH', headers: { authorization: 'Bearer ' + c.accessToken, 'content-type': 'application/json' }, body: JSON.stringify({ configData: {} }) }).catch(() => null);
-  await save(store, { ...c, completed: !!(r && r.ok), completeStatus: r ? r.status : 0 });
+  await complete(env, store);
   return c;
+}
+// configData 는 '아임웹과 협의된 앱만' 보내라고 문서에 있어서 본문 없이 보내요(빈 configData 는 400, 12/6 확인). 관리자 화면에서 다시 보낼 수도 있어요.
+export async function complete(env, store) {
+  const c = await refresh(env, store, 110);
+  if (!c) return null;
+  const r = await fetch(BASE(env) + '/site-info/integration-complete', { method: 'PATCH', headers: { authorization: 'Bearer ' + c.accessToken } }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) : {};
+  await save(store, { ...((await conf(store)) || c), completed: !!(r && r.ok), completeStatus: r ? r.status : 0, completeMsg: r && !r.ok ? String((j.error && (j.error.message || j.error.errorCode)) || j.message || '').slice(0, 200) : '' });
+  return status(env, store);
 }
 // shortcut: 동시에 두 요청이 갱신하면 한쪽 Refresh Token 이 죽을 수 있어요 → 평소 갱신은 5분마다 도는 정기 점검(maxAge 60분)이 맡고, 요청 쪽은 110분이 지났거나 401 일 때만 해요. 접속이 많아지면 DB 잠금으로 바꿔요.
 export async function refresh(env, store, maxAgeMin) {
