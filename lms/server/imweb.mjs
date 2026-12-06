@@ -8,13 +8,13 @@
 
 const BASE = (env) => env.IMWEB_API_BASE || 'https://openapi.imweb.me';
 // site-info 는 아임웹이 write 를 필수로 요구해요(실제 응답 오류 30156, 12/5 확인). 우리는 읽기만 해요.
-// 상품 동기화(상품 목록에서 고르기)를 쓰려면 개발자센터 앱 권한에 product:read 를 넣고, 서버 환경 변수 IMWEB_SCOPE 에 아래 값 + ' product:read' 를 적은 뒤 [다시 연결]해요.
-const SCOPE = 'site-info:write member-info:read order:read';
+// product:read(상품 목록에서 고르기)는 12/6 개발자센터 앱 권한에 넣었어요. 권한이 늘었으니 [다시 연결]을 한 번 해야 토큰에 들어가요.
+const SCOPE = 'site-info:write member-info:read order:read product:read';
 const conf = async (store) => { const r = await store.get('settings', { key: 'imweb' }); return r ? r.value : null; };
 const save = (store, value) => store.upsert('settings', { key: 'imweb', value, updated_at: new Date().toISOString() }, ['key']);
 
 export const configured = (env) => !!(env.IMWEB_CLIENT_ID && env.IMWEB_CLIENT_SECRET);
-export async function status(env, store) { const c = await conf(store); return { configured: configured(env), connected: !!(c && c.refreshToken), refreshedAt: c && c.at ? new Date(c.at).toISOString() : null }; }
+export async function status(env, store) { const c = await conf(store); return { configured: configured(env), connected: !!(c && c.refreshToken), refreshedAt: c && c.at ? new Date(c.at).toISOString() : null, completed: !!(c && c.completed), completeStatus: (c && c.completeStatus) || 0 }; }
 export async function ready(env, store) { return configured(env) && !!((await conf(store)) || {}).refreshToken; }
 export const authorizeUrl = (env, state) => BASE(env) + '/oauth2/authorize?' + new URLSearchParams({ responseType: 'code', clientId: env.IMWEB_CLIENT_ID, redirectUri: env.IMWEB_REDIRECT_URI, scope: env.IMWEB_SCOPE || SCOPE, siteCode: env.IMWEB_SITE_CODE || '', state });
 
@@ -28,7 +28,13 @@ async function token(env, store, body) {
   return c;
 }
 // 사장님이 '아임웹 연결'에서 동의하면 돌아오는 인가 코드 → 토큰 저장
-export const connect = (env, store, code) => token(env, store, { grantType: 'authorization_code', redirectUri: env.IMWEB_REDIRECT_URI, code });
+// 토큰을 받은 뒤 '연동 완료'를 아임웹에 알려요(앱 승인 요청의 조건: 사이트 상태가 테스트연동 → 연동완료). 실패해도 연결은 그대로 둬요.
+export async function connect(env, store, code) {
+  const c = await token(env, store, { grantType: 'authorization_code', redirectUri: env.IMWEB_REDIRECT_URI, code });
+  const r = await fetch(BASE(env) + '/site-info/integration-complete', { method: 'PATCH', headers: { authorization: 'Bearer ' + c.accessToken, 'content-type': 'application/json' }, body: JSON.stringify({ configData: {} }) }).catch(() => null);
+  await save(store, { ...c, completed: !!(r && r.ok), completeStatus: r ? r.status : 0 });
+  return c;
+}
 // shortcut: 동시에 두 요청이 갱신하면 한쪽 Refresh Token 이 죽을 수 있어요 → 평소 갱신은 5분마다 도는 정기 점검(maxAge 60분)이 맡고, 요청 쪽은 110분이 지났거나 401 일 때만 해요. 접속이 많아지면 DB 잠금으로 바꿔요.
 export async function refresh(env, store, maxAgeMin) {
   const c = await conf(store);

@@ -146,6 +146,7 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
     const url = new URL(u), J = (d, st) => new Response(JSON.stringify({ statusCode: st || 200, data: d }), { status: st || 200 });
     if (url.pathname === '/oauth2/token') { refreshes++; return J({ accessToken: 'at' + refreshes, refreshToken: 'rt' + refreshes }); }
     if (init.headers.authorization !== 'Bearer at' + refreshes) return J(null, 401);
+    if (url.pathname === '/site-info/integration-complete') return J({}, init.method === 'PATCH' ? 200 : 405);
     if (url.pathname === '/site-info') return J({ unitList: [{ unitCode: 'u1' }] });
     if (url.pathname === '/member-info/members' && !url.searchParams.get('memberCode')) return J({ totalPage: 1, list: [{ memberCode: 'm20261206teacher0009', name: '최강사', email: 't@example.com' }, { memberCode: BUYER, name: '박구매', email: 'b@example.com' }] });
     if (url.pathname === '/member-info/members') return J({ list: url.searchParams.get('memberCode') === BUYER && url.searchParams.get('unitCode') === 'u1' ? [{ memberCode: BUYER, name: '박구매', email: 'b@example.com', callnum: '' }] : [] });
@@ -158,6 +159,7 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal((await handle(new Request('http://x/oauth/imweb/callback?code=abc&state=bad'), E2, store)).status, 400);
   assert.equal((await handle(new Request('http://x/oauth/imweb/callback?code=abc&state=' + new URL(link).searchParams.get('state')), E2, store)).status, 200);
   assert.equal((await call2('GET', '/admin/imweb', null, 'dev-admin')).data.connected, true);
+  assert.equal((await call2('GET', '/admin/imweb', null, 'dev-admin')).data.completed, true);        // 연결하면 '연동 완료'도 알려요
   assert.equal((await call2('POST', '/auth/session', { memberCode: 'm20261205nobody0000001' })).status, 401); // 아임웹에 없는 회원
   const bt = (await call2('POST', '/auth/session', { memberCode: BUYER })).data.token;
   assert.equal((await call2('GET', '/student/lessons/' + L(4), null, bt)).status, 200);             // 들어오자마자 주문이 등록돼요
