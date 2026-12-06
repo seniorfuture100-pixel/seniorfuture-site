@@ -730,7 +730,13 @@
         }));
         // (12/4) 카카오 연결 등으로 돌아오면 아임웹이 '정보 수정' 창을 한 번 더 띄워요 → 폼은 이미 여기 있으니 빈 창·회색 막을 걷어요(전엔 화면 전체가 눌리지 않았어요)
         window.jQuery && !window.__sfProfGuard && (window.__sfProfGuard = 1, jQuery(document).on("shown.bs.modal", "#cocoaModal", (function() {
-          if (!this.classList.contains("modal_site_join") || !document.querySelector(".r2-prof form")) return;
+          var mine = document.querySelector(".r2-prof form");
+          if (!this.classList.contains("modal_site_join") || !mine) return;
+          // (12/6) 새 창의 숨은 값(보안 토큰 등)은 새로 발급된 것 → 우리 폼에 옮겨요. 안 옮기면 저장 때 '잘못된 접근'
+          o("article.modal_article form input[type=hidden]", this).forEach((function(h) {
+            var t = h.name && mine.querySelector('input[type=hidden][name="' + h.name + '"]');
+            t ? t.value = h.value : h.name && mine.appendChild(h.cloneNode());
+          }));
           o("article.modal_article", this).forEach((function(e) { e.remove(); })); // 같은 id(#join_form) 폼이 두 개가 되지 않게
           this.style.display = "none", this.classList.remove("in"), o(".modal-backdrop").forEach((function(e) { e.remove(); }));
           document.body.classList.remove("modal-open"), document.body.style.paddingRight = "", n.classList.remove("modal-scroll-control");
