@@ -355,7 +355,14 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal((await c('POST', '/student/teach/submissions/' + mine.submissions[0].key, { status: 'returned', feedback: '조금 더요' }, t)).data.status, 'returned');
   assert.equal((await c('GET', '/student/assignments', null, me)).data.find((a) => a.id === task.id).submission.feedback, '조금 더요');
   assert.equal((await c('GET', '/student/config', null, t)).data.teach, true);
-  assert.equal((await c('GET', '/admin/courses', null, t)).status, 401);                          // 관리자 화면은 여전히 관리자 암호로만
+  assert.equal((await c('GET', '/admin/courses', null, t)).status, 401);
+  // 강사에게 맡은 기수를 정하면 그 기수 수강생만 보여요. 조교는 전체 기수
+  await adm('PATCH', '/admin/config', { staff: [{ code: T, role: 'instructor', courses: [C1], cohorts: ['없는 기수'] }] });
+  const lim = (await c('GET', '/student/teach', null, t)).data[0];
+  assert.equal(lim.students.length, 0); assert.equal(lim.submissions.length, 0);
+  assert.equal((await c('POST', '/student/teach/submissions/' + task.id + '/' + MEMBER, { status: 'passed' }, t)).status, 403);
+  await adm('PATCH', '/admin/config', { staff: [{ code: T, role: 'ta', courses: [C1], cohorts: ['없는 기수'] }] });
+  assert.equal((await c('GET', '/student/teach', null, t)).data[0].submissions.length, 1);                          // 관리자 화면은 여전히 관리자 암호로만
 }
 
 console.log('✓ 서버 본체 점검 통과');

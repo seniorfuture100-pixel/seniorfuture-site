@@ -238,7 +238,7 @@ async function admin(store, env, req, path, body) {
     const patch = pick(body, ['singlePlay', 'staff', 'cert', 'theme', 'productButton']);
     if ('staff' in patch) {
       if (!Array.isArray(patch.staff) || patch.staff.length > 50 || patch.staff.some((x) => !x || !/^m[0-9a-zA-Z]{8,40}$/.test(x.code) || !['admin', 'instructor', 'ta'].includes(x.role))) bad(400, '운영진은 회원 코드와 역할(관리자·강사·조교)이 있어야 해요');
-      patch.staff = patch.staff.map((x) => ({ code: x.code, role: x.role, name: String(x.name || '').slice(0, 40), courses: (Array.isArray(x.courses) ? x.courses : []).map(String) }));
+      patch.staff = patch.staff.map((x) => ({ code: x.code, role: x.role, name: String(x.name || '').slice(0, 40), courses: (Array.isArray(x.courses) ? x.courses : []).map(String), cohorts: (Array.isArray(x.cohorts) ? x.cohorts : []).map((k) => String(k).trim().slice(0, 30)).filter(Boolean).slice(0, 20) }));
     }
     if ('cert' in patch) {
       const c = patch.cert || {};
@@ -514,27 +514,29 @@ export async function handle(req, env, store) {
       // shortcut: 세션은 화면이 보낸 회원 코드를 아임웹 회원 조회로만 확인해요(본인 증명 아님). 강사 회원 코드를 아는 사람은 이 화면을 볼 수 있으니, 아임웹 로그인(OAuth) 확인을 붙이면 그때 바꿔요
       if (path.startsWith('/student/teach')) {
         if (!who.staff) bad(403, '운영진만 볼 수 있어요');
-        const mineA = async (aid) => { const a = await store.get('assignments', { id: aid }); if (!a || !canStaff(who, a.course_id)) bad(403, '맡은 강좌의 과제가 아니에요'); return a; };
+        // 강사에게 맡은 기수가 정해져 있으면 그 기수 수강생만 보여요(조교·관리자는 전체 기수)
+        const lim = who.staff.role === 'instructor' && (who.staff.cohorts || []).length ? who.staff.cohorts : null, inLim = (e) => isActive(e) && (!lim || lim.includes(e.cohort));
+        const mineA = async (aid, member) => { const a = await store.get('assignments', { id: aid }); if (!a || !canStaff(who, a.course_id)) bad(403, '맡은 강좌의 과제가 아니에요'); if (lim && !(await store.list('enrollments', { member_code: member, course_id: a.course_id })).some(inLim)) bad(403, '맡은 기수의 수강생이 아니에요'); return a; };
         if (path === '/student/teach') {
           const [cs, as, ss, es, ls, pr, ms] = await Promise.all(['courses', 'assignments', 'submissions', 'enrollments', 'lessons', 'progress', 'members'].map((t) => store.list(t)));
           const nm = Object.fromEntries(ms.map((x) => [x.code, x.name || '']));
           return out(cs.filter((c) => canStaff(who, c.id)).sort((a, b) => a.sort - b.sort).map((c) => {
-            const pub = ls.filter((l) => l.course_id === c.id && l.published), ta = as.filter((a) => a.course_id === c.id);
+            const pub = ls.filter((l) => l.course_id === c.id && l.published), ta = as.filter((a) => a.course_id === c.id), mineE = es.filter((e) => e.course_id === c.id && inLim(e));
             return { id: c.id, title: c.title,
-              students: es.filter((e) => e.course_id === c.id && isActive(e)).map((e) => { const mine = pr.filter((p) => p.member_code === e.member_code && pub.some((l) => l.id === p.lesson_id)); return { name: nm[e.member_code] || '', cohort: e.cohort || '', percent: pub.length ? Math.round(mine.filter((p) => p.done).length / pub.length * 100) : 0, lastSeen: mine.map((p) => p.updated_at).sort().pop() || null }; }),
-              submissions: ss.filter((s) => ta.some((a) => a.id === s.assignment_id)).sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)).slice(0, 200).map((s) => { const a = ta.find((x) => x.id === s.assignment_id), o = taskOpts(a); return { key: a.id + '/' + s.member_code, name: nm[s.member_code] || '', assignment: a.title, status: s.status, score: s.score == null ? null : s.score, total: o.total, pass: o.pass, body: s.body || '', link: s.link || '', files: String(s.file || '').split('\n').filter(Boolean), answers: s.answers || null, qs: o.questions.map((q) => ({ type: q.type, q: q.q, options: q.options })), feedback: s.feedback || '', late: !!s.late, at: s.updated_at }; }) };
+              students: mineE.map((e) => { const mine = pr.filter((p) => p.member_code === e.member_code && pub.some((l) => l.id === p.lesson_id)); return { name: nm[e.member_code] || '', cohort: e.cohort || '', percent: pub.length ? Math.round(mine.filter((p) => p.done).length / pub.length * 100) : 0, lastSeen: mine.map((p) => p.updated_at).sort().pop() || null }; }),
+              submissions: ss.filter((s) => ta.some((a) => a.id === s.assignment_id) && (!lim || mineE.some((e) => e.member_code === s.member_code))).sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)).slice(0, 200).map((s) => { const a = ta.find((x) => x.id === s.assignment_id), o = taskOpts(a); return { key: a.id + '/' + s.member_code, name: nm[s.member_code] || '', assignment: a.title, status: s.status, score: s.score == null ? null : s.score, total: o.total, pass: o.pass, body: s.body || '', link: s.link || '', files: String(s.file || '').split('\n').filter(Boolean), answers: s.answers || null, qs: o.questions.map((q) => ({ type: q.type, q: q.q, options: q.options })), feedback: s.feedback || '', late: !!s.late, at: s.updated_at }; }) };
           }));
         }
         if ((mm = path.match(/^\/student\/teach\/submissions\/([\w-]+)\/(\w+)$/)) && req.method === 'POST') {
-          await mineA(mm[1]);
+          await mineA(mm[1], mm[2]);
           const r = await gradeSub(store, mm[1], mm[2], body);
           await log(store, 'submission.grade', { by: code, assignment: mm[1], member: mm[2], status: r.status });
           return out({ ok: true, status: r.status });
         }
         if (path === '/student/teach/file') { // 과제 파일 보기(10분짜리 주소): 맡은 강좌의 과제에 올라온 파일만
-          const p = url.searchParams.get('path') || '', k = p.match(/^tasks\/([\w-]+)\/\w+\/[\w-]+\.\w+$/);
+          const p = url.searchParams.get('path') || '', k = p.match(/^tasks\/([\w-]+)\/(\w+)\/[\w-]+\.\w+$/);
           if (!k) bad(400, '파일 주소가 올바르지 않아요');
-          await mineA(k[1]);
+          await mineA(k[1], k[2]);
           return out({ url: await store.signDownload(p) });
         }
       }
