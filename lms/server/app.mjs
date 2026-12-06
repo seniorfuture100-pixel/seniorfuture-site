@@ -125,6 +125,8 @@ async function finish(store, course, code, lessonCount, doneCount) {
 const isOpen = (c) => !!(c && c.published && (!c.open_at || Date.parse(c.open_at) <= Date.now()));
 // 운영진(관리자·강사·조교): 설정의 staff 목록에 있는 회원. 관리자는 모든 강좌, 강사·조교는 맡은 강좌를 결제 없이 열람하고 Q&A 에 답해요
 const staffOf = (cfg, code) => (Array.isArray(cfg.staff) ? cfg.staff : []).find((s) => s.code === code) || null;
+// 런런 권한 표(12/6 확인): 조교는 강의 열람만, Q&A 답변·과제 채점·수강생 진도는 강사·관리자만
+const canRun = (who, courseId) => canStaff(who, courseId) && who.staff.role !== 'ta';
 const canStaff = (who, courseId) => !!(who && who.staff && (who.staff.role === 'admin' || (who.staff.courses || []).includes(courseId)));
 // 그룹별 공개: 강좌에 그룹이 적혀 있으면 그 회원 그룹에 든 사람에게만 보여요
 const groupOk = (c, who) => !Array.isArray(c.groups) || !c.groups.length || ((who && who.groups) || []).some((g) => c.groups.includes(g));
@@ -513,11 +515,11 @@ export async function handle(req, env, store) {
       // 운영진은 비공개·예약 전 강좌도 미리 봐요. 그룹 공개 강좌는 그 그룹 회원과 이미 수강 중인 사람에게만
       const seen = (c, v) => canStaff(who, c.id) || (isOpen(c) && (groupOk(c, who) || !!(v && v.enrolled)));
       let mm;
-      if (path === '/student/config') return out({ theme: cfg.theme || {}, teach: !!who.staff });
+      if (path === '/student/config') return out({ theme: cfg.theme || {}, teach: !!who.staff && who.staff.role !== 'ta' });
       // 강의 관리(강사·조교): 관리자 암호 없이 회원 로그인만으로, 맡은 강좌의 과제 확인과 수강생 진도만 봐요. 이메일·전화는 내려 주지 않아요
       // shortcut: 세션은 화면이 보낸 회원 코드를 아임웹 회원 조회로만 확인해요(본인 증명 아님). 강사 회원 코드를 아는 사람은 이 화면을 볼 수 있으니, 아임웹 로그인(OAuth) 확인을 붙이면 그때 바꿔요
       if (path.startsWith('/student/teach')) {
-        if (!who.staff) bad(403, '운영진만 볼 수 있어요');
+        if (!who.staff || who.staff.role === 'ta') bad(403, '강사·관리자만 볼 수 있어요');
         // 강사에게 맡은 기수가 정해져 있으면 그 기수 수강생만 보여요(조교·관리자는 전체 기수)
         const lim = who.staff.role === 'instructor' && (who.staff.cohorts || []).length ? who.staff.cohorts : null, inLim = (e) => isActive(e) && (!lim || lim.includes(e.cohort));
         const mineA = async (aid, member) => { const a = await store.get('assignments', { id: aid }); if (!a || !canStaff(who, a.course_id)) bad(403, '맡은 강좌의 과제가 아니에요'); if (lim && !(await store.list('enrollments', { member_code: member, course_id: a.course_id })).some(inLim)) bad(403, '맡은 기수의 수강생이 아니에요'); return a; };
@@ -647,7 +649,7 @@ export async function handle(req, env, store) {
           if (lk && lk.locked) bad(403, '앞 강의를 먼저 끝내 주세요', { seq: true, id: c.id, courseTitle: c.title });
         }
         const p = await store.get('progress', { member_code: code, lesson_id: l.id });
-        return out({ ...lessonPublic(l, p), staff: canStaff(who, l.course_id), courseId: l.course_id, courseTitle: c.title, vimeoId: l.vimeo_id, watched: p ? p.watched : 0 });
+        return out({ ...lessonPublic(l, p), staff: canRun(who, l.course_id), courseId: l.course_id, courseTitle: c.title, vimeoId: l.vimeo_id, watched: p ? p.watched : 0 });
       }
       if (path === '/student/progress' && req.method === 'POST') {
         const l = await store.get('lessons', { id: body.lessonId }) || bad(404, '레슨을 찾지 못했어요');
@@ -684,7 +686,7 @@ export async function handle(req, env, store) {
       if ((mm = path.match(/^\/student\/comments\/([\w-]+)\/answer$/)) && req.method === 'POST') { // 강사·조교·관리자가 강의 화면에서 바로 답해요
         const cm = await store.get('comments', { id: mm[1] }) || bad(404, '글을 찾지 못했어요');
         const l = await store.get('lessons', { id: cm.lesson_id });
-        if (!l || !canStaff(who, l.course_id)) bad(403, '답변 권한이 없어요');
+        if (!l || !canRun(who, l.course_id)) bad(403, '답변 권한이 없어요');
         const answer = String(body.answer || '').trim().slice(0, 2000);
         if (!answer) bad(400, '답변을 적어 주세요');
         await store.update('comments', { id: cm.id }, { answer });

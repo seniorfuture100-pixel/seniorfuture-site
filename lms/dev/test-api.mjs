@@ -186,7 +186,7 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal(seenTa.find((c) => c.id === C2).staffView, true);
   assert.equal(seenTa.find((c) => c.id === C1).enrolled, false);                                   // 맡지 않은 강좌는 그대로 잠김
   assert.equal((await c3('GET', '/student/lessons/' + L(1), null, ta)).status, 403);
-  assert.equal((await c3('GET', '/student/lessons/' + L(4), null, ta)).data.staff, true);
+  assert.equal((await c3('GET', '/student/lessons/' + L(4), null, ta)).data.staff, false);                // 조교는 열람만(답변 칸 없음)
   const q = (await c3('POST', '/student/lessons/' + L(1) + '/comments', { body: '질문이에요', kind: 'qa' }, me)).data[0];
   assert.equal((await c3('POST', '/student/comments/' + q.id + '/answer', { answer: 'x' }, ta)).status, 403); // C1 은 맡지 않았어요
   await adm('PATCH', '/admin/config', { staff: [{ code: TA, role: 'admin' }] });
@@ -361,13 +361,14 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal((await c('GET', '/student/assignments', null, me)).data.find((a) => a.id === task.id).submission.feedback, '조금 더요');
   assert.equal((await c('GET', '/student/config', null, t)).data.teach, true);
   assert.equal((await c('GET', '/admin/courses', null, t)).status, 401);
-  // 강사에게 맡은 기수를 정하면 그 기수 수강생만 보여요. 조교는 전체 기수
+  // 강사에게 맡은 기수를 정하면 그 기수 수강생만 보여요
   await adm('PATCH', '/admin/config', { staff: [{ code: T, role: 'instructor', courses: [C1], cohorts: ['없는 기수'] }] });
   const lim = (await c('GET', '/student/teach', null, t)).data[0];
   assert.equal(lim.students.length, 0); assert.equal(lim.submissions.length, 0);
   assert.equal((await c('POST', '/student/teach/submissions/' + task.id + '/' + MEMBER, { status: 'passed' }, t)).status, 403);
   await adm('PATCH', '/admin/config', { staff: [{ code: T, role: 'ta', courses: [C1], cohorts: ['없는 기수'] }] });
-  assert.equal((await c('GET', '/student/teach', null, t)).data[0].submissions.length, 1);                          // 관리자 화면은 여전히 관리자 암호로만
+  assert.equal((await c('GET', '/student/teach', null, t)).status, 403);                           // 조교는 열람만: 채점·진도 화면은 못 봐요
+  assert.equal((await c('GET', '/student/config', null, t)).data.teach, false);
 }
 
 console.log('✓ 서버 본체 점검 통과');
