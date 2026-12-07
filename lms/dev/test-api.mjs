@@ -317,7 +317,7 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal((await a('PATCH', '/admin/courses/' + C2, { materials: [{ title: '남의 자리', file: up.file }] })).status, 400); // 다른 강좌 자리의 파일은 거절
   assert.equal((await a('PATCH', '/admin/courses/' + C1, { materials: [{ title: '강의안', file: up.file }, { title: '링크', url: 'https://example.com/a' }] })).status, 200);
   v = (await c('GET', '/student/courses/' + C1, null, tk)).data;
-  assert.deepEqual(v.materials, [{ title: '강의안', url: '', file: true }, { title: '링크', url: 'https://example.com/a', file: false }]);
+  assert.deepEqual(v.materials, [{ title: '강의안', url: '', file: true, lessonId: '' }, { title: '링크', url: 'https://example.com/a', file: false, lessonId: '' }]);
   assert.equal((await c('POST', '/student/courses/' + C1 + '/materials', { title: '강의안' }, tk)).data.url, '/dev-upload/' + up.file);
   assert.equal((await c('POST', '/student/courses/' + C1 + '/materials', { title: '링크' }, tk)).data.url, 'https://example.com/a');
   // 테마·수료증·상품 화면 버튼 설정

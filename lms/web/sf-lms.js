@@ -209,9 +209,9 @@
       if (st === 200 && d.done) { var c = $('.lms-lesson.is-current .lms-lesson__state'); if (c && !c.innerHTML) c.innerHTML = ico('check'); }
     });
   }
-  function materials(c) {
-    var h = '';
-    for (var i = 0; i < (c.materials || []).length; i++) h += '<li><a data-c="' + c.id + '"' + (c.materials[i].file ? ' data-file="1" href="#"' : ' href="' + esc(c.materials[i].url) + '" target="_blank" rel="noopener noreferrer"') + '>' + esc(c.materials[i].title) + '</a></li>';
+  function materials(c, lessonId) {
+    var h = '', m;
+    for (var i = 0; i < (c.materials || []).length; i++) if (m = c.materials[i], !(lessonId && m.lessonId && m.lessonId !== lessonId)) h += '<li><a data-c="' + c.id + '"' + (c.materials[i].file ? ' data-file="1" href="#"' : ' href="' + esc(c.materials[i].url) + '" target="_blank" rel="noopener noreferrer"') + '>' + esc(c.materials[i].title) + '</a></li>';
     return h ? '<section class="lms-intro lms-files"><h2 class="lms-h3">강의 자료</h2><ul>' + h + '</ul></section>' : '';
   }
   // 실제 본 시간 세기: 이어서 재생된 구간(0~2초 차이)만 더해요. 건너뛴 구간은 세지 않아요.
@@ -227,10 +227,11 @@
     s.onerror = function () { var b = $('.lms-video'); if (b) b.innerHTML = '<div class="lms-video__msg"><p>영상을 불러오지 못했어요.</p><p>인터넷 연결을 확인하고 다시 시도해 주세요.</p></div>'; };
     document.head.appendChild(s);
   }
+  var ROLE_N = { instructor: '강사', ta: '조교', admin: '관리자' };
   function comments(lessonId, kind, list) {
     var mine = [], h = '';
     for (var i = 0; i < list.length; i++) if (list[i].kind === kind) mine.push(list[i]);
-    for (i = 0; i < mine.length; i++) h += '<li class="lms-post"><p class="lms-post__who">' + esc(mine[i].name) + (mine[i].mine ? ' (나)' : '') + ' · ' + day(mine[i].at) + '</p><p>' + esc(mine[i].body) + '</p>' + (mine[i].answer ? '<p class="lms-post__ans"><b>답변</b> ' + esc(mine[i].answer) + '</p>' : '') + (kind === 'qa' && state.staff ? '<button type="button" class="lms-btn" data-act="answer" data-id="' + mine[i].id + '">' + (mine[i].answer ? '답변 고치기' : '답변 쓰기') + '</button>' : '') + '</li>';
+    for (i = 0; i < mine.length; i++) h += '<li class="lms-post"><p class="lms-post__who">' + esc(mine[i].name) + (mine[i].mine ? ' (나)' : '') + (ROLE_N[mine[i].role] ? ' <span class="lms-chip is-on">' + ROLE_N[mine[i].role] + '</span>' : '') + ' · ' + day(mine[i].at) + '</p><p>' + esc(mine[i].body) + '</p>' + (mine[i].answer ? '<p class="lms-post__ans"><b>답변</b> ' + esc(mine[i].answer) + '</p>' : '') + (kind === 'qa' && state.staff ? '<button type="button" class="lms-btn" data-act="answer" data-id="' + mine[i].id + '">' + (mine[i].answer ? '답변 고치기' : '답변 쓰기') + '</button>' : '') + '</li>';
     var box = $('[data-box="' + kind + '"]');
     $('summary b', box).textContent = '(' + mine.length + ')';
     $('.lms-posts', box).innerHTML = h || '<li class="lms-meta">' + (kind === 'qa' ? '아직 질문이 없어요.' : '아직 댓글이 없어요.') + '</li>';
@@ -252,7 +253,7 @@
           '<div class="lms-video"><div class="lms-video__frame"></div><div class="lms-video__end" hidden><p>영상이 종료되었습니다</p><div><button type="button" class="lms-btn lms-btn--main" data-act="replay">다시 보기</button>' + (next ? '<a class="lms-btn" href="#/learn/' + c.id + '/' + next.id + '">다음 강의</a>' : '') + '</div></div><div class="lms-video__end lms-video__else" hidden><p>다른 기기에서 재생 중입니다</p><p>한 계정은 한 기기에서만 볼 수 있어요.</p><div><button type="button" class="lms-btn lms-btn--main" data-act="resume">여기서 계속 보기</button></div></div></div>' +
           (inapp ? '<p class="lms-tip">영상이 나오지 않으면 오른쪽 위 메뉴에서 <b>다른 브라우저(크롬·사파리)로 열기</b>를 눌러 주세요.</p>' : '') +
           '<div class="lms-pager">' + (prev ? '<a class="lms-btn" href="#/learn/' + c.id + '/' + prev.id + '">이전 강의</a>' : '<span></span>') + (next ? '<a class="lms-btn" href="#/learn/' + c.id + '/' + next.id + '">다음 강의</a>' : '') + '</div>' +
-          (l.summary ? '<section class="lms-intro"><h2 class="lms-h3">강의 소개</h2><p>' + esc(l.summary) + '</p></section>' : '') + materials(c) +
+          (l.summary ? '<section class="lms-intro"><h2 class="lms-h3">강의 소개</h2><p>' + esc(l.summary) + '</p></section>' : '') + materials(c, lessonId) +
           box('comment', '댓글', '댓글을 남겨 주세요') + box('qa', 'Q&A', '궁금한 점을 적어 주세요') +
           '</div><aside class="lms-side" aria-label="커리큘럼"><div class="lms-side__head"><h2 class="lms-sheet-title">커리큘럼</h2><button type="button" class="lms-iconbtn lms-sheet-close" data-act="sheet" aria-label="닫기">✕</button></div>' + curriculum(c, lessonId) + '</aside><div class="lms-dim" data-act="sheet"></div></div>');
         state = { watched: l.watched || 0, last: -1, pos: l.position || 0, dur: l.duration || 0, lesson: lessonId, staff: !!l.staff };
@@ -305,11 +306,11 @@
           else qh += '<textarea rows="5" maxlength="3000" aria-label="' + (j + 1) + '번 답">' + esc(old) + '</textarea>';
           qh += '</fieldset>';
         }
-        h += '<li class="lms-post lms-task"><p class="lms-post__who">' + esc(a.course) + '</p><h2 class="lms-card__title">' + esc(a.title) + '</h2>' + (a.body ? '<p class="lms-task__body">' + esc(a.body) + '</p>' : '') + (a.dueAt ? '<p class="lms-meta">마감 ' + day(a.dueAt) + (s && s.late ? ' · 마감 뒤에 제출했어요(지각)' : '') + '</p>' : '') +
-          (s ? '<p class="lms-chip' + (done ? ' is-on' : '') + '">' + TASK_STATE[s.status] + '</p>' + (s.score !== null && s.score !== undefined && a.total ? '<p class="lms-meta">점수 ' + s.score + ' / ' + a.total + '점 · 합격 ' + a.pass + '점 이상</p>' : '') + (s.feedback ? '<p class="lms-post__ans"><b>강사 한마디</b> ' + esc(s.feedback) + '</p>' : '') : (qs.length ? '<p class="lms-meta">' + qs.length + '문제 · 만점 ' + a.total + '점 · 합격 ' + a.pass + '점 이상</p>' : '')) +
-          (done ? '<p>' + esc(s.body) + '</p>' : '<form class="lms-taskform" data-id="' + a.id + '" data-photos="' + (a.photos || 1) + '"><label for="lms-task-' + i + '">' + (qs.length ? '하고 싶은 말(선택)' : a.kind === 'link' || a.kind === 'photo' ? '설명(선택)' : '내용') + '</label><textarea id="lms-task-' + i + '" rows="4" maxlength="5000">' + esc(s ? s.body : '') + '</textarea>' +
-            '<label for="lms-link-' + i + '">' + (a.kind === 'photo' ? '사진·파일 주소 — 구글 드라이브 등에 올린 뒤 공유 주소를 붙여 넣어 주세요' : a.kind === 'link' ? '링크 — 문서·블로그 주소' : '링크(선택) — 문서·블로그 주소') + '</label><input id="lms-link-' + i + '" type="url" inputmode="url" placeholder="https://" value="' + esc(s ? s.link : '') + '">' +
-            '<label for="lms-file-' + i + '">파일(선택) — 사진·PDF, 10MB 까지' + (a.photos > 1 ? ', ' + a.photos + '개까지' : '') + (s && s.file ? ' · 올린 파일이 있어요(새로 고르면 바뀌어요)' : '') + '</label><input id="lms-file-' + i + '" type="file"' + (a.photos > 1 ? ' multiple' : '') + ' accept="image/jpeg,image/png,image/webp,application/pdf">' + qh +
+        h += '<li class="lms-post lms-task"><p class="lms-post__who">' + esc(a.course) + (a.lesson ? ' · ' + esc(a.lesson) : '') + '</p><h2 class="lms-card__title">' + esc(a.title) + '</h2>' + (a.body ? '<p class="lms-task__body">' + esc(a.body) + '</p>' : '') + (a.dueAt ? '<p class="lms-meta">마감 ' + day(a.dueAt) + (s && s.late ? ' · 마감 뒤에 제출했어요(지각)' : '') + '</p>' : '') +
+          (s ? '<p class="lms-chip' + (done ? ' is-on' : '') + '">' + TASK_STATE[s.status] + '</p>' + (s.score !== null && s.score !== undefined && a.total && a.grade !== 'pf' ? '<p class="lms-meta">점수 ' + s.score + ' / ' + a.total + '점 · 합격 ' + a.pass + '점 이상</p>' : '') + (s.feedback ? '<p class="lms-post__ans"><b>강사 한마디</b> ' + esc(s.feedback) + '</p>' : '') : (qs.length ? '<p class="lms-meta">' + qs.length + '문제 · 만점 ' + a.total + '점 · 합격 ' + a.pass + '점 이상</p>' : '')) +
+          (done ? '<p>' + esc(s.body) + '</p>' : a.closed ? '<p class="lms-meta">마감이 지나 제출할 수 없어요.</p>' : '<form class="lms-taskform" data-id="' + a.id + '" data-photos="' + (a.photos === 0 ? 0 : a.photos || 1) + '"><label for="lms-task-' + i + '">' + (qs.length ? '하고 싶은 말(선택)' : a.kind === 'link' || a.kind === 'photo' ? '설명(선택)' : '내용') + '</label><textarea id="lms-task-' + i + '" rows="4" maxlength="5000">' + esc(s ? s.body : '') + '</textarea>' +
+            '<label for="lms-link-' + i + '">' + (a.kind === 'photo' ? '사진·파일 주소 — 구글 드라이브 등에 올린 뒤 공유 주소를 붙여 넣어 주세요' : a.kind === 'link' ? '링크 — 문서·블로그 주소 (링크나 파일 중 하나)' : '링크(선택) — 문서·블로그 주소') + '</label><input id="lms-link-' + i + '" type="url" inputmode="url" placeholder="https://" value="' + esc(s ? s.link : '') + '">' +
+            (a.photos === 0 ? '' : '<label for="lms-file-' + i + '">파일(선택) — 사진·PDF, 10MB 까지' + (a.photos > 1 ? ', ' + a.photos + '개까지' : '') + (s && s.file ? ' · 올린 파일이 있어요(새로 고르면 바뀌어요)' : '') + '</label><input id="lms-file-' + i + '" type="file"' + (a.photos > 1 ? ' multiple' : '') + ' accept="image/jpeg,image/png,image/webp,application/pdf">') + qh +
             '<button type="submit" class="lms-btn lms-btn--main">' + (s ? '다시 제출' : '제출하기') + '</button></form>') + '</li>';
       }
       set('<h1 class="lms-h1">내 과제</h1>' + (h ? '<ul class="lms-posts lms-posts--page">' + h + '</ul>' : '<div class="lms-empty"><p>등록된 과제가 없어요.</p></div>'));
@@ -407,7 +408,7 @@
       if (st === 200 && d.teach) { teach = true; nav(navCur); }
       if (/^#[0-9a-fA-F]{6}$/.test(th.color || '')) { app.style.setProperty('--o', th.color); app.style.setProperty('--ot', th.color); }
       if (/^#[0-9a-fA-F]{6}$/.test(th.bg || '')) app.style.background = th.bg;
-      if (th.width) app.style.maxWidth = th.width + 'px';
+      if (th.width) app.style.maxWidth = th.width === 'full' ? 'none' : th.width + 'px';
       if (th.css) { var s = document.createElement('style'); s.id = 'sf-lms-theme'; s.textContent = th.css; document.head.appendChild(s); }
     });
   }

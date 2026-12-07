@@ -86,7 +86,7 @@ async function syncOrder(store, o) {
 
 // 그룹 = 자동 수강(런런과 같게): 강좌에 적힌 회원 그룹에 든 사람은 들어올 때 자동 등록, 그룹에서 빠지면 그 자동 등록만 해제해요
 export async function syncGroups(store, code) {
-  const me = await store.get('members', { code }), mine = (me && me.groups) || [];
+  const me = await store.get('members', { code }), mine = ((me && me.groups) || []).concat(ownGroups(await config(store), code));
   for (const c of (await store.list('courses')).filter((x) => Array.isArray(x.groups) && x.groups.length)) {
     const rows = await store.list('enrollments', { member_code: code, course_id: c.id });
     const inGroup = c.groups.some((g) => mine.includes(g)), auto = rows.find((e) => e.source === 'group');
@@ -104,7 +104,7 @@ const quizOf = (c) => (Array.isArray(c.quiz) ? c.quiz : []);
 // 강좌 옵션(런런과 같게 12/6). 값이 없으면 예전 동작 그대로예요: 자율 수강 · 완료율 100% · 수강생 수 표시 · 수료증 발급 · 과제 필수
 const optsOf = (c) => { const o = (c && c.opts) || {}; return { mode: o.mode === 'seq' ? 'seq' : 'free', done_rate: o.done_rate >= 1 && o.done_rate <= 100 ? Math.round(o.done_rate) : 100, show_count: o.show_count !== false, cert: o.cert !== false, need_tasks: o.need_tasks !== false, free_count: o.free_count > 0 ? Math.min(50, Math.round(o.free_count)) : 0, cert_tpl: o.cert_tpl || null }; };
 // 과제 옵션: 문제(객관식 choice · 주관식 short · 서술형 essay)와 배점, 합격 기준 점수, 첨부할 수 있는 파일 수. 문제가 없으면 예전처럼 '제출 → 통과/다시 내기'
-const taskOpts = (a) => { const o = (a && a.opts) || {}, questions = Array.isArray(o.questions) ? o.questions : [], total = questions.reduce((s, q) => s + (q.points || 0), 0); return { questions, total, pass: Math.min(total, o.pass > 0 ? o.pass : 0), photos: o.photos >= 1 && o.photos <= 5 ? o.photos : 1 }; };
+const taskOpts = (a) => { const o = (a && a.opts) || {}, questions = Array.isArray(o.questions) ? o.questions : [], grade = o.grade === 'pf' ? 'pf' : 'score', total = questions.length ? questions.reduce((s, q) => s + (q.points || 0), 0) : grade === 'score' && o.max > 0 ? o.max : 0; return { questions, total, pass: Math.min(total, o.pass > 0 ? o.pass : 0), photos: o.photos >= 0 && o.photos <= 5 && o.photos !== null && o.photos !== undefined ? o.photos : 1, grade, late: o.late === 'block' ? 'block' : 'allow', lesson_id: o.lesson_id || null }; };
 const pubLessons = async (store, courseId) => (await store.list('lessons', { course_id: courseId })).filter((l) => l.published).sort((a, b) => a.sort - b.sort);
 // 수강 전에도 볼 수 있는 레슨: 맛보기 표시가 있거나, 강좌의 '무료 공개 강의 수' 안에 드는 앞쪽 레슨
 async function isFree(store, l, c) { if (l.preview) return true; const k = optsOf(c).free_count; if (!k) return false; const i = (await pubLessons(store, l.course_id)).findIndex((x) => x.id === l.id); return i >= 0 && i < k; }
@@ -122,13 +122,14 @@ async function finish(store, course, code, lessonCount, doneCount) {
 // ── 화면에 내려 줄 모양 ────────────────────────────────────
 // 영상 번호(vimeo_id)는 여기서 절대 내려 주지 않아요 — 수강 확인 뒤 /student/lessons/:id 에서만.
 // 손님에게 열린 강좌: 공개 + (예약 공개 시각이 없거나 지났음)
-const isOpen = (c) => !!(c && c.published && (!c.open_at || Date.parse(c.open_at) <= Date.now()));
+const isOpen = (c) => !!(c && c.published && !(c.opts && c.opts.deleted) && (!c.open_at || Date.parse(c.open_at) <= Date.now()));
 // 운영진(관리자·강사·조교): 설정의 staff 목록에 있는 회원. 관리자는 모든 강좌, 강사·조교는 맡은 강좌를 결제 없이 열람하고 Q&A 에 답해요
 const staffOf = (cfg, code) => (Array.isArray(cfg.staff) ? cfg.staff : []).find((s) => s.code === code) || null;
 // 런런 권한 표(12/6 확인): 조교는 강의 열람만, Q&A 답변·과제 채점·수강생 진도는 강사·관리자만
 const canRun = (who, courseId) => canStaff(who, courseId) && who.staff.role !== 'ta';
 const canStaff = (who, courseId) => !!(who && who.staff && (who.staff.role === 'admin' || (who.staff.courses || []).includes(courseId)));
 // 그룹별 공개: 강좌에 그룹이 적혀 있으면 그 회원 그룹에 든 사람에게만 보여요
+const ownGroups = (cfg, code) => (Array.isArray(cfg.groups) ? cfg.groups : []).filter((g) => (g.members || []).includes(code)).map((g) => g.id);
 const groupOk = (c, who) => !Array.isArray(c.groups) || !c.groups.length || ((who && who.groups) || []).some((g) => c.groups.includes(g));
 const lessonPublic = (l, p) => ({ id: l.id, sort: l.sort, title: l.title, summary: l.summary, duration: l.duration, preview: l.preview, done: !!(p && p.done), position: p ? p.position : 0 });
 async function courseView(store, course, code, who) {
@@ -152,7 +153,7 @@ async function courseView(store, course, code, who) {
     lessonCount: lessons.length, doneCount: done, percent: lessons.length ? Math.round(done / lessons.length * 100) : 0,
     resumeLessonId: next ? next.id : null,
     finish: enroll ? await finish(store, course, code, lessons.length, done) : null,
-    materials: (enroll || staff) && Array.isArray(course.materials) ? course.materials.map((x) => ({ title: x.title, url: x.url || '', file: !!x.file })) : [], // 강의 자료 주소는 수강 중인 사람에게만
+    materials: (enroll || staff) && Array.isArray(course.materials) ? course.materials.map((x) => ({ title: x.title, url: x.url || '', file: !!x.file, lessonId: x.lesson_id || '' })) : [], // 강의 자료 주소는 수강 중인 사람에게만
     mode: o.mode, students: o.show_count ? all : null,
     // 순차 수강: 앞 레슨을 끝내야 다음 레슨이 열려요(운영진은 제외)
     lessons: lessons.map((l, i) => ({ ...lessonPublic(l, pmap[l.id]), preview: l.preview || i < o.free_count, locked: o.mode === 'seq' && !staff && lessons.slice(0, i).some((x) => !(pmap[x.id] && pmap[x.id].done)) }))
@@ -178,7 +179,10 @@ async function gradeSub(store, aid, member, body) {
 async function log(store, action, detail) { await store.insert('admin_log', { id: uid(), action, detail, created_at: now() }); }
 
 // 운영 설정(settings 표의 config 줄). singlePlay: 한 계정은 한 기기에서만 재생(기본 켬)
-const config = async (store) => ((await store.get('settings', { key: 'config' })) || {}).value || {};
+async function config(store) { return ((await store.get('settings', { key: 'config' })) || {}).value || {}; }
+// 허용 도메인: 서버 설정(ALLOW_ORIGINS) + 환경설정 화면에서 더한 주소. 1분마다 다시 읽어요
+let originCache = { at: 0, list: [] };
+async function withOrigins(env, store) { if (Date.now() - originCache.at > 60000) { try { originCache = { at: Date.now(), list: (await config(store)).origins || [] }; } catch (e) { /* DB 가 잠깐 안 되면 서버 설정만 써요 */ } } return originCache.list.length ? { ...env, ALLOW_ORIGINS: [env.ALLOW_ORIGINS].concat(originCache.list).filter(Boolean).join(',') } : env; }
 const certImg = async (store) => ((await store.get('settings', { key: 'cert_img' })) || {}).value || {};
 const hex = (v) => (/^#[0-9a-fA-F]{6}$/.test(v || '') ? v : '');
 const dataImg = (v) => (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v || '') && v.length <= 280000 ? v : ''); // 그림 한 장 약 200KB 까지
@@ -187,7 +191,8 @@ const kst = (iso) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString(); // �
 async function admin(store, env, req, path, body) {
   const m = req.method;
   if (path === '/admin/dashboard' && m === 'GET') {
-    const [courses, enrolls, lessons, prog, cs, subs, cfg] = await Promise.all([store.list('courses'), store.list('enrollments'), store.list('lessons'), store.list('progress'), store.list('comments'), store.list('submissions'), config(store)]);
+    const [courses0, enrolls, lessons, prog, cs, subs, cfg, tasks, ms] = await Promise.all([store.list('courses'), store.list('enrollments'), store.list('lessons'), store.list('progress'), store.list('comments'), store.list('submissions'), config(store), store.list('assignments'), store.list('members')]);
+    const courses = courses0.filter((c) => !(c.opts && c.opts.deleted)), perMember = {};
     const live = enrolls.filter(isActive), today = kst(now()).slice(0, 10), week = new Date(Date.now() - 7 * 864e5).toISOString();
     return {
       courses: courses.length, students: new Set(live.map((e) => e.member_code)).size,
@@ -200,6 +205,8 @@ async function admin(store, env, req, path, body) {
       singlePlay: cfg.singlePlay !== false,
       weekActive: new Set(prog.filter((p) => p.updated_at > week).map((p) => p.member_code)).size,
       tasks: { submitted: subs.filter((s) => s.status === 'submitted').length, passed: subs.filter((s) => s.status === 'passed').length, returned: subs.filter((s) => s.status === 'returned').length },
+      taskRows: tasks.filter((a) => a.published && courses.some((c) => c.id === a.course_id)).map((a) => { const mine = subs.filter((s) => s.assignment_id === a.id); return { title: a.title, students: live.filter((e) => e.course_id === a.course_id).length, submitted: mine.length, graded: mine.filter((s) => s.status !== 'submitted').length }; }).slice(0, 8),
+      topMembers: (live.forEach((e) => { perMember[e.member_code] = (perMember[e.member_code] || 0) + 1; }), Object.keys(perMember).sort((a, b) => perMember[b] - perMember[a]).slice(0, 5).map((k) => ({ name: (ms.find((x) => x.code === k) || {}).name || '이름 없음', count: perMember[k] }))),
       setup: { course: courses.length > 0, video: lessons.some((l) => l.vimeo_id), product: courses.some((c) => c.product_no), open: courses.some((c) => c.published) },
       perCourse: courses.sort((a, b) => a.sort - b.sort).map((c) => {
         const ls = lessons.filter((l) => l.course_id === c.id && l.published), mine = live.filter((e) => e.course_id === c.id);
@@ -212,7 +219,9 @@ async function admin(store, env, req, path, body) {
   if (path === '/admin/groups' && m === 'GET') { // 그룹 관리: 회원에게서 본 그룹 코드와 그 그룹이 자동 수강되는 강좌
     const [members, courses] = await Promise.all([store.list('members'), store.list('courses')]);
     const codes = [...new Set(members.flatMap((x) => x.groups || []).concat(courses.flatMap((c) => c.groups || [])))];
-    return codes.map((g) => ({ code: g, members: members.filter((x) => (x.groups || []).includes(g)).length, courses: courses.filter((c) => (c.groups || []).includes(g)).map((c) => ({ id: c.id, title: c.title })) }));
+    const own = (await config(store)).groups || [], cs = (g) => courses.filter((c) => (c.groups || []).includes(g)).map((c) => ({ id: c.id, title: c.title }));
+    return codes.filter((g) => !own.some((o) => o.id === g)).map((g) => ({ code: g, members: members.filter((x) => (x.groups || []).includes(g)).length, courses: cs(g) }))
+      .concat(own.map((o) => ({ code: o.id, own: true, name: o.name, desc: o.desc || '', at: o.at || null, members: (o.members || []).length, list: (o.members || []).map((k) => { const x = members.find((y) => y.code === k) || {}; return { code: k, name: x.name || '', email: x.email || '' }; }), courses: cs(o.id) })));
   }
   if (path === '/admin/products' && m === 'GET') { // 상품 동기화: 아임웹 상품 목록(번호·이름)
     if (!(await imweb.ready(env, store))) bad(400, '아임웹 연결이 먼저 필요해요 (주문 연동 기록 › 아임웹 연결)');
@@ -231,13 +240,22 @@ async function admin(store, env, req, path, body) {
         return v;
       }
       if (path === '/admin/videos/domains' && m === 'POST') return vimeo.resync(env);
+      let vm;
+      if ((vm = path.match(/^\/admin\/videos\/(\d+)$/)) && m === 'PATCH') { const name = String(body.name || '').trim().slice(0, 128); if (!name) bad(400, '영상 이름을 적어 주세요'); await vimeo.rename(env, vm[1], name); await log(store, 'video.rename', { id: vm[1], name }); return { ok: true }; }
+      if ((vm = path.match(/^\/admin\/videos\/(\d+)\/delete$/)) && m === 'POST') { const used = await store.list('lessons', { vimeo_id: vm[1] }); if (used.length) bad(409, '강의에 쓰는 영상이에요(' + used[0].title + '). 강의에서 먼저 빼 주세요'); await vimeo.remove(env, vm[1]); await log(store, 'video.delete', { id: vm[1] }); return { ok: true }; }
     } catch (e) {
       if (!e.vimeo) throw e;
       bad(502, e.vimeo === 401 ? 'Vimeo 토큰이 틀렸거나 권한(upload·edit)이 없어요' : e.vimeo === 403 ? 'Vimeo 요금제에서 허용되지 않는 설정이에요(숨김·도메인 제한은 유료 요금제)' : '영상 서버(Vimeo) 응답 오류: ' + e.message);
     }
   }
   if (path === '/admin/config' && m === 'PATCH') {
-    const patch = pick(body, ['singlePlay', 'staff', 'cert', 'theme', 'productButton']);
+    const patch = pick(body, ['singlePlay', 'staff', 'cert', 'theme', 'productButton', 'categories', 'origins', 'groups']);
+    if ('categories' in patch) patch.categories = [...new Set((Array.isArray(patch.categories) ? patch.categories : []).map((x) => String(x).trim().slice(0, 20)).filter(Boolean))].slice(0, 50);
+    if ('origins' in patch) { const l = (Array.isArray(patch.origins) ? patch.origins : []).map((x) => String(x).trim().replace(/\/+$/, '')); if (l.length > 10 || l.some((x) => !/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(x))) bad(400, '주소는 https://도메인 모양으로 10개까지 넣을 수 있어요'); patch.origins = [...new Set(l)]; originCache.at = 0; }
+    if ('groups' in patch) {
+      if (!Array.isArray(patch.groups) || patch.groups.length > 100 || patch.groups.some((g) => !g || !/^lg[\w-]{6,40}$/.test(g.id) || !String(g.name || '').trim() || !Array.isArray(g.members) || g.members.length > 2000 || g.members.some((k) => !/^m[0-9a-zA-Z]{8,40}$/.test(k)))) bad(400, '그룹은 이름과 회원 목록이 있어야 해요');
+      patch.groups = patch.groups.map((g) => ({ id: g.id, name: String(g.name).trim().slice(0, 30), desc: String(g.desc || '').slice(0, 100), members: [...new Set(g.members)], at: g.at || now() }));
+    }
     if ('staff' in patch) {
       if (!Array.isArray(patch.staff) || patch.staff.length > 50 || patch.staff.some((x) => !x || !/^m[0-9a-zA-Z]{8,40}$/.test(x.code) || !['admin', 'instructor', 'ta'].includes(x.role))) bad(400, '운영진은 회원 코드와 역할(관리자·강사·조교)이 있어야 해요');
       patch.staff = patch.staff.map((x) => ({ code: x.code, role: x.role, name: String(x.name || '').slice(0, 40), courses: (Array.isArray(x.courses) ? x.courses : []).map(String), cohorts: (Array.isArray(x.cohorts) ? x.cohorts : []).map((k) => String(k).trim().slice(0, 30)).filter(Boolean).slice(0, 20) }));
@@ -251,7 +269,7 @@ async function admin(store, env, req, path, body) {
     if ('productText' in body) patch.productText = String(body.productText || '').trim().slice(0, 20);
     if ('theme' in patch) { // 테마: 대표 색 · 콘텐츠 최대 너비 · 직접 쓰는 CSS(관리자만 넣어요. 태그는 못 넣게 < 를 지워요)
       const t = patch.theme || {}, w = Math.round(+t.width);
-      patch.theme = { preset: String(t.preset || '').slice(0, 20), color: hex(t.color), bg: hex(t.bg), width: w >= 720 && w <= 1600 ? w : null, css: String(t.css || '').replace(/</g, '').slice(0, 5000) };
+      patch.theme = { preset: String(t.preset || '').slice(0, 20), color: hex(t.color), bg: hex(t.bg), width: t.width === 'full' ? 'full' : w >= 720 && w <= 1600 ? w : null, css: String(t.css || '').replace(/</g, '').slice(0, 50000) };
     }
     const value = { ...(await config(store)), ...patch };
     await log(store, 'config.update', value);
@@ -282,6 +300,8 @@ async function admin(store, env, req, path, body) {
       if ('done_rate' in o) nx.done_rate = Math.min(100, Math.max(1, Math.round(+o.done_rate) || 100));
       for (const k of ['show_count', 'cert', 'need_tasks']) if (k in o) nx[k] = !!o[k];
       if ('free_count' in o) nx.free_count = Math.min(50, Math.max(0, Math.round(+o.free_count) || 0));
+      if ('cohorts' in o) nx.cohorts = [...new Set((Array.isArray(o.cohorts) ? o.cohorts : []).map((x) => String(x).trim().slice(0, 30)).filter(Boolean))].slice(0, 30);
+      if ('deleted' in o) { nx.deleted = !!o.deleted; if (nx.deleted) patch.published = false; }
       if ('cert_tpl' in o) { const c = o.cert_tpl; nx.cert_tpl = c ? { ...Object.fromEntries(['title', 'body', 'org'].map((k) => [k, String(c[k] || '').slice(0, 200)])), template: ['A', 'B', 'C'].includes(c.template) ? c.template : 'A', color: hex(c.color) } : null; }
       patch.opts = nx;
     }
@@ -296,7 +316,7 @@ async function admin(store, env, req, path, body) {
     if ('materials' in patch) { // 자료 = 주소(구글 드라이브 등) 또는 올린 파일(이 강좌 자리에 올린 것만)
       const okFile = (p) => typeof p === 'string' && p.startsWith('materials/' + mm[1] + '/') && /^materials\/[\w-]+\/[\w-]+\.\w+$/.test(p);
       if (!Array.isArray(patch.materials) || patch.materials.length > 30 || patch.materials.some((x) => !x || !x.title || !(x.file ? okFile(x.file) : /^https?:\/\//i.test(x.url)))) bad(400, '자료는 이름과 http 로 시작하는 주소(또는 올린 파일)가 있어야 해요(최대 30개)');
-      patch.materials = patch.materials.map((x) => (x.file ? { title: String(x.title).slice(0, 100), file: x.file } : { title: String(x.title).slice(0, 100), url: String(x.url).slice(0, 500) }));
+      patch.materials = patch.materials.map((x) => ({ title: String(x.title).slice(0, 100), ...(x.file ? { file: x.file } : { url: String(x.url).slice(0, 500) }), ...(/^[\w-]{1,60}$/.test(x.lesson_id || '') ? { lesson_id: x.lesson_id } : {}), at: !isNaN(Date.parse(x.at)) ? x.at : now() }));
     }
     if ('quiz' in patch) {
       if (!Array.isArray(patch.quiz) || patch.quiz.some((q) => !q || !q.q || !Array.isArray(q.options) || q.options.length < 2 || !(q.answer >= 0 && q.answer < q.options.length))) bad(400, '시험 문제 형식이 올바르지 않아요(문제마다 보기 2개 이상, 정답 1개)');
@@ -350,7 +370,7 @@ async function admin(store, env, req, path, body) {
       const o = patch.opts || {}, qs = Array.isArray(o.questions) ? o.questions.slice(0, 50) : [];
       if (qs.some((q) => !q || !String(q.q || '').trim() || !['choice', 'short', 'essay'].includes(q.type) || (q.type === 'choice' && (!Array.isArray(q.options) || q.options.length < 2 || !(q.answer >= 0 && q.answer < q.options.length))) || (q.type === 'short' && !String(q.answer == null ? '' : q.answer).trim()))) bad(400, '문제 형식이 올바르지 않아요(객관식은 보기 2개 이상·정답 1개, 주관식은 정답 필요)');
       const questions = qs.map((q) => ({ type: q.type, q: String(q.q).trim().slice(0, 500), options: q.type === 'choice' ? q.options.map((x) => String(x).slice(0, 200)) : [], answer: q.type === 'choice' ? +q.answer : q.type === 'short' ? String(q.answer).trim().slice(0, 200) : '', points: Math.max(1, Math.min(100, Math.round(+q.points) || 1)) }));
-      patch.opts = { questions, pass: Math.max(0, Math.round(+o.pass) || 0), photos: Math.max(1, Math.min(5, Math.round(+o.photos) || 1)) };
+      patch.opts = { questions, pass: Math.max(0, Math.round(+o.pass) || 0), photos: o.photos === 0 || o.photos === '0' ? 0 : Math.max(1, Math.min(5, Math.round(+o.photos) || 1)), max: Math.max(0, Math.min(1000, Math.round(+o.max) || 0)), grade: o.grade === 'pf' ? 'pf' : 'score', late: o.late === 'block' ? 'block' : 'allow', lesson_id: /^[\w-]{1,60}$/.test(o.lesson_id || '') ? o.lesson_id : null };
     }
     if ('kind' in patch && !['text', 'link', 'photo'].includes(patch.kind)) bad(400, '과제 종류가 올바르지 않아요');
     if ('due_at' in patch) { if (patch.due_at && isNaN(Date.parse(patch.due_at))) bad(400, '마감 시각을 다시 확인해 주세요'); patch.due_at = patch.due_at ? new Date(patch.due_at).toISOString() : null; }
@@ -358,7 +378,7 @@ async function admin(store, env, req, path, body) {
   }
   if (path === '/admin/submissions' && m === 'GET') {
     const [ss, as, ms, cs] = await Promise.all([store.list('submissions'), store.list('assignments'), store.list('members'), store.list('courses')]);
-    return ss.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)).slice(0, 200).map((s) => { const a = as.find((x) => x.id === s.assignment_id) || {}; const o = taskOpts(a); return { ...s, total: o.total, pass: o.pass, qs: o.questions.map((q) => ({ type: q.type, q: q.q, options: q.options })), assignment: a.title, course_id: a.course_id, course: (cs.find((c) => c.id === a.course_id) || {}).title, name: (ms.find((x) => x.code === s.member_code) || {}).name }; });
+    return ss.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)).slice(0, 200).map((s) => { const a = as.find((x) => x.id === s.assignment_id) || {}; const o = taskOpts(a); return { ...s, total: o.total, pass: o.pass, grade: o.grade, qs: o.questions.map((q) => ({ type: q.type, q: q.q, options: q.options })), assignment: a.title, course_id: a.course_id, course: (cs.find((c) => c.id === a.course_id) || {}).title, name: (ms.find((x) => x.code === s.member_code) || {}).name }; });
   }
   if ((mm = path.match(/^\/admin\/submissions\/([\w-]+)\/(\w+)$/)) && m === 'PATCH') return gradeSub(store, mm[1], mm[2], body);
   if (path === '/admin/file' && m === 'GET') { // 과제 파일 보기: 10분짜리 주소
@@ -433,6 +453,7 @@ async function admin(store, env, req, path, body) {
 
 // ── 들어오는 요청 ──────────────────────────────────────────
 export async function handle(req, env, store) {
+  env = await withOrigins(env, store);
   const headers = cors(env, req);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   try {
@@ -510,7 +531,7 @@ export async function handle(req, env, store) {
       const code = await readToken(env, bearer);
       if (!code) bad(401, '로그인이 필요해요');
       const [cfg, meRow] = await Promise.all([config(store), store.get('members', { code })]);
-      const who = { staff: staffOf(cfg, code), groups: (meRow && meRow.groups) || [] };
+      const who = { staff: staffOf(cfg, code), groups: ((meRow && meRow.groups) || []).concat(ownGroups(cfg, code)) };
       const access = async (courseId) => canStaff(who, courseId) || !!(await activeEnroll(store, code, courseId));
       // 운영진은 비공개·예약 전 강좌도 미리 봐요. 그룹 공개 강좌는 그 그룹 회원과 이미 수강 중인 사람에게만
       const seen = (c, v) => canStaff(who, c.id) || (isOpen(c) && (groupOk(c, who) || !!(v && v.enrolled)));
@@ -589,12 +610,12 @@ export async function handle(req, env, store) {
         return out({ score, passed, passScore: pass, wrong });
       }
       if (path === '/student/assignments') { // 내 과제: 수강 중인 강좌의 과제 + 내가 낸 것
-        const [as, subs, cs] = await Promise.all([store.list('assignments'), store.list('submissions', { member_code: code }), store.list('courses')]);
+        const [as, subs, cs, lsn] = await Promise.all([store.list('assignments'), store.list('submissions', { member_code: code }), store.list('courses'), store.list('lessons')]);
         const res = [];
         for (const a of as.filter((x) => x.published).sort((x, y) => x.sort - y.sort)) {
           if (!(await activeEnroll(store, code, a.course_id))) continue;
           const s = subs.find((x) => x.assignment_id === a.id), o = taskOpts(a);
-          res.push({ questions: o.questions.map((q) => ({ type: q.type, q: q.q, options: q.options, points: q.points })), total: o.total, pass: o.pass, photos: o.photos, id: a.id, courseId: a.course_id, course: (cs.find((c) => c.id === a.course_id) || {}).title, title: a.title, body: a.body, kind: a.kind || 'text', dueAt: a.due_at || null, submission: s ? { score: s.score == null ? null : s.score, answers: s.answers || null, body: s.body, link: s.link, status: s.status, feedback: s.feedback, late: !!s.late, file: !!s.file, at: s.updated_at } : null });
+          res.push({ questions: o.questions.map((q) => ({ type: q.type, q: q.q, options: q.options, points: q.points })), total: o.total, pass: o.pass, photos: o.photos, grade: o.grade, closed: !!(a.due_at && a.due_at < now() && o.late === 'block'), lesson: (lsn.find((l) => l.id === o.lesson_id) || {}).title || '', id: a.id, courseId: a.course_id, course: (cs.find((c) => c.id === a.course_id) || {}).title, title: a.title, body: a.body, kind: a.kind || 'text', dueAt: a.due_at || null, submission: s ? { score: s.score == null ? null : s.score, answers: s.answers || null, body: s.body, link: s.link, status: s.status, feedback: s.feedback, late: !!s.late, file: !!s.file, at: s.updated_at } : null });
         }
         return out(res);
       }
@@ -614,7 +635,8 @@ export async function handle(req, env, store) {
         if (!(await activeEnroll(store, code, a.course_id))) bad(403, '수강 등록이 필요합니다');
         const text = String(body.body || '').trim().slice(0, 5000), link = String(body.link || '').trim().slice(0, 500);
         const file = String(body.file || '');
-        const o = taskOpts(a), qs = o.questions, files = file.split('\n').filter(Boolean); // 파일 여러 개는 줄바꿈으로 이어서 보내요
+        const o = taskOpts(a), qs = o.questions, files = file.split('\n').filter(Boolean);
+        if (a.due_at && a.due_at < now() && o.late === 'block') bad(403, '마감이 지나 제출할 수 없어요'); // 파일 여러 개는 줄바꿈으로 이어서 보내요
         if (files.some((p) => !p.startsWith('tasks/' + a.id + '/' + code + '/'))) bad(400, '파일을 다시 올려 주세요'); // 내가 이 과제에 올린 파일만
         if (files.length > o.photos) bad(400, '파일은 ' + o.photos + '개까지 올릴 수 있어요');
         const ans = qs.map((q, i) => String((Array.isArray(body.answers) ? body.answers[i] : '') == null ? '' : (Array.isArray(body.answers) ? body.answers[i] : '')).trim().slice(0, 3000));
@@ -624,7 +646,7 @@ export async function handle(req, env, store) {
         const score = qs.reduce((n, q, i) => n + ((q.type === 'choice' ? +ans[i] === q.answer : q.type === 'short' ? ans[i].toLowerCase() === String(q.answer).toLowerCase() : false) ? q.points : 0), 0);
         const status = !qs.length || qs.some((q) => q.type === 'essay') ? 'submitted' : score >= o.pass ? 'passed' : 'returned';
         if (link && !/^https?:\/\//i.test(link)) bad(400, '링크는 http 로 시작해야 해요');
-        if (a.kind && a.kind !== 'text' && !link && !(file && a.kind === 'photo')) bad(400, a.kind === 'photo' ? '사진·파일을 올려 주세요' : '링크를 넣어 주세요');
+        if (a.kind && a.kind !== 'text' && !link && !file) bad(400, a.kind === 'photo' ? '사진·파일을 올려 주세요' : '링크나 파일을 넣어 주세요'); // 링크·파일 제출형은 둘 중 하나면 돼요
         const old = await store.get('submissions', { assignment_id: a.id, member_code: code });
         if (old && old.status === 'passed') bad(409, '이미 통과한 과제예요');
         await store.upsert('submissions', { assignment_id: a.id, member_code: code, body: text, link, file: file || null, ...(qs.length ? { answers: ans, score } : {}), status, late: !!(a.due_at && a.due_at < now()), created_at: now(), updated_at: now() }, ['assignment_id', 'member_code']); // 마감 뒤에도 받되 '지각'으로 표시해요
@@ -681,7 +703,7 @@ export async function handle(req, env, store) {
         }
         const [cs, ms] = await Promise.all([store.list('comments', { lesson_id: l.id }), store.list('members')]);
         const nm = Object.fromEntries(ms.map((x) => [x.code, x.name]));
-        return out(cs.filter((c) => !c.hidden).sort((a, b) => (a.created_at > b.created_at ? 1 : -1)).map((c) => ({ id: c.id, kind: c.kind, body: c.body, answer: c.answer, at: c.created_at, mine: c.member_code === code, name: maskName(nm[c.member_code]) })));
+        return out(cs.filter((c) => !c.hidden).sort((a, b) => (a.created_at > b.created_at ? 1 : -1)).map((c) => ({ id: c.id, kind: c.kind, body: c.body, answer: c.answer, at: c.created_at, mine: c.member_code === code, name: maskName(nm[c.member_code]), role: (staffOf(cfg, c.member_code) || {}).role || '' })));
       }
       if ((mm = path.match(/^\/student\/comments\/([\w-]+)\/answer$/)) && req.method === 'POST') { // 강사·조교·관리자가 강의 화면에서 바로 답해요
         const cm = await store.get('comments', { id: mm[1] }) || bad(404, '글을 찾지 못했어요');

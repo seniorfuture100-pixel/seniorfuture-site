@@ -44,6 +44,10 @@ export async function create(env, name, size) {
   return { id, uploadLink: j.upload.upload_link };
 }
 
+export async function rename(env, id, name) { await call(env, 'PATCH', '/videos/' + id, { name }); }
+// 지우면 Vimeo 에서 영상이 완전히 없어져요(되돌릴 수 없음) — 화면에서 한 번 더 물어요
+export async function remove(env, id) { await call(env, 'DELETE', '/videos/' + id); }
+
 // 런런의 '영상 재생 허용 다시 맞추기': 라이브러리의 모든 영상에 허용 도메인을 다시 넣어요
 export async function resync(env) {
   const vids = await list(env);

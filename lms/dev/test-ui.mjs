@@ -120,7 +120,7 @@ await pg.click('#sadd'); await pg.fill('#scode', '김시'); await pg.click('#sgo
 await pg.click('#sperm'); await pg.waitForSelector('#pdlg[open]'); await pg.click('#pno');
 await pg.screenshot({ path: path.join(out, 'lms-admin-5-settings.png'), fullPage: true });
 pg.once('dialog', (d) => d.accept()); await pg.click('[data-del]'); await pg.waitForFunction(() => !document.querySelector('[data-del]') && document.querySelector('#sadd'));
-await pg.click('[data-tab=students]'); await pg.waitForSelector('#ef');
+await pg.click('[data-tab=students]'); await pg.waitForSelector('#ef', { state: 'attached' });
 await pg.screenshot({ path: path.join(out, 'lms-admin-3-students.png'), fullPage: true });
 await pg.click('[data-tab=qa]'); await pg.waitForSelector('#st'); await pg.click('[data-tab=comments]'); await pg.waitForSelector('#st');
 await pg.click('[data-tab=tasks]'); await pg.waitForSelector('[data-s=passed]');
@@ -133,9 +133,9 @@ await pg.click('#newa'); await pg.waitForSelector('#qbox [data-add=choice]'); aw
 await pg.fill('#q0', '화면 시험 객관식'); await pg.fill('[data-q="0"] [data-opt="0"]', '가'); await pg.fill('[data-q="0"] [data-opt="1"]', '나'); await pg.check('[data-q="0"] [data-ans="1"]'); await pg.fill('#qp0', '10');
 await pg.fill('#q1', '화면 시험 주관식'); await pg.fill('#qa1', '답'); await pg.fill('#qp1', '5'); assert.equal(await pg.inputValue('#t_total'), '15점');
 await pg.fill('#t_title', '화면에서 만든 과제'); await pg.selectOption('#t_course', { index: 1 }); await pg.click('#t_draft');
-const trow = pg.locator('tr', { hasText: '화면에서 만든 과제' }).first(); await trow.waitFor(); assert.match(await trow.innerText(), /임시저장/);
+const trow = pg.locator('tr', { hasText: '화면에서 만든 과제' }).first(); await trow.waitFor(); assert.match(await trow.innerText(), /출제 중/);
 await trow.locator('[data-aedit]').click(); await pg.waitForSelector('[data-q="1"]'); assert.equal(await pg.isChecked('[data-q="0"] [data-ans="1"]'), true); await pg.click('#t_pub');
-await pg.locator('tr', { hasText: '화면에서 만든 과제' }).first().waitFor(); assert.match(await pg.locator('tr', { hasText: '화면에서 만든 과제' }).first().innerText(), /출제/);
+await pg.locator('tr', { hasText: '화면에서 만든 과제' }).first().waitFor(); assert.match(await pg.locator('tr', { hasText: '화면에서 만든 과제' }).first().innerText(), /출제 완료/);
 await pg.click('[data-tab=events]'); await pg.waitForSelector('#imc');
 // 12/6 런런과 같게: 왼쪽 메뉴 4묶음 14개 + 새 화면(노출·자료·그룹·환경설정·수료증 템플릿), 손님 화면 반영
 assert.deepEqual(await pg.locator('#nav h2').allInnerTexts(), ['콘텐츠 관리', '회원', '소통', '설정']);
@@ -147,6 +147,17 @@ await pg.screenshot({ path: path.join(out, 'lms-admin-7-materials.png'), fullPag
 await pg.click('[data-tab=groups]'); await pg.waitForSelector('#gf'); await pg.fill('#gcode', 'gtest1'); await pg.selectOption('#cs', C2); await pg.click('#gf button'); await pg.waitForSelector('[data-ung=gtest1]');
 await pg.screenshot({ path: path.join(out, 'lms-admin-8-groups.png'), fullPage: true });
 await pg.click('[data-ung=gtest1]'); await pg.waitForFunction(() => document.querySelector('#gf') && !document.querySelector('[data-c]'));
+// 12/7 런런 대조: 화면 안 창(새 그룹·글자 수) · 카테고리 추가 · 강의 첨부 자료 · 영상 거르기·정렬 · 수강생 회원 기준 목록
+await pg.click('#gnew'); await pg.fill('#ask0', '화면 시험 그룹'); await pg.fill('#ask1', '설명'); assert.equal(await pg.innerText('#ask1_n'), '2/100'); await pg.click('dialog.dlg .main'); await pg.waitForSelector('[data-gm]');
+await pg.click('[data-gm]'); await pg.waitForSelector('#gm_q');
+await pg.click('[data-tab=courses]'); await pg.click('#catadd'); await pg.fill('#ask0', '시험 분류'); await pg.click('dialog.dlg .main'); await pg.waitForSelector('[data-cat="시험 분류"]');
+await pg.click('[data-cat=""]'); await pg.waitForSelector('[data-trash]'); await pg.click('[data-edit]'); await pg.waitForSelector('[data-lmat]'); await pg.click('[data-lmat]'); await pg.fill('#lm_n', '1강 자료'); await pg.fill('#lm_u', 'https://example.com/x'); await pg.click('#lmf .main');
+await pg.waitForFunction(() => /첨부 자료 1/.test((document.querySelector('[data-lmat]') || {}).textContent || ''));
+await pg.fill('#co_new', '1기'); await pg.click('#co_add'); await pg.waitForSelector('[data-codel="1기"]');
+await pg.click('[data-tab=videos]'); await pg.waitForSelector('#vfl'); await pg.selectOption('#vfl', 'unused'); await pg.waitForSelector('#vso');
+await pg.click('[data-tab=students]'); await pg.waitForSelector('[data-mrow]'); await pg.click('[data-mrow]'); await pg.waitForSelector('[data-goc]'); await pg.click('[data-goc]'); await pg.waitForSelector('[data-ck]');
+await pg.click('[data-ck]'); await pg.fill('#ask0', '1기'); await pg.click('dialog.dlg .main'); await pg.waitForFunction(() => /1기/.test((document.querySelector('[data-ck]') || {}).textContent || ''));
+await pg.screenshot({ path: path.join(out, 'lms-admin-9-students-course.png'), fullPage: true });
 await pg.click('[data-tab=settings]'); await pg.waitForSelector('#thf'); await pg.click('label:has([name=th][value=green])'); await pg.click('[data-w="1200"]'); assert.equal(await pg.inputValue('#thw'), '1200'); await pg.click('[data-w=""]'); await pg.click('[form=thf]'); await pg.waitForSelector('.msg');
 await pg.screenshot({ path: path.join(out, 'lms-admin-9-settings.png'), fullPage: true });
 await pg.click('[data-tab=cert]'); await pg.waitForSelector('#pv'); await pg.click('label:has([name=tp][value=C])'); assert.match(await pg.locator('#pv').getAttribute('class'), /C/); await pg.click('#creset'); assert.match(await pg.locator('#pv').getAttribute('class'), /A/); await pg.click('label:has([name=tp][value=C])'); await pg.click('[form=tf]');

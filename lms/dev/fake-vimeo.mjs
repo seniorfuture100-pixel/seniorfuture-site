@@ -19,6 +19,9 @@ export function fakeVimeo(uploadBase) {
     }
     let mm = p.match(/^\/videos\/(\d+)\/privacy\/domains\/([^/]+)$/);
     if (mm && m === 'PUT') { const v = vids.get(mm[1]); if (!v) return res(404, { error: '없는 영상' }); if (!v.domains.includes(mm[2])) v.domains.push(mm[2]); return res(204); }
+    mm = p.match(/^\/videos\/(\d+)$/);
+    if (mm && m === 'PATCH') { const v = vids.get(mm[1]); if (!v) return res(404, { error: '없는 영상' }); v.name = (await req.json()).name; return res(200, view(v)); }
+    if (mm && m === 'DELETE') { return vids.delete(mm[1]) ? res(204) : res(404, { error: '없는 영상' }); }
     mm = p.match(/^\/tus\/(\d+)$/);
     if (mm) {
       const v = vids.get(mm[1]); if (!v) return res(404);
