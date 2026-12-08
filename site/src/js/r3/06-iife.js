@@ -26,6 +26,12 @@
     if (!course && !checkout) return;
     var item, product, buyer, member, panel, style, expiry, observer;
     function mobile() { return window.matchMedia('(max-width:767px)').matches; }
+    // (12/9 사장님 휴대폰) 상세에서 잰 머리말 높이를 주문서에서도 써서, 주문서 머리말과 덮개 사이 틈으로 결제 수단이 비쳤어요 → 지금 화면에서 다시 재요
+    function headBottom() {
+      var h = document.querySelector('.sf-mh');
+      var b = h && h.getClientRects().length ? h.getBoundingClientRect().bottom : 0;
+      return Math.max(0, Math.min(140, b));
+    }
     function visibleNotice() {
       return Array.prototype.some.call(document.querySelectorAll('.modal.in, [aria-modal=true], #oms-shop-payment [role=alert]'), function (el) {
         return !el.closest('[hidden], [aria-hidden=true]') && el.getClientRects().length && getComputedStyle(el).visibility === 'visible';
@@ -70,7 +76,7 @@
       panel.innerHTML = '<h2>주문결제</h2><h3>주문 상품</h3><img alt=""><strong></strong><p>최종 결제 금액을 확인하고 있어요.</p>';
       panel.querySelector('img').src = item.img;
       panel.querySelector('strong').textContent = item.name;
-      panel.style.top = item.top + 'px';
+      panel.style.top = headBottom() + 'px';
       (document.body || document.documentElement).appendChild(panel);
       expiry = setTimeout(discard, checkout ? 12000 : 4000); // (12/5) 느린 휴대폰은 8초 안에 주문서가 안 떠서 원본이 비쳤어요 → r3/07 의 12초와 맞춤
       if (!checkout) {
@@ -82,6 +88,8 @@
     }
     function checkOrder() {
       if (!panel) return;
+      var top = headBottom() + 'px'; // 머리말이 늦게 그려지거나 높이가 바뀌면 따라가요
+      if (panel.style.top !== top) panel.style.top = top;
       if (visibleNotice()) { discard(); return; }
       var root = document.getElementById('oms-shop-payment');
       var card = root && root.querySelector('.r3pay-card[data-product-id]');
