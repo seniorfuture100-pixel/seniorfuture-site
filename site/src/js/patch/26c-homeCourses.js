@@ -5,6 +5,16 @@
 //   - 기억해 두지 않아요: 관리자가 저장하면 다음에 홈을 열 때 바로 반영
 //   - 자리 규칙: 번호 자리에 그 상품 · 같은 번호가 여럿이면 최근 등록(번호 큰 상품)이 그 자리, 나머지는 다음 빈자리
 //               · 빈 자리는 지금 홈에 있는 강의 순서로 채움 · 품절·판매 종료 상품은 빼요
+// (12/9) 홈이면 코드가 읽히자마자(화면이 다 그려지기 전에) 교육·라이브·커뮤니티 목록 받기를 먼저 시작해요 — 약 0.5초 빨라져요
+var SF_HC_PRE = {};
+(function () {
+  var p = location.pathname.replace(/\/$/, '');
+  if ((p && p !== '/index') || !window.fetch) return;
+  var pv = /preview_mode=1/.test(location.search) ? '?preview_mode=1' : '';
+  ['/course', '/live', '/community'].forEach(function (k) {
+    SF_HC_PRE[k] = fetch(k + pv, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; });
+  });
+})();
 SFUI.register('homeCourses', function () {
   var p = location.pathname.replace(/\/$/, '');
   if (p && p !== '/index') return;
@@ -17,7 +27,7 @@ SFUI.register('homeCourses', function () {
   var MT = function () { return [].slice.call(document.querySelectorAll('ul.sf-cards4--meet')); };
   // 교육 목록 받기(페이지가 열리자마자 · 페이지가 여럿이면 모두)
   // (10/30) 무료 라이브·커뮤니티도 같은 방식으로 받아서, 목록에 없는(숨김·삭제) 상품 카드는 홈에서 빼요
-  var fetchList = function (path) { return fetch(path + pv, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+  var fetchList = function (path) { var pre = SF_HC_PRE[path]; delete SF_HC_PRE[path]; return (pre || fetch(path + pv, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; })).then(function (t) {
     var d = t && new DOMParser().parseFromString(t, 'text/html');
     // 목록 칸을 못 찾으면(받기 실패) null → 지금 카드 그대로 · 칸은 있는데 상품이 0개면 빈 목록 → 홈 칸도 비워요(숨긴 상품이 남지 않게)
     var hasGrid = function (doc) { return doc && [].some.call(doc.querySelectorAll('template'), function (x) { return x.content.querySelector('.iw-shop-grid'); }); };
