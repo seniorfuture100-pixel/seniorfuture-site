@@ -28,7 +28,7 @@ window.SF_SITE = Object.assign(window.SF_SITE || {}, {
   ],
   company: {
     name: '시니어퓨처 (SeniorFuture)', ceo: '정동호', biz: '858-27-01782', report: '2026-서울관악-0090',
-    tel: '010-3237-4502', mail: 'seniorfuture100@gmail.com', addr: '서울특별시 관악구 관악로 144, 우남네오폴리스 2층'
+    tel: '070-8080-4933', mail: 'seniorfuture100@gmail.com', addr: '서울특별시 관악구 관악로 144, 우남네오폴리스 2층'
   },
   partnerOfferCopy: [
 ['.pt2-lead', '<b>신규 고객 한정 · 첫 유료 구매 시 실결제액의 10% 적립</b>시니어퓨처 회원이라면 추천 링크를 공유하고 포인트를 받을 수 있어요.'],
