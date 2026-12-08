@@ -66,6 +66,76 @@
   color:#fff;
   font:700 13px/1 var(--sf-font);
 }
+/* (12/8) 글 편집기 '상품 연결'로 붙인 아임웹 '연관 상품' 칸 — 우리 카드 모양(16:9 썸네일·굵은 제목 2줄·가격) */
+:root .shoppable-related-product-list {
+  margin:40px 0 24px;
+  padding:24px 0 0;
+  border-top:1px solid var(--sf-border);
+  font-family:var(--sf-font);
+}
+:root .shoppable-related-title {
+  margin:0 0 16px;
+  color:var(--sf-text);
+  font:700 20px/1.4 var(--sf-font);
+}
+:root .shoppable-related-grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:20px;
+}
+:root .shoppable-related-card {
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding:0;
+  color:var(--sf-text);
+  text-decoration:none;
+}
+:root .shoppable-related-thumb {
+  aspect-ratio:16/9;
+  border-radius:8px;
+  overflow:hidden;
+  background:var(--sf-surface);
+  transition:transform .25s var(--sf-ease),box-shadow .25s var(--sf-ease);
+}
+:root .shoppable-related-thumb img {
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+:root .shoppable-related-card:hover .shoppable-related-thumb {
+  transform:translateY(-4px);
+  box-shadow:0 8px 20px rgba(0,0,0,.08);
+}
+:root .shoppable-related-info {
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+:root .shoppable-related-name {
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+  color:var(--sf-text);
+  font:700 15px/1.45 var(--sf-font);
+}
+:root .shoppable-related-price {
+  color:var(--sf-text-brand);
+  font:700 14px/1.5 var(--sf-font);
+}
+@media (max-width:767.98px) {
+  :root .shoppable-related-title {
+    font-size:18px;
+  }
+  :root .shoppable-related-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:16px 12px;
+  }
+  :root .shoppable-related-name {
+    font-size:14px;
+  }
+}
 html.sf-bv-on body .board_view #comment_area {
   margin-top:32px;
 }
