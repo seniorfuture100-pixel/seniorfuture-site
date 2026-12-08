@@ -326,7 +326,12 @@
                 // (10/30) 상품명에 [일시]가 없는 새 라이브: 상품 글 [라이브 안내] 일시·마감을 읽어 와서(SFUI.roomInfo, 5분 기억) 상태·순서를 맞춰요
                 //   상품명 [ ]는 공유·검색 제목에 그대로 나가서, 일시는 본문에 두는 게 기본이에요
                 var nm0 = (t.querySelector(".iw-shop-product-name, span.iw-card-name-link") || {}).textContent || "";
-                !a.start && !/\[[^\[\]]*\d{1,2}:\d{2}\]\s*$/.test(nm0) && SFUI.roomInfo && SFUI.roomInfo(t.getAttribute("data-system-product-id"), (function(o) {
+                // (12/8) 일시를 읽어 오는 동안은 목록을 아직 보여 주지 않아요(rdy) — 아임웹 순서로 먼저 보였다가 날짜순으로 다시 배치되던 것
+                var hs0 = t.getRootNode && t.getRootNode().host, wt = !a.start && !/\[[^\[\]]*\d{1,2}:\d{2}\]\s*$/.test(nm0) && SFUI.roomInfo;
+                wt && hs0 && (hs0.__sfWait = (hs0.__sfWait || 0) + 1);
+                wt && SFUI.roomInfo(t.getAttribute("data-system-product-id"), (function(o) {
+                  // 순서 정렬(so2)이 다음 화면 그리기 때 돌아서, 그 다음 그리기에 보여 줘요
+                  hs0 && wt && (wt = 0, --hs0.__sfWait <= 0 && requestAnimationFrame((function() { requestAnimationFrame((function() { rdy(hs0); })); })));
                   var mi = o && o.meet || {};
                   if (!mi.start || t.getAttribute("data-start")) return;
                   t.setAttribute("data-start", mi.start), t.setAttribute("data-deadline", mi.deadline || mi.start), mi.end && t.setAttribute("data-end", mi.end);
@@ -480,11 +485,17 @@
       }
     }));
   }
+  // (12/8) 목록 보여 주기: 라이브 일시를 읽는 중(__sfWait)이면 다 읽을 때까지, 길어도 1.5초만 기다려요
+  function rdy(t) {
+    if (t.hasAttribute("data-sf-ready")) return;
+    if (t.__sfWait > 0 && !t.__sfLate) return void (t.__sfTm || (t.__sfTm = setTimeout((function() { t.__sfLate = 1, rdy(t); }), 1500)));
+    t.setAttribute("data-sf-ready", "");
+  }
   function c() {
     o(), [].forEach.call(document.querySelectorAll("div.js-custom-widget-container"), (function(t) {
       var e = t.shadowRoot;
       // (10/30) 상품이 하나도 없는 목록도 꾸며요 — 예전엔 카드가 있어야만 꾸며서, 빈 목록이 페이지 머리 위에 아임웹 모양(○○ 0 · 등록순)으로 크게 남았어요
-      e && (e.querySelector("li.iw-shop-card:not([data-sf-card])") || !t.hasAttribute("data-sf-shop") && e.querySelector(".iw-shop-grid")) && r(t), e && !t.hasAttribute("data-sf-ready") && t.setAttribute("data-sf-ready", ""), // 10/25 우리 스타일을 입힌 뒤에 보이게(css qa/07)
+      e && (e.querySelector("li.iw-shop-card:not([data-sf-card])") || !t.hasAttribute("data-sf-shop") && e.querySelector(".iw-shop-grid")) && r(t), e && rdy(t), // 10/25 우리 스타일을 입힌 뒤에 보이게(css qa/07)
       e && !t.__sfObs && (t.__sfObs = new MutationObserver(d), 
       t.__sfObs.observe(e, {
         childList: !0,
