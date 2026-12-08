@@ -481,6 +481,10 @@ SFUI.register('productView', SFUI.__pv = function() {
             // (10/28) [수강 기간] → 오른쪽 구매 상자에 '수강 기간 …' 한 줄 / [강의실] → 화면에는 안 보여요(나의 강의실이 읽어요)
             var pl = SFUI.roomLabel(SFUI.roomPeriod(e.n.map((function(x) { return x.textContent || ""; })).join(" ")));
             pl && V && V.parentNode.insertBefore(pe("p", "sf-pv-when sf-pv-period", h + "<span>수강 기간 " + oe(pl) + "</span>"), V);
+          } else if ("rel" === k) {
+            // (12/8) 상품 번호(또는 상품 주소의 idx=번호)만 모아 두면 productRelated 가 읽어요
+            var rn = e.n.map((function(x) { return (x.textContent || "") + " " + (x.querySelectorAll ? [].map.call(x.querySelectorAll("a[href]"), (function(a) { return a.getAttribute("href"); })).join(" ") : ""); })).join(" ").replace(/idx=/g, " ").match(/\d+/g);
+            rn && S.setAttribute("data-sf-rel", rn.join(","));
           } else if ("room" === k || "meet" === k) {
             // 숨김 ([모임 안내]는 위 '모임 안내' 상자로)
             // (12/6) [라이브 안내]·[모임 안내] 아래에 붙인 이미지부터는 버리지 않고 '소개' 칸으로 (임기웅 무료 라이브 상세 이미지가 안 보이던 문제)
@@ -695,6 +699,7 @@ SFUI.register('productView', SFUI.__pv = function() {
   function secKind(t) {
     t = String(t).replace(/\s+/g, " ").trim();
     if (/^수강\s?기간$/.test(t)) return "period";
+    if (/^(연관|관련)\s?(상품|강의)$/.test(t)) return "rel"; // (12/8) [연관상품] 116, 117 → 화면엔 숨기고 맨 아래 '연관 상품'(productRelated)
     if (/^강의실(\s?주소)?$/.test(t) || /^(강의\s?)?영상(\s?주소)?$/.test(t) || /^(카?톡방|단톡방|소통방|오픈\s?채팅(방)?)(\s?(주소|링크))?$/.test(t) || /^다시\s?보기(\s?(주소|링크|영상))?$/.test(t) || /^((카?톡방|소통방|오픈\s?채팅(방)?)\s?)?비\s?(밀\s?)?번(호)?$/.test(t) || /^라이브\s?(링크|주소)$/.test(t)) return "room"; // (10/31) [톡방 비밀번호]·[라이브 링크]도 숨김 // [강의 영상]·[톡방]·[다시보기] 도 화면에는 숨김
     if (/^(모임|행사|이벤트|라이브)\s?(안내|정보)$/.test(t)) return "meet"; // (10/30) [라이브 안내]도 // (10/29) [모임 안내] → 모임 안내 상자(SFUI.meetParse)
     if (/^(자주\s?묻는\s?질문|FAQ|Q\s?&\s?A|질문과 답변|문의)$/i.test(t)) return "faq";

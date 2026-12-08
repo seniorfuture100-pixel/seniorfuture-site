@@ -18,7 +18,9 @@ SFUI.register('productRelated', function () {
     setTimeout(function () { ok(SFUI.relMap); }, 3000);
     fetch(SFUI.relUrl).then(function (r) { return r.ok ? r.json() : SFUI.relMap; }).then(function (m) { ok(m && typeof m === 'object' ? m : SFUI.relMap); })['catch'](function () { ok(SFUI.relMap); });
   });
-  relMap.then(function (m) { build(((m || {})[idx] || []).map(Number).filter(function (x) { return x && x !== idx; })); });
+  // (12/8) 상품 설명 [연관상품] 줄(productView 가 data-sf-rel 로 남김)이 있으면 그걸 먼저 — 저장하자마자 반영
+  var own = (pv.getAttribute('data-sf-rel') || '').split(',').filter(Boolean);
+  (own.length ? Promise.resolve(null) : relMap).then(function (m) { build((own.length ? own : (m || {})[idx] || []).map(Number).filter(function (x) { return x && x !== idx; })); });
   function build(rel) {
   if (!rel.length && !pv.classList.contains('sf-pv--course')) return; // 무료 라이브는 연관상품을 지정했을 때만
   var pq = /preview_mode=1/.test(location.search) ? '?preview_mode=1' : '';
