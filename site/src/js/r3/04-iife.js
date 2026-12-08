@@ -960,10 +960,21 @@
                 : o && o.chat ? CHAT(o, x.idx, 1) : OFF("준비 중"));
               return;
             }
-            if (li && !(o && o.title)) {
-              // (10/29) 상품 상세를 못 읽음(삭제·숨김 상품 — 아임웹은 200 으로 빈 화면을 줘요) → 빈 강의실로 보내지 않아요
-              n(".sf-room-when", li).textContent = "교육 정보를 불러오지 못했어요. 새로고침 후에도 같으면 고객센터로 문의해 주세요.";
+            if (li && !o) {
+              // 상품 글을 못 받음(인터넷 끊김 등) → 새로고침 안내
+              n(".sf-room-when", li).textContent = "교육 정보를 불러오지 못했어요. 새로고침해 주세요.";
               n(".r3-ord__go", li).textContent = "강의실 준비 중";
+              return;
+            }
+            if (li && !o.title) {
+              // (10/29) 삭제·숨김 상품(아임웹은 홈으로 보내요) → 빈 강의실로 보내지 않아요
+              // (12/8 사장님) '불러오지 못했어요' 대신 판매 종료로 · 사진·제목은 홈으로 가서 링크를 빼고 · 문의 버튼 · 맨 아래로
+              var bz = n(".sf-badge", li);
+              bz && (bz.textContent = "판매 종료", bz.className = "sf-badge sf-badge--neutral");
+              a("a.sf-hub-thumb, h2 a", li).forEach((function(z) { z.removeAttribute("href"); }));
+              n(".sf-room-when", li).textContent = "판매가 끝난 교육이에요. 수강이 남아 있다면 1:1 문의로 알려 주세요.";
+              n(".r3-ord__go", li).outerHTML = BTN("", roomPv("/help"), "문의하기");
+              li.classList.add("is-end"), li.parentNode.appendChild(li);
               return;
             }
             if (li) {
