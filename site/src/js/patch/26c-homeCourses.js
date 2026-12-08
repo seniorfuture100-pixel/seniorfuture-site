@@ -152,7 +152,8 @@ SFUI.register('homeCourses', function () {
   function infos(list, cb, waitForAll) {
     // 홈 라이브는 탭에 저장된 목록 일정과 상품 상세 일정을 섞지 않아요.
     var items = !waitForAll && SFUI.shopItems ? SFUI.shopItems() : {}, out = {}, wait = 0, fin = false, going = true;
-    var end = function () { fin || (fin = true, cb(out)); };
+    // (12/9) waitForAll: 4초가 지나면 받은 것만으로 한 번(partial) 그리고, 다 받으면 한 번 더 그려요
+    var end = function (partial) { if (fin) return; partial || (fin = true); cb(out, partial); };
     list.forEach(function (x) {
       var it = items[x.id];
       if (it && it.start) return void (out[x.id] = { start: it.start, end: it.end || '', deadline: it.deadline || '', kind: it.kind, place: it.place, date: it.date });
@@ -166,13 +167,13 @@ SFUI.register('homeCourses', function () {
     });
     going = false;
     if (!wait) end();
-    else setTimeout(end, waitForAll ? 4000 : 2000); // (12/9) 늦는 상품 하나 때문에 칸 전체가 멈추지 않게
+    else setTimeout(function () { end(waitForAll); }, waitForAll ? 4000 : 2000);
   }
   var order = function (a, b) { return a.done !== b.done ? (a.done ? 1 : -1) : a.done ? b.st - a.st : (a.st || 9e15) - (b.st || 9e15); };
   var nm = function (s) { return String(s || '').replace(/\s*\[[^\[\]]*\d{1,2}:\d{2}\]\s*$/, ''); };
   // (12/9 사장님) 무료 라이브 칸은 바로 보여요: 지난번 카드를 기억해 두었다가 먼저 그리고, 새 목록이 오면 바꿔요.
   //   '불러오지 못했어요' 안내는 쓰지 않아요 — 일정 하나를 못 읽어도 카드는 그대로, 목록 자체를 못 받으면 기억한 카드를 두거나 칸을 숨겨요.
-  var LIVE_KEY = 'sf_home_live1';
+  var LIVE_KEY = 'sf_home_live2';
   function buildLive(list, ul) {
     var finished = false, shown = false, saved = null;
     try { saved = JSON.parse(localStorage.getItem(LIVE_KEY) || 'null'); } catch (e) {}
@@ -201,10 +202,11 @@ SFUI.register('homeCourses', function () {
       if (!products) return giveUp();
       var seen = {};
       products = products.filter(function (x) { if (seen[x.id]) return false; seen[x.id] = true; return true; });
-      infos(products, function (inf) {
+      infos(products, function (inf, partial) {
         if (finished) return;
-        finished = true;
         clearTimeout(timer);
+        if (partial && shown) return; // 기억한 카드(날짜 있음)를 날짜 빠진 카드로 바꾸지 않아요
+        partial || (finished = true);
         inf = inf || {};
         var now = Date.now(), rows = products.map(function (x) {
           var f = inf[x.id] || {}, st = SFUI.parseDate(f.start), en = SFUI.parseDate(f.end);
@@ -223,7 +225,7 @@ SFUI.register('homeCourses', function () {
             '<span class="sf-tags"><span class="sf-badge" data-sf-live-badge></span></span><a class="sf-btn" data-sf-live-btn></a></article></li>';
         }).join('') : '<li class="sf-hc-live-status"><span role="status">새로운 무료 라이브를 준비하고 있어요.</span></li>';
         show(html);
-        try { localStorage.setItem(LIVE_KEY, JSON.stringify({ t: Date.now(), html: html })); } catch (e) {}
+        if (!partial) try { localStorage.setItem(LIVE_KEY, JSON.stringify({ t: Date.now(), html: html })); } catch (e) {}
       }, true);
     }).catch(giveUp);
   }
