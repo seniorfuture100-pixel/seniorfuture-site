@@ -61,6 +61,16 @@
     });
     return {fields:fields, labels:labels};
   };
+  var refLog = function (no, amt, how) {
+    var ref = window.SFUI && SFUI.referral && SFUI.referral.get(), k = 'sf_reflog_' + no;
+    if (!ref || !window.fetch) return;
+    try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (x) {}
+    var item = pidx && SFUI.shopItems && SFUI.shopItems()[pidx], q = function (e, v) { return 'entry.' + e + '=' + encodeURIComponent(v || ''); };
+    fetch('https://docs.google.com/forms/d/e/1FAIpQLSfdvfnWgKltyPdIp8nYY0RWbVaqK4fM5zSJzs7-e4R5jBNtcw/formResponse', { method: 'POST', mode: 'no-cors',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: [q(1477333434, ref), q(1400005742, '결제 완료'), q(1198574218, no), q(1939589465, (pidx ? pidx + ' ' : '') + (item && (item.name || item.title) || '')),
+        q(1711958816, amt), q(721357332, how)].join('&') }).catch(function () {});
+  };
   var paid0 = ''; try { paid0 = sessionStorage.getItem('sf-pay-free') || ''; } catch (x) {}
   var c = null, nativeNext = null, shown = '', recorded = '';
   var make = function (host) {
@@ -119,6 +129,8 @@
       document.documentElement.classList.remove('sf-done-on');
     }
     var validNo = /^\d{12,20}$/.test(no);
+    // (12/8 사장님) 네이버페이 주문엔 주문서 '추천인 코드' 칸이 저장 안 돼요 → 완료 화면에서 주문·상품·추천인을 장부 설문(시트)에 한 줄씩(주문당 한 번)
+    if (validNo && !waiting) refLog(no, amt, how);
     // 주문 접수만 확인되면 영수증과 안내는 원본대로 두고, 회원이 이용 상태를 확인할 경로만 제공한다.
     var needsNext = orderConfirmed && !success && !waiting && validNo && !guest &&
       !host.querySelector('a[href*="sf=room"],a[href*="sf=orders"]');
