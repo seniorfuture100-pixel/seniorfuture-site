@@ -159,7 +159,6 @@ SFUI.register('homeCourses', function () {
       if (!SFUI.roomInfo || (!waitForAll && wait >= 16)) return;
       wait++;
       SFUI.roomInfo(x.id, function (o) {
-        if (waitForAll && !o && !fin) { fin = true; cb(null); }
         var m = o && o.meet || {};
         out[x.id] = { start: m.start || o && o.start || '', end: m.end || '', deadline: m.deadline || '', kind: m.kind, place: SFUI.meetPlace ? SFUI.meetPlace(m) : m.place, replay: o && o.replay };
         --wait || going || end();
@@ -167,35 +166,46 @@ SFUI.register('homeCourses', function () {
     });
     going = false;
     if (!wait) end();
-    else if (!waitForAll) setTimeout(end, 2000);
+    else setTimeout(end, waitForAll ? 4000 : 2000); // (12/9) 늦는 상품 하나 때문에 칸 전체가 멈추지 않게
   }
   var order = function (a, b) { return a.done !== b.done ? (a.done ? 1 : -1) : a.done ? b.st - a.st : (a.st || 9e15) - (b.st || 9e15); };
   var nm = function (s) { return String(s || '').replace(/\s*\[[^\[\]]*\d{1,2}:\d{2}\]\s*$/, ''); };
+  // (12/9 사장님) 무료 라이브 칸은 바로 보여요: 지난번 카드를 기억해 두었다가 먼저 그리고, 새 목록이 오면 바꿔요.
+  //   '불러오지 못했어요' 안내는 쓰지 않아요 — 일정 하나를 못 읽어도 카드는 그대로, 목록 자체를 못 받으면 기억한 카드를 두거나 칸을 숨겨요.
+  var LIVE_KEY = 'sf_home_live1';
   function buildLive(list, ul) {
-    var finished = false;
-    function status(message) {
-      ul.innerHTML = '<li class="sf-hc-live-status"><span role="status">' + esc(message) + '</span></li>';
-    }
-    function finishLive(message) {
-      finished = true;
-      clearTimeout(timer);
-      if (message) status(message);
+    var finished = false, shown = false, saved = null;
+    try { saved = JSON.parse(localStorage.getItem(LIVE_KEY) || 'null'); } catch (e) {}
+    function show(html) {
+      ul.innerHTML = html;
+      if (SFUI.init) SFUI.init(ul);
+      shown = true;
       ul.setAttribute('aria-busy', 'false');
       ul.classList.add('sf-hc-on', 'sf-hc-live-ready');
     }
-    var unavailable = '무료 라이브 일정을 불러오지 못했어요. 위의 전체 보기에서 확인해 주세요.';
-    ul.setAttribute('aria-busy', 'true');
-    status('무료 라이브 일정을 불러오는 중이에요.');
-    var timer = setTimeout(function () { finishLive(unavailable); }, 12000);
+    function giveUp() {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      if (shown) return;
+      [ul.closest('section'), document.querySelector('section[aria-labelledby="h-live"]')].forEach(function (s) { s && (s.style.display = 'none'); });
+    }
+    if (saved && saved.html && Date.now() - saved.t < 7 * 864e5) show(saved.html);
+    else {
+      ul.setAttribute('aria-busy', 'true');
+      ul.innerHTML = '<li class="sf-hc-live-status"><span role="status">무료 라이브 일정을 불러오는 중이에요.</span></li>';
+    }
+    var timer = setTimeout(giveUp, 12000);
     list.then(function (products) {
       if (finished) return;
-      if (!products || (products.length && !SFUI.roomInfo)) return finishLive(unavailable);
+      if (!products) return giveUp();
       var seen = {};
       products = products.filter(function (x) { if (seen[x.id]) return false; seen[x.id] = true; return true; });
       infos(products, function (inf) {
         if (finished) return;
-        if (!inf) return finishLive(unavailable);
-        if (!products.length) return finishLive('새로운 무료 라이브를 준비하고 있어요.');
+        finished = true;
+        clearTimeout(timer);
+        inf = inf || {};
         var now = Date.now(), rows = products.map(function (x) {
           var f = inf[x.id] || {}, st = SFUI.parseDate(f.start), en = SFUI.parseDate(f.end);
           var deadline = SFUI.parseDate(f.deadline) || st;
@@ -205,17 +215,17 @@ SFUI.register('homeCourses', function () {
           if (!a.done && !b.done) return a.deadline - b.deadline || b.x.id - a.x.id;
           return order(a, b) || b.x.id - a.x.id;
         }).slice(0, 4);
-        ul.innerHTML = rows.map(function (r) {
+        var html = rows.length ? rows.map(function (r) {
           var x = r.x, f = r.f, ap = '/live/?idx=' + x.id;
           return '<li><article class="sf-lcard" data-sf-live data-start="' + esc(f.start) + '" data-end="' + esc(f.end) + '" data-deadline="' + esc(f.deadline) + '" data-link-apply="' + ap + '" data-link-live="/classroom"' +
             (f.replay ? ' data-link-replay="' + esc(f.replay) + '"' : '') + (x.so ? ' data-sold-out="true"' : '') + (x.sw ? ' data-sale-wait="true"' : '') + '>' + (x.at ? '<span data-at="' + esc(x.at) + '" hidden></span>' : '') +
             '<a class="sf-ccard" href="' + ap + '"><span class="sf-ccard__thumb">' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy">' : '') + '</span><span class="sf-ccard__body"><strong>' + esc(nm(x.name)) + '</strong></span></a>' +
             '<span class="sf-tags"><span class="sf-badge" data-sf-live-badge></span></span><a class="sf-btn" data-sf-live-btn></a></article></li>';
-        }).join('');
-        if (SFUI.init) SFUI.init(ul);
-        finishLive();
+        }).join('') : '<li class="sf-hc-live-status"><span role="status">새로운 무료 라이브를 준비하고 있어요.</span></li>';
+        show(html);
+        try { localStorage.setItem(LIVE_KEY, JSON.stringify({ t: Date.now(), html: html })); } catch (e) {}
       }, true);
-    }).catch(function () { if (!finished) finishLive(unavailable); });
+    }).catch(giveUp);
   }
   function buildMeet(list, ul) {
     infos(list, function (inf) {
