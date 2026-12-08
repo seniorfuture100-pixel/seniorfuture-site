@@ -14,7 +14,21 @@ var SF_HC_PRE = {};
   ['/course', '/live', '/community'].forEach(function (k) {
     SF_HC_PRE[k] = fetch(k + pv, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; });
   });
+  // 라이브 목록이 오면 바로 각 상품의 일정(상품 상세)도 읽기 시작해요 — 화면 준비를 기다리지 않아요
+  SF_HC_PRE['/live'].then(function (t) {
+    var m, re = /data-system-product-id="(\d+)"/g, seen = {}, n = 0;
+    while ((m = re.exec(t || '')) && n < 8) if (!seen[m[1]]) { seen[m[1]] = 1; n++; hcRoom(+m[1]); }
+  })['catch'](function () {});
 })();
+// 같은 상품 일정을 두 번 받지 않게: 먼저 시작한 읽기 결과를 나중 요청에 그대로 넘겨요(한 번 넘기면 비워요)
+var SF_HC_ROOM = {};
+function hcRoom(id, cb) {
+  var r = SF_HC_ROOM[id];
+  function go() { if (r.d && r.c.length) { delete SF_HC_ROOM[id]; r.c.splice(0).forEach(function (f) { f(r.o); }); } }
+  if (!r) { r = SF_HC_ROOM[id] = { c: [] }; SFUI.roomInfo ? SFUI.roomInfo(id, function (o) { r.d = 1; r.o = o; go(); }) : (r.d = 1); }
+  cb && r.c.push(cb);
+  go();
+}
 SFUI.register('homeCourses', function () {
   var p = location.pathname.replace(/\/$/, '');
   if (p && p !== '/index') return;
@@ -169,7 +183,7 @@ SFUI.register('homeCourses', function () {
       if (it && it.start) return void (out[x.id] = { start: it.start, end: it.end || '', deadline: it.deadline || '', kind: it.kind, place: it.place, date: it.date });
       if (!SFUI.roomInfo || (!waitForAll && wait >= 16)) return;
       wait++;
-      SFUI.roomInfo(x.id, function (o) {
+      hcRoom(x.id, function (o) {
         var m = o && o.meet || {};
         out[x.id] = { start: m.start || o && o.start || '', end: m.end || '', deadline: m.deadline || '', kind: m.kind, place: SFUI.meetPlace ? SFUI.meetPlace(m) : m.place, replay: o && o.replay };
         --wait || going || end();
