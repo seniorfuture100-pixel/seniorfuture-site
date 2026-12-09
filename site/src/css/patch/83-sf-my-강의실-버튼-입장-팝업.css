@@ -252,7 +252,7 @@ html:root body .sf-oc .sf-oc__act .sf-oc__btn:hover:not(#sf-x) {
 :root .sf-enter__head {
   position:relative;
   padding:22px 52px 20px 22px;
-  background:#03a94d;
+  background:var(--sf-primary,#ff6f0f); /* (12/9 사장님) 초록 → 시니어퓨처 주황(마이페이지 버튼과 같은 색) */
   color:#fff;
 }
 :root .sf-enter__head b {
