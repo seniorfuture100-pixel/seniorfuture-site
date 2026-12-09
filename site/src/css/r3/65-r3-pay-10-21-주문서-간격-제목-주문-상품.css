@@ -267,6 +267,8 @@ html.r3pay-on body .r3pay-w--coupon label>button::after {
   pointer-events:none;
 }
 html.r3pay-on body .r3pay-w--coupon label>button.is-empty::after { border-color:#D1D5DB; }
+/* (12/9) 쿠폰 없을 때 넣는 회색 선택 칸(js r3/07) — 아래 코드 입력 칸과 간격 */
+html.r3pay-on body .r3pay-cnone { margin:0 0 8px!important; }
 html.r3pay-on body .r3pay-xlabel { margin:0 0 6px!important; color:#111827!important; font:600 16px/1.5 var(--sf-font)!important; }
 html.r3pay-on body .r3pay-xhelp { margin:0 0 10px!important; color:#6B7280!important; font:400 14px/1.6 var(--sf-font)!important; }
 html.r3pay-on body .r3pay-w--coupon .r3pay-box>div,

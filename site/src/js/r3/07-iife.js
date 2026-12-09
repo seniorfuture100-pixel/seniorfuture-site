@@ -433,7 +433,7 @@
     if (wc) {
       wc.classList.add('r3pay-w--coupon');
       setText(hC, '쿠폰 사용');
-      var cb = $('label button', wc), lb = cb && clean(cb.textContent), m = lb && lb.match(/^사용 가능\s*(\d+)\s*장$/);
+      var cb = $$('label button', wc).filter(function (b) { return !b.closest('.r3pay-cnone'); })[0], lb = cb && clean(cb.textContent), m = lb && lb.match(/^사용 가능\s*(\d+)\s*장$/);
       var cnt = m ? +m[1] : wc.hasAttribute('data-coupons') ? +wc.getAttribute('data-coupons') : null; // 문구를 바꾼 뒤엔 처음 읽은 장수를 써요
       if (cb) {
         cb.classList.add('r3pay-field', 'r3pay-field--select');
@@ -443,8 +443,21 @@
         var row = cb.closest('label') && cb.closest('label').parentElement, sel = row && row.nextElementSibling;
         if (sel) sel.classList.add('r3pay-csel');
       }
+      // (12/9 사장님) 쿠폰이 없으면 아임웹이 선택 칸을 빼고 코드 입력만 그려요 → 같은 자리에 회색 '쿠폰 없음' 칸을 둬서 늘 같은 모양으로
+      var none = $('.r3pay-cnone', wc);
+      if (cb || freeLive || !$('form', wc)) { if (none) none.remove(); none = null; wc.__sfNoSel = 0; }
+      else if (!none) {
+        // shortcut: 아임웹이 쿠폰 목록을 코드 칸보다 늦게 그릴 수 있어 0.8초 지켜본 뒤 넣어요(그 사이 선택 칸이 오면 안 넣음)
+        if (!wc.__sfNoSel) { wc.__sfNoSel = Date.now(); setTimeout(run, 850); }
+        else if (Date.now() - wc.__sfNoSel >= 800) {
+          none = document.createElement('p'); none.className = 'r3pay-cnone';
+          none.innerHTML = '<label><button type="button" class="r3pay-field r3pay-field--select is-empty" disabled>사용 가능한 쿠폰이 없습니다</button></label>';
+          hC.parentNode.insertBefore(none, hC.nextSibling);
+        }
+      }
+      if (none) cnt = 0;
       if (cnt !== null) wc.setAttribute('data-coupons', cnt);
-      info(hC, cnt === null ? '' : cnt ? '사용 가능 쿠폰 <b>' + cnt + '장</b>' : '');
+      info(hC, cnt === null ? '' : '사용 가능 쿠폰 <b>' + cnt + '장</b>');
     }
     // 적립금(아임웹 이름 '포인트')
     var hP = hd(root, '포인트') || hd(root, '적립금 사용'), wpt = wrap(hP);

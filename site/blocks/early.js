@@ -66,7 +66,6 @@
   d.addEventListener('DOMContentLoaded', function () {
     if (mo) mo.disconnect();
     html.classList.add('sf-init'); // 푸터가 없는 화면도 여기서는 보여요(묶음의 꾸밈이 이 줄보다 먼저 돌아요)
-    setTimeout(function () { html.classList.add('sf-pay-free'); }, 6000); // 결제 꾸밈이 실패해도 6초 뒤엔 원본을 보여요
     if (!d.body || !d.body.classList.contains('shop_view') || html.classList.contains('sf-pv-on')) return;
     // The listing timeout must not reveal a product while its HTML is still arriving.
     // Restore access to the platform's product only if enhancement fails after parsing.
