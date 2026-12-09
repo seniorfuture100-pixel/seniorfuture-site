@@ -375,7 +375,7 @@
       extraBox.classList.toggle('r3pay-hide', freeLive);
       if (extraBox.parentElement && extraBox.parentElement.parentElement === left) extraBox.parentElement.classList.toggle('r3pay-hide', freeLive);
     }
-    benefits(root, left, secProd, freeLive);
+    benefits(root, left, secProd, freeLive, prod0);
     // 모바일: 아임웹이 따로 그리는 아래 고정 '결제하기' 줄 — 버튼은 주황, 아래 문구는 우리 동의 문구(링크)로 (10/21)
     var mobile = $$('button[type=button]').filter(function (b) {
       return b.classList.contains('r3pay-mbtn') ||
@@ -417,7 +417,7 @@
     if (!s) { s = document.createElement('span'); s.className = 'r3pay-hinfo'; h.appendChild(s); }
     if (s.innerHTML !== html) s.innerHTML = html;
   }
-  function benefits(root, left, secProd, freeLive) {
+  function benefits(root, left, secProd, freeLive, prod0) {
     function wrap(h) { var b = box(h); return b && b.parentElement && b.parentElement.parentElement === left ? b.parentElement : null; }
     // 쿠폰 창 제목 띄어쓰기 '쿠폰적용' → '쿠폰 적용' (창은 주문서 바깥에 그려져요)
     $$('.ReactModal__Content span').forEach(function (s) { if (clean(s.textContent) === '쿠폰적용') setText(s, '쿠폰 적용'); });
@@ -430,6 +430,8 @@
     });
     // 쿠폰
     var hC = hd(root, '쿠폰'), wc = wrap(hC);
+    // (12/9 QA 6) 상품 금액이 0원이면 쿠폰을 쓸 일이 없어 쿠폰 칸을 숨겨요(적립금 칸처럼)
+    if (wc) wc.classList.toggle('r3pay-hide', !!prod0);
     if (wc) {
       wc.classList.add('r3pay-w--coupon');
       setText(hC, '쿠폰 사용');

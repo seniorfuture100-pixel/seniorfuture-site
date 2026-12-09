@@ -79,6 +79,11 @@
   gap:6px;
   padding:0 16px;
 }
+/* (12/9 QA 5) 추천 줄 어디를 눌러도 링크 복사 — 버튼의 누르는 범위를 줄 전체로('자세히 보기' 링크는 그 위에) */
+:root body .sf-pv-share.r3-rsh { position:relative; cursor:pointer; }
+:root body .sf-pv-share.r3-rsh .sf-pv-share__btn { position:static; }
+:root body .sf-pv-share.r3-rsh .sf-pv-share__btn::after { content:""; position:absolute; inset:0; border-radius:inherit; }
+:root body .r3-rsh__more { position:relative; z-index:1; }
 :root body .sf-pv-share.r3-rsh .sf-pv-share__btn svg {
   width:18px;
   height:18px;

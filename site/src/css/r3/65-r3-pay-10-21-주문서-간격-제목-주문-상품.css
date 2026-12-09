@@ -574,3 +574,10 @@ html.r3pay-on:not(.sf-pay-ready):not(.sf-pay-late) body #oms-shop-payment::after
     font-size:24px;
   }
 }
+/* (12/9 QA 15) 휴대폰: 결제 금액 상자 아래 빈 공간 196px → 64px, 아래 고정 결제 줄 145px → 124px */
+@media (max-width:767.98px) {
+  html.r3pay-on body #oms-shop-payment { padding-bottom:48px!important; }
+  html.r3pay-on body .r3pay-grid { margin-bottom:0!important; }
+  html.r3pay-on body .r3pay-mbar { padding:12px 16px calc(12px + env(safe-area-inset-bottom))!important; }
+  html.r3pay-on body .r3pay-mbar .r3pay-agree--m { margin-top:6px!important; line-height:1.4!important; }
+}
