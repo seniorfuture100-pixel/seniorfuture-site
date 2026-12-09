@@ -518,9 +518,14 @@ html.r3pay-on body .r3pay-box--buyer .r3pay-bsum--mine>p:first-child { padding-r
 
 /* (12/5 사장님) 휴대폰에서 주문결제가 한참 빈 화면이다가 떴어요 — 아임웹 주문서 프로그램이 그려지는 동안(꾸밈 끝 = html.sf-pay-ready 전) 빈 틀을 먼저 보여요.
    원본은 그동안 계속 숨겨요. early.js 는 6초 뒤 숨김을 풀지만 느린 휴대폰은 그보다 늦어 원본이 비쳤어요 → 12초까지(r3/07 이 html.sf-pay-late 를 붙임) */
-html.r3pay-on:not(.sf-pay-ready):not(.sf-pay-late) body #oms-shop-payment>* {
+/* (12/9 사장님) 원본은 시간이 지나도 보여 주지 않아요 — 12초가 지나면(sf-pay-late) 빈 틀 대신 '새로고침' 안내(.r3pay-stuck, r3/07)를 보여요 */
+html.r3pay-on:not(.sf-pay-ready) body #oms-shop-payment>* {
   visibility:hidden!important;
 }
+html.sf-pay-ready .r3pay-stuck { display:none; }
+.r3pay-stuck { margin:24px 0; padding:32px 20px; border:1px solid var(--sf-border,#e3e5e9); border-radius:12px; background:#fff; text-align:center; }
+.r3pay-stuck p { margin:0 0 16px; font-size:17px; line-height:1.6; color:var(--sf-text,#17191c); word-break:keep-all; }
+.r3pay-stuck button { min-height:48px; padding:0 28px; border:0; border-radius:8px; background:var(--sf-primary,#ff6b00); color:#fff; font-size:16px; font-weight:700; }
 html.r3pay-on:not(.sf-pay-ready):not(.sf-pay-late) body #oms-shop-payment {
   position:relative;
   min-height:720px;

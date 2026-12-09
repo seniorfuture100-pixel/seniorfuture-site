@@ -538,8 +538,19 @@
   document.addEventListener('input', function (e) { var w = e.target && e.target.parentElement; if (w && w.classList.contains('is-err') && !buyerBad(e.target)) { w.classList.remove('is-err'); w.setAttribute('data-err', ''); e.target.setAttribute('aria-invalid', 'false'); e.target.removeAttribute('aria-description'); } }, true);
 
   var busy = false, checkoutSeen = false, summarySeen = false, t = 0;
-  // (12/5) 꾸밈이 끝나기 전엔 빈 틀(css r3/65)만 보여요. 12초가 지나도 못 끝내면 원본을 그대로 보여요(결제를 막지 않게)
-  setTimeout(function () { document.documentElement.classList.add('sf-pay-late'); }, 12000);
+  // (12/5) 꾸밈이 끝나기 전엔 빈 틀(css r3/65)만 보여요.
+  // (12/9 사장님) 12초가 지나도 못 끝내면 원본 대신 '새로고침' 안내를 보여요(원본은 끝까지 숨김). 늦게라도 꾸밈이 끝나면 안내는 CSS 가 감춰요
+  setTimeout(function () {
+    var H = document.documentElement, root = document.getElementById('oms-shop-payment');
+    if (H.classList.contains('sf-pay-ready')) return;
+    H.classList.add('sf-pay-late');
+    if (!root || !root.parentNode || $('.r3pay-stuck')) return;
+    var note = document.createElement('div');
+    note.className = 'r3pay-stuck'; note.setAttribute('role', 'alert');
+    note.innerHTML = '<p>주문서를 불러오지 못했어요.<br>새로고침해 주세요.</p><button type="button">새로고침</button>';
+    $('button', note).addEventListener('click', function () { location.reload(); });
+    root.parentNode.insertBefore(note, root);
+  }, 12000);
   function run() {
     if (busy) return;
     busy = true;
