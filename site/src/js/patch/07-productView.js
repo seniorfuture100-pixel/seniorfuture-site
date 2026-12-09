@@ -120,6 +120,16 @@ function roomLoad(idx, k, done) {
     var og = d.querySelector('meta[property="og:image"]'), o = { at: Date.now(), idx: +idx, title: ((d.querySelector(".view_tit") || {}).textContent || "").trim(), img: og && og.getAttribute("content") || "", room: "", chat: "", period: null, prog: null };
     var RE = /^\s*[\[【]\s*([^\[\]【】]{1,20}?)\s*[\]】]\s*$/, sec = "", P = [], pt = "", VR = /^(\d+)\s*(?:회차?|강)\s*[|:：\-]?\s*(https?:\/\/\S+)$/;
     o.videos = {};
+    // (12/9 사장님) 에디터에서 Shift+Enter로 '[톡방]<br>주소<br>[연관상품]'처럼 한 문단에 붙으면 [톡방]을 못 읽고
+    //   완료 화면이 카카오 채널로 갔어요 → 이미지 없는 문단은 줄바꿈마다 한 줄로 나눠 읽어요(받아 온 사본만 바꿔요)
+    W && [].forEach.call(W.querySelectorAll("p,div"), (function(x) {
+      if (!x.parentNode || !x.querySelector("br") || x.querySelector("p,div,li,h1,h2,h3,h4,h5,h6,img,iframe,video,table")) return;
+      x.innerHTML.split(/<br\s*\/?>/i).forEach((function(s) {
+        var q = x.ownerDocument.createElement("p");
+        q.innerHTML = s, x.parentNode.insertBefore(q, x);
+      }));
+      x.parentNode.removeChild(x);
+    }));
     W && [].forEach.call(W.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li,div"), (function(x) {
       if (x.querySelector("p,div,li,h1,h2,h3,h4,h5,h6")) return;
       var tx = SFUI.unSF1((x.textContent || "").replace(/\s+/g, " ").trim()), m = RE.exec(tx);

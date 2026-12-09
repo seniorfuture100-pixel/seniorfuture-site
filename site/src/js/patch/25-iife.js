@@ -94,6 +94,8 @@
   var KK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.2 4.6 6.6l-.9 3.5c-.1.4.3.7.7.5l4.1-2.7c.5.1 1 .1 1.5.1 5.5 0 10-3.6 10-8s-4.5-8-10-8z"/></svg>';
   var chat = function () {
     if (!pidx || !SFUI.roomInfo) return;
+    // (12/9) 30분 저장본 말고 지금 상품 글로 — 신청 직전에 [톡방]을 넣거나 바꿔도 바로 그 주소로 (저장 이름은 patch/07 roomInfo 와 같아요)
+    try { sessionStorage.removeItem('sf_room6_' + pidx); } catch (x) {}
     SFUI.roomInfo(pidx, function (o) {
       // (11/6 사장님) 라이브는 [톡방]이 아직 없어도 버튼을 보여요 — 그동안은 예시로 시니어퓨처 카카오톡 채널. 상품에 [톡방]을 넣으면 그 주소로 바뀌어요
       if (!/^https?:\/\//.test(o && o.chat || '')) o = kind === 'live' ? { chat: 'https://pf.kakao.com/_ZYaLG' } : null;
