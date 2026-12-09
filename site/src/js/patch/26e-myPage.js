@@ -35,10 +35,10 @@
   // (10/31) 같은 상품 글을 동시에 여러 번 받지 않게(나의 강의실이 두 번 그릴 때 등) — 받는 중이면 기다렸다 같은 결과를 줘요
   if (SFUI.roomInfo && !SFUI.roomInfo.__q) {
     var rawInfo = SFUI.roomInfo, Q = {};
-    SFUI.roomInfo = function (idx, done) {
+    SFUI.roomInfo = function (idx, done, again) {
       if (Q[idx]) return void Q[idx].push(done);
       Q[idx] = [done];
-      rawInfo(idx, function (o) { var l = Q[idx] || []; delete Q[idx]; l.forEach(function (f) { try { f(o); } catch (e) {} }); });
+      rawInfo(idx, function (o) { var l = Q[idx] || []; delete Q[idx]; l.forEach(function (f) { try { f(o); } catch (e) {} }); }, again);
     };
     SFUI.roomInfo.__q = 1;
   }

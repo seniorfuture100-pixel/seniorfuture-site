@@ -22,10 +22,13 @@ var SF_HC_PRE = {};
 })();
 // 같은 상품 일정을 두 번 받지 않게: 먼저 시작한 읽기 결과를 나중 요청에 그대로 넘겨요(한 번 넘기면 비워요)
 var SF_HC_ROOM = {};
+// (12/9) 아직 넘기지 않은 결과가 다시 읽기로 바뀌었으면 새 값으로 바꿔 둬요(홈 칸이 알림보다 늦게 준비될 때)
+document.addEventListener('sf:roominfo', function (e) { var r = e.detail && SF_HC_ROOM[e.detail.idx]; r && r.d && SFUI.roomInfo(e.detail.idx, function (o) { r.o = o; }); });
 function hcRoom(id, cb) {
   var r = SF_HC_ROOM[id];
   function go() { if (r.d && r.c.length) { delete SF_HC_ROOM[id]; r.c.splice(0).forEach(function (f) { f(r.o); }); } }
-  if (!r) { r = SF_HC_ROOM[id] = { c: [] }; SFUI.roomInfo ? SFUI.roomInfo(id, function (o) { r.d = 1; r.o = o; go(); }) : (r.d = 1); }
+  // (12/9) 1 = 저장본으로 먼저 그리고 상품 글을 한 번 다시 읽어요 → 바뀌면 'sf:roominfo' 로 아래 홈 칸이 다시 그려요
+  if (!r) { r = SF_HC_ROOM[id] = { c: [] }; SFUI.roomInfo ? SFUI.roomInfo(id, function (o) { r.d = 1; r.o = o; go(); }, 1) : (r.d = 1); }
   cb && r.c.push(cb);
   go();
 }
@@ -226,7 +229,12 @@ SFUI.register('homeCourses', function () {
       if (!products) return giveUp();
       var seen = {};
       products = products.filter(function (x) { if (seen[x.id]) return false; seen[x.id] = true; return true; });
-      infos(products, function (inf, partial) {
+      // (12/9) 상품 글을 다시 읽어 일시가 바뀌었으면(sf:roominfo) 이 칸을 새 값으로 다시 그려요
+      var ids = {};
+      products.forEach(function (x) { ids[x.id] = 1; });
+      document.addEventListener('sf:roominfo', function (e) { if (e.detail && ids[e.detail.idx]) { finished = false; infos(products, draw, true); } });
+      infos(products, draw, true);
+      function draw(inf, partial) {
         if (finished) return;
         clearTimeout(timer);
         if (partial && shown) return; // 기억한 카드(날짜 있음)를 날짜 빠진 카드로 바꾸지 않아요
@@ -250,11 +258,15 @@ SFUI.register('homeCourses', function () {
         }).join('') : '<li class="sf-hc-live-status"><span role="status">새로운 무료 라이브를 준비하고 있어요.</span></li>';
         show(html);
         if (!partial) try { localStorage.setItem(LIVE_KEY, JSON.stringify({ t: Date.now(), html: html })); } catch (e) {}
-      }, true);
+      }
     }).catch(giveUp);
   }
   function buildMeet(list, ul) {
-    infos(list, function (inf) {
+    var ids = {};
+    list.forEach(function (x) { ids[x.id] = 1; });
+    document.addEventListener('sf:roominfo', function (e) { e.detail && ids[e.detail.idx] && infos(list, draw); });
+    infos(list, draw);
+    function draw(inf) {
       var now = Date.now(), rows = list.map(function (x) {
         var f = inf[x.id] || {}, li = { getAttribute: function (k) { return k === 'data-sold-out' ? String(x.so) : k === 'data-sale-wait' ? String(x.sw) : null; }, querySelector: function () { return x.at ? { getAttribute: function () { return x.at; } } : null; } };
         var s = SFUI.saleOver(li) ? ['ended', '모집 마감'] : SFUI.meetState(f, now);
@@ -268,7 +280,7 @@ SFUI.register('homeCourses', function () {
       }).join('');
       rows.length || ul.appendChild(none('모임·이벤트'));
       ul.classList.add('r3-meet-ok', 'sf-hc-on'); // r3HomeMeet(예전 고정 목록)가 다시 덮지 않게
-    });
+    }
   }
   var grid = heading.closest('section').nextElementSibling;
   var ul = grid && grid.querySelector('ul.sf-cards4--grid');

@@ -329,16 +329,18 @@
                 // (12/8) 일시를 읽어 오는 동안은 목록을 아직 보여 주지 않아요(rdy) — 아임웹 순서로 먼저 보였다가 날짜순으로 다시 배치되던 것
                 var hs0 = t.getRootNode && t.getRootNode().host, wt = !a.start && !/\[[^\[\]]*\d{1,2}:\d{2}\]\s*$/.test(nm0) && SFUI.roomInfo;
                 wt && hs0 && (hs0.__sfWait = (hs0.__sfWait || 0) + 1);
-                wt && SFUI.roomInfo(t.getAttribute("data-system-product-id"), (function(o) {
+                var lid = t.getAttribute("data-system-product-id"), lset = function(o) {
                   // 순서 정렬(so2)이 다음 화면 그리기 때 돌아서, 그 다음 그리기에 보여 줘요
                   hs0 && wt && (wt = 0, --hs0.__sfWait <= 0 && requestAnimationFrame((function() { requestAnimationFrame((function() { rdy(hs0); })); })));
-                  var mi = o && o.meet || {};
-                  if (!mi.start || t.getAttribute("data-start")) return;
-                  t.setAttribute("data-start", mi.start), t.setAttribute("data-deadline", mi.deadline || mi.start), mi.end && t.setAttribute("data-end", mi.end);
+                  var mi = o && o.meet || {}, ns = mi.start || "";
+                  // (12/9) 같은 일시면 그대로 · 일시를 바꾸거나 지웠으면(다시 읽기 알림) 그 값으로 다시 그려요
+                  if (!o || ns === (t.getAttribute("data-start") || "")) return;
+                  t.setAttribute("data-start", ns), t.setAttribute("data-deadline", mi.deadline || ns), t.setAttribute("data-end", mi.end || "");
                   delete t.dataset.sfuiBoundLive, t.removeAttribute("data-status");
                   var rt = t.getRootNode && t.getRootNode();
                   rt && SFUI.init(rt); // 목록 순서는 아래 so2(칸 지켜보기)가 다시 맞춰요
-                }));
+                };
+                wt && (SFUI.roomInfo(lid, lset, 1), document.addEventListener("sf:roominfo", (function(e) { t.isConnected && e.detail && e.detail.idx === +lid && SFUI.roomInfo(lid, lset); })));
               } else if ("meet" === r) {
                 var l = SFUI.saleOver(t) ? [ "ended", "모집 마감" ] : s(a); // (10/30) 판매기간 종료·품절이면 바로 모집 마감
                 t.setAttribute("data-status", l[0]), t.setAttribute("data-kind", SFUI.isEvent(a.kind) ? "event" : "meet"), t.setAttribute("data-start", a.start || ""), 
@@ -350,10 +352,12 @@
                 d.className = "sf-shop-meta", d.innerHTML = (a.date ? '<span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>' + a.date + "</span>" : "") + (a.place ? '<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>' + a.place + "</span>" : ""),
                 i.appendChild(d);
                 // (10/29) 코드 표에 없는 새 모임: 상품 글 [모임 안내] + 상품명 일시를 읽어 와서(SFUI.roomInfo, 5분 기억) 태그·일시·장소·온라인/오프라인을 채워요
-                !a.start && !a.place && SFUI.roomInfo && SFUI.roomInfo(t.getAttribute("data-system-product-id"), (function(o) {
+                var mid = t.getAttribute("data-system-product-id"), mset = function(o) {
                   // 기억해 둔 값이면 바로 불려요 → 다른 카드가 다 그려진 뒤(순서 정렬이 맞게) 채우려고 한 박자 늦춰요
                   setTimeout((function() { fill(o, 0); }), 0);
-                }));
+                };
+                // (12/9) 상품 글을 다시 읽어 바뀌었으면(sf:roominfo) 다시 채워요
+                !a.start && !a.place && SFUI.roomInfo && (SFUI.roomInfo(mid, mset, 1), document.addEventListener("sf:roominfo", (function(e) { t.isConnected && e.detail && e.detail.idx === +mid && SFUI.roomInfo(mid, mset); })));
                 function fill(o, tr) {
                   if (!o) return;
                   // 카드가 아직 목록 칸(.iw-shop-grid)에 들어가기 전이면 조금 뒤 다시(순서 정렬을 그 칸에서 해야 해요)

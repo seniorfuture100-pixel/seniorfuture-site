@@ -88,14 +88,16 @@ function roomQueue(f) {
     roomBusy++, roomQ.shift()((function() { roomBusy--, next(); })), next();
   })();
 }
-SFUI.roomInfo = function(idx, done) {
+// (12/9 사장님) again: 홈·라이브·모임 목록처럼 저장본으로 먼저 그린 화면도, 이 페이지에서 한 번은 상품 글을 다시 읽어
+//   바뀌었으면 'sf:roominfo' 알림 → 그 화면이 다시 그려요(일시를 지우거나 바꾸면 30분 기다리지 않고 바로)
+SFUI.roomInfo = function(idx, done, again) {
   var k = "sf_room6_" + idx, C = null; // (10/31) room6: [톡방 비밀번호](chatPw)·[라이브 링크](live) // (10/29) room3: 모임 안내(meet)·일시(start) 추가 · (10/30) room4: [다시보기](replay) · room5: [라이브 안내](meet.sec)
   try { C = JSON.parse(sessionStorage.getItem(k) || "null"); } catch (x) {}
   if (C && Date.now() - C.at < 18e5) { // (10/31) 5분 → 30분: 나의 강의실이 상품 글을 매번 다시 받느라 느렸어요
     done(C);
     // (11/1) 저장본으로 먼저 그리고, 나의 강의실·강의실에서는 5분 넘은 저장본이면 상품 글을 뒤에서 한 번 다시 읽어요
     //   → [톡방]·[톡방 비밀번호]·[강의 영상]·[라이브 링크]를 지우거나 바꾸면 30분 기다리지 않고 'sf:roominfo' 알림으로 그 자리에서 다시 그려요
-    if (Date.now() - C.at > 3e5 && !roomRev[idx] && (/sf=room/.test(location.search) || /^\/class\/?$/.test(location.pathname))) {
+    if (!roomRev[idx] && (again || Date.now() - C.at > 3e5 && (/sf=room/.test(location.search) || /^\/class\/?$/.test(location.pathname)))) {
       roomRev[idx] = 1;
       roomQueue((function(fin) {
         roomLoad(idx, k, (function(o) {
