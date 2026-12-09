@@ -32,8 +32,8 @@
   }
   :root .sf-cards4--grid .sf-tag {
     height:22px;
-    padding:2px 6px;
-    font-size:11px;
+    padding:2px 5px;
+    font-size:12px; /* (12/9 QA 13) 휴대폰 꼬리표 11 → 12px */
   }
   :root .sf-sec--grid {
     padding:20px 16px 0;

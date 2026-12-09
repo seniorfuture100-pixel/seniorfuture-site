@@ -160,4 +160,6 @@ SFUI.register('boardView', function () {
   });
   if (SFUI.init) SFUI.init(head);
   var sl = v.querySelector('.sf-bv-shareline'); if (sl && SFUI.init) SFUI.init(sl);
+  // (12/9 QA 22) 아임웹 '연관 상품' 카드는 새 탭으로 열려 휴대폰에서 뒤로 가기가 안 됐어요 → 같은 탭에서 열어요
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[target]'); if (a && a.closest('[class*=shoppable-related]')) a.removeAttribute('target'); }, true);
 })

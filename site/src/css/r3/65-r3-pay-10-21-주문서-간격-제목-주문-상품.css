@@ -22,6 +22,9 @@ html.r3pay-on body .r3pay-tiles {
 
 /* (10/27 4차) 깜빡임 방지: '사용 가능 포인트 … / 보유 포인트 …' 원래 줄은 다시 그려져도 처음부터 숨김 */
 html.r3pay-on body .r3pay-w--point form+div { display:none!important; }
+/* (12/9 QA 2) 적립금을 쓸 수 없을 때 아임웹이 얹는 빈 덮개에 입력칸 꾸밈(흰 바탕)이 칠해져 안내 글·'전액 사용'이 가려졌어요 → 덮개는 투명하게, 버튼 글씨는 흐리게 */
+html.r3pay-on body .r3pay-w--point form>div:empty { background:transparent!important; border:0!important; cursor:not-allowed; }
+html.r3pay-on body .r3pay-w--point form>button:disabled { color:#9CA3AF!important; }
 /* (10/27) 쿠폰 사용 · 적립금 사용 (아임웹 기본 기능, r3-pay.js benefits) — 디자인 가이드
    입력칸 공통: 높이 50 · 모서리 8 · 테두리 #DADDE2 · 흰 바탕 · 16px · 좌우 16 / 글씨 #111827 · 보조 #6B7280 · 구분선 #E5E7EB */
 html.r3pay-on body .r3pay-left {

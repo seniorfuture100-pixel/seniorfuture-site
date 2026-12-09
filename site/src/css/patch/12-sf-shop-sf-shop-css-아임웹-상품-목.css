@@ -70,7 +70,8 @@
 }
 
 /* (10/26 2차) 지난 행사·기수: 가격을 넣으면 아임웹이 붙이는 SALE 표시도 숨김 */
-:root .sf-shop .iw-shop-card[data-past] .iw-shop-product-badges {
+/* (12/9 QA 8) 모임 카드는 이 칸에 우리 꼬리표(종류·모집 마감)를 넣으니 숨기지 않아요 — 지난 행사만 꼬리표가 없어 줄 높이가 어긋났어요 */
+:root .sf-shop .iw-shop-card[data-past]:not([data-sf-card=meet]) .iw-shop-product-badges {
   display:none!important;
 }
 
