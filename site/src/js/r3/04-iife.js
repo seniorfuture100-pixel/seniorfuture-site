@@ -481,6 +481,11 @@
         n.style.removeProperty("padding-bottom"), n.style.removeProperty("margin-bottom");
         return;
       }
+      // (12/9) 로그인·회원가입 칸은 CSS(patch/50)가 아래 여백을 정해요 → 여기서 0·41px로 바꾸면 다른 화면에서 넘어올 때 푸터가 움직였어요
+      if (n && n.querySelector(".sf-auth")) {
+        n.style.removeProperty("padding-bottom"), n.style.removeProperty("margin-bottom");
+        return;
+      }
       if (n && n.querySelector(".sf-scope")) {
         n.style.setProperty("padding-bottom", "0px", "important"), n.style.setProperty("margin-bottom", "0px", "important");
         return;
