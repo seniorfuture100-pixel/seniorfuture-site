@@ -474,11 +474,9 @@
       // '사용 가능 포인트 10,000 / 보유 포인트 10,000' → 제목 오른쪽 '사용 가능 10,000원', 원래 줄은 숨김
       var line = form && form.nextElementSibling, nums = line ? textNums(line) : [], avail = nums.length ? nums[0] : null;
       if (line) line.classList.add('r3pay-hide');
-      info(hP, avail === null ? '' : avail ? '사용 가능 <b>' + won(avail) + '</b>' : '');
+      // (12/9 사장님) 쿠폰 칸과 같은 모양 — 0원이어도 제목 오른쪽에 '사용 가능 0원', 아래 회색 안내 글씨는 없음
+      info(hP, avail === null ? '' : '사용 가능 <b>' + won(avail) + '</b>');
       wpt.classList.toggle('is-zero', avail === 0);
-      var z = $('.r3pay-pzero', wpt);
-      if (avail === 0 && !z) { z = document.createElement('p'); z.className = 'r3pay-pzero'; z.textContent = '사용 가능한 적립금이 없습니다.'; wpt.appendChild(z); }
-      else if (avail !== 0 && z) z.remove();
     }
     // 오른쪽 결제 금액: '포인트 사용' → '적립금 사용', '0 포인트 적립 예정' 줄은 숨김, 총 결제 금액 줄 표시
     var sumBox = box(hd(root, '결제 금액'));
