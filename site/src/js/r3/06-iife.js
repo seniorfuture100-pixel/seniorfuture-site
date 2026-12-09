@@ -17,6 +17,8 @@
   function txt(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
   function clean(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
 
+  // (12/9 사장님) 휴대폰 주문서 앞 흰 '주문 준비 중' 덮개를 뺐어요 — 꾸밈 전 원본은 css r3/65 가 sf-pay-ready 까지 숨기니 덮개가 한 겹 더였고, 머리말과 어긋나 결제 수단이 비쳤어요.
+  //   상세에서 미리 받아 둔 주문자 정보(이름·연락처·이메일)만 같은 탭 주문서로 넘겨 바로 채워요(r3/07 applyPreparedBuyer).
   function mobileCheckoutPreview() {
     var course = /^\/(?:course|live|community|shop_view)\/?$/.test(location.pathname) &&
       /^\d+$/.test(new URLSearchParams(location.search).get('idx') || '');
@@ -24,85 +26,8 @@
     var key = 'sf-checkout-preview';
     if (!checkout) { try { sessionStorage.removeItem(key); } catch (err) {} }
     if (!course && !checkout) return;
-    var item, product, buyer, member, panel, style, expiry, observer;
+    var item, buyer, member;
     function mobile() { return window.matchMedia('(max-width:767px)').matches; }
-    // (12/9 사장님 휴대폰) 상세에서 잰 머리말 높이를 주문서에서도 써서, 주문서 머리말과 덮개 사이 틈으로 결제 수단이 비쳤어요 → 지금 화면에서 다시 재요
-    function headBottom() {
-      var h = document.querySelector('.sf-mh');
-      var b = h && h.getClientRects().length ? h.getBoundingClientRect().bottom : 0;
-      return Math.max(0, Math.min(140, b));
-    }
-    function visibleNotice() {
-      return Array.prototype.some.call(document.querySelectorAll('.modal.in, [aria-modal=true], #oms-shop-payment [role=alert]'), function (el) {
-        return !el.closest('[hidden], [aria-hidden=true]') && el.getClientRects().length && getComputedStyle(el).visibility === 'visible';
-      });
-    }
-    function discard() {
-      clearTimeout(expiry);
-      if (observer) observer.disconnect();
-      document.removeEventListener('load', checkOrder, true);
-      document.removeEventListener('error', checkOrder, true);
-      if (panel) panel.remove();
-      if (style) style.remove();
-      panel = null;
-      item = null;
-    }
-    function show() {
-      if (!item || panel) return;
-      style = document.createElement('style');
-      style.textContent = [
-        ".r3pay-preview { display:none }",
-        "@media (max-width:767px) {",
-        "html body > .r3pay-preview, html > .r3pay-preview {",
-        "display:block; position:fixed!important; inset:0; z-index:2147483600; margin:0; background:white;",
-        "view-transition-name:sf-checkout-preview;",
-        "padding:24px 16px; overflow:hidden; color:var(--sf-text,#17191c);",
-        "font-family:var(--sf-font,sans-serif); text-align:left;",
-        "}",
-        ".r3pay-preview h2 { margin:0 0 24px; font:800 24px/1.3 var(--sf-font,sans-serif) }",
-        ".r3pay-preview h3 { margin:0 0 16px; font:700 20px/1.4 var(--sf-font,sans-serif) }",
-        ".r3pay-preview img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px }",
-        ".r3pay-preview strong { display:block; margin:16px 0 8px; font:700 18px/1.45 var(--sf-font,sans-serif); word-break:keep-all }",
-        ".r3pay-preview p { margin:0; color:var(--sf-text-2,#4b5563); font-size:15px }",
-        "::view-transition-group(sf-checkout-preview), ::view-transition-image-pair(sf-checkout-preview),",
-        "::view-transition-new(sf-checkout-preview), ::view-transition-old(sf-checkout-preview) { animation:none }",
-        "}"
-      ].join(' ');
-      document.head.appendChild(style);
-      panel = document.createElement('section');
-      panel.className = 'r3pay-preview';
-      panel.setAttribute('role', 'status');
-      panel.setAttribute('aria-label', '주문서 준비 중');
-      panel.innerHTML = '<h2>주문결제</h2><h3>주문 상품</h3><img alt=""><strong></strong><p>최종 결제 금액을 확인하고 있어요.</p>';
-      panel.querySelector('img').src = item.img;
-      panel.querySelector('strong').textContent = item.name;
-      panel.style.top = headBottom() + 'px';
-      (document.body || document.documentElement).appendChild(panel);
-      expiry = setTimeout(discard, checkout ? 12000 : 4000); // (12/5) 느린 휴대폰은 8초 안에 주문서가 안 떠서 원본이 비쳤어요 → r3/07 의 12초와 맞춤
-      if (!checkout) {
-        observer = new MutationObserver(function () {
-          if (visibleNotice()) discard();
-        });
-        observer.observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['aria-modal']});
-      }
-    }
-    function checkOrder() {
-      if (!panel) return;
-      var top = headBottom() + 'px'; // 머리말이 늦게 그려지거나 높이가 바뀌면 따라가요
-      if (panel.style.top !== top) panel.style.top = top;
-      if (visibleNotice()) { discard(); return; }
-      var root = document.getElementById('oms-shop-payment');
-      var card = root && root.querySelector('.r3pay-card[data-product-id]');
-      if (!card || !document.documentElement.classList.contains('sf-pay-ready')) return; // 주문서 꾸밈이 다 끝난 뒤에 걷어요
-      var img = card.querySelector('.r3pay-card__thumb img');
-      if (card.getAttribute('data-product-id') !== item.id) { discard(); return; }
-      // 주문자 칸이 있고 미리 받은 값이 아직 유효할 때만 채워질 때까지 기다려요(칸이 없는 주문서는 8초 내내 덮여 있었어요 — 12/4)
-      var pb = window.SFUI && SFUI.checkoutProfile && SFUI.checkoutProfile.pendingBuyer;
-      if (pb && Date.now() <= pb.expires && root.querySelector('.r3pay-box--buyer') &&
-          !root.querySelector('.r3pay-box--buyer[data-sf-buyer-ready]')) return;
-      if (!img || img.complete) discard();
-    }
-    window.addEventListener('pageshow', function (event) { if (event.persisted) discard(); });
     if (checkout) {
       try {
         item = JSON.parse(sessionStorage.getItem(key));
@@ -111,38 +36,15 @@
         var from = new URL(document.referrer);
         if (!mobile() || !item || from.origin !== location.origin || item.path !== from.pathname ||
             item.id !== from.searchParams.get('idx') || Date.now() - item.at > 15000 ||
-            (nav && nav.type !== 'navigate') || !/^\d+$/.test(item.id) || !/^https:\/\//.test(item.img)) return;
+            (nav && nav.type !== 'navigate') || !/^\d+$/.test(item.id)) return;
       } catch (err) { return; }
       if (item.buyer && item.member && window.SFUI && SFUI.checkoutProfile) {
         SFUI.checkoutProfile.pendingBuyer = { id: item.id, member: item.member, data: item.buyer, expires: item.at + 15000 };
-        delete item.buyer;
-        delete item.member;
       }
-      show();
-      observer = new MutationObserver(checkOrder);
-      observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true,
-        attributeFilter: ['data-sf-buyer-ready', 'aria-modal', 'class'] });
-      document.addEventListener('load', checkOrder, true);
-      document.addEventListener('error', checkOrder, true);
-      checkOrder();
       return;
     }
-    function readProduct() {
-      var title = document.querySelector('.view_tit');
-      var img = document.querySelector('#main-image .active img, #main-image img, .goods_thumbs_wrap ._item img');
-      var id = new URLSearchParams(location.search).get('idx');
-      if (!id || !title || !img || !img.currentSrc) return;
-      var name = [].map.call(title.childNodes, function (node) { return node.nodeType === 3 ? node.textContent : ''; }).join('').trim();
-      if (!name) name = (document.querySelector('meta[property="og:title"]') || {}).content;
-      if (!name) return;
-      var header = document.querySelector('.sf-mh');
-      var top = header ? Math.max(0, Math.min(140, header.getBoundingClientRect().bottom)) : 0;
-      product = { id: id, name: name, img: img.currentSrc, path: location.pathname, top: top };
-    }
     function warm() {
-      if (!mobile() || !window.MEMBER_HASH || !window.SFUI || !SFUI.checkoutProfile) return;
-      readProduct();
-      if (member) return;
+      if (!mobile() || !window.MEMBER_HASH || !window.SFUI || !SFUI.checkoutProfile || member) return;
       member = String(window.MEMBER_HASH);
       SFUI.checkoutProfile.read(function (error, data) {
         if (!error && member === String(window.MEMBER_HASH)) buyer = data;
@@ -156,15 +58,11 @@
           event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
           button.matches('[disabled],[aria-disabled=true],.is-disabled,.disabled') || /마감|품절/.test(button.textContent)) return;
       warm();
-      if (product) item = Object.assign({ at: Date.now() }, product);
-      if (item && document.documentElement.classList.contains('r3-noopt') && !document.querySelector('.shop-content.use-regularly')) show();
+      item = { at: Date.now(), id: new URLSearchParams(location.search).get('idx'), path: location.pathname };
     }, true);
     if (window.navigation) window.navigation.addEventListener('navigate', function (event) {
-      var dest = new URL(event.destination.url);
-      if (item && dest.origin === location.origin && /^\/shop_payment\/?$/.test(dest.pathname)) {
-        item.at = Date.now();
-        show();
-      }
+      var dest = new URL(event.destination.url); // 옵션 시트에서 늦게 결제로 넘어가도 15초를 다시 세요
+      if (item && dest.origin === location.origin && /^\/shop_payment\/?$/.test(dest.pathname)) item.at = Date.now();
     });
     window.addEventListener('pagehide', function () {
       try {
