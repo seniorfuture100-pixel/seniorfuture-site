@@ -36,6 +36,10 @@
     "stmt": false
   },
   {
+    "file": "07c-pvInstallment.js",
+    "stmt": false
+  },
+  {
     "file": "08-authView.js",
     "stmt": false
   },
