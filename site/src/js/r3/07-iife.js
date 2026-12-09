@@ -12,6 +12,8 @@
   function txt(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
   function clean(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
   if (!/^\/shop_payment\/?$/.test(location.pathname)) return;
+  // (12/9) 네이버페이 화면에서 뒤로 가기로 돌아오면 브라우저가 저장해 둔 옛 주문서(만료된 결제 토큰)를 보여 줘요 → 새로고침해 새 토큰을 받아요
+  window.addEventListener('pageshow', function (e) { if (e.persisted && document.getElementById('oms-shop-payment')) location.reload(); });
   function won(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원'; }
   function num(t) { return parseInt(String(t || '').replace(/[^\d]/g, ''), 10) || 0; }
 
