@@ -22,6 +22,11 @@
   gap:2px;
   padding:0!important;
 }
+/* 월 할부가 줄: 머리 칸 간격(20px) 때문에 가격에서 24px 떨어짐 → 아임웹 원본처럼 6px */
+:root .sf-pv .goods_form header ._lowest_price_calculator_magnet_wrap {
+  grid-column:1/-1;
+  margin-top:-16px!important;
+}
 :root .sf-pv .pay_detail .holder {
   display:block!important;
 }
