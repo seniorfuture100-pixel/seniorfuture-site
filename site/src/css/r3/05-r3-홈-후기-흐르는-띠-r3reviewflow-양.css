@@ -42,6 +42,38 @@
   }
 
 }
+/* (12/10 사장님) 태블릿에서 PC 크기 카드(588px)라 한 화면에 1.5명만 보이고 양끝 이름이 잘렸어요 → 카드를 줄여 2~3명이 보이게 */
+@media (min-width:768px) and (max-width:1199.98px) {
+  :root body .sf-home-review .r3-flow__row {
+    gap:16px;
+  }
+  :root body .sf-home-review .r3-flow__row>.sf-review {
+    flex-basis:400px;
+    width:400px;
+  }
+  :root body .sf-home-review .sf-review__course {
+    padding:16px 24px;
+    font-size:16px;
+  }
+  :root body .sf-home-review .sf-review__top {
+    margin:0 24px;
+    padding:20px 0 16px;
+    gap:16px;
+  }
+  :root body .sf-home-review .sf-review__top img {
+    width:112px;
+    height:84px;
+  }
+  :root body .sf-home-review .sf-review__quote {
+    font-size:17px;
+  }
+  :root body .sf-home-review .sf-review__body {
+    margin:18px 24px 28px;
+    padding:0;
+    border:0;
+    font-size:15px;
+  }
+}
 @media (prefers-reduced-motion:reduce) {
   :root body .sf-home-review .r3-flow {
     overflow-x:auto;
