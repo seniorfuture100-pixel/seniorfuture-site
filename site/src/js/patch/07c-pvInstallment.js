@@ -20,6 +20,7 @@ SFUI.register('pvInstallment', function () {
     var st = root.querySelector('strong:not([data-sf])'), ph = root.getElementById('sf-inst-ph');
     if (st) { // 아임웹이 금액을 그렸어요 → 임시 줄을 치우고 다음을 위해 적어 둬요
       host.removeAttribute('data-sf-inst');
+      host.parentNode.parentNode.style.display = '';
       ph && ph.parentNode.removeChild(ph);
       var sp = st.nextElementSibling, o = load();
       if (idx) { o[idx] = [ price(), st.textContent, sp ? sp.textContent : '' ]; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (x) {} }
@@ -46,6 +47,8 @@ SFUI.register('pvInstallment', function () {
     st.id = 'sf-inst';
     st.textContent = CSS;
     root.appendChild(st); // 아임웹 style 뒤 = 같은 무게면 이쪽이 이겨요
+    // 무료 상품은 할부 줄이 안 나오는데 빈 칸만 남아 제목과 '무료' 사이가 벌어져요 → 칸째 숨기고, 금액이 오면 sync 가 다시 보여요
+    if (!+price()) host.parentNode.parentNode.style.display = 'none';
     sync(host, root);
     if (window.MutationObserver) new MutationObserver(function () { sync(host, root); }).observe(root, { childList: true, subtree: true });
     // shortcut: 금액이 끝내 안 오면(아임웹 오류) 8초 뒤 숨김을 풀어 아임웹 화면 그대로 둬요
