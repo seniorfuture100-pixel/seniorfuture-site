@@ -6,8 +6,8 @@
 SFUI.register('pvInstallment', function () {
   if (!document.body.classList.contains('shop_view')) return;
   var idx = (/[?&]idx=(\d+)/.exec(location.search) || [])[1], KEY = 'sf_inst', off = false;
-  // 부품이 자기 글꼴(:host)을 정해 둬서 inherit 로는 안 바뀌어요 → 사이트 본문 글꼴 이름을 그대로 넣어요
-  var CSS = '*{font-family:' + getComputedStyle(document.body).fontFamily + '!important}' +
+  // 부품이 자기 글꼴(:host)을 정해 둬서 inherit 로는 안 바뀌어요 → 바로 위 판매가 줄의 글꼴(Pretendard) 이름을 그대로 넣어요. body 는 아임웹 기본 글꼴이라 안 돼요
+  var CSS = '*{font-family:' + getComputedStyle(document.querySelector('.goods_form .real_price') || document.body).fontFamily + '!important}' +
     'strong~div button{color:#9ca3af!important}' + // (i) 아이콘만 — 비회원의 '내 예상 최저가' 버튼(빨강)은 그대로
     'strong{white-space:nowrap!important}' + // 비회원 화면은 오른쪽에 '내 예상 최저가·쿠폰'이 붙어 금액이 두 줄로 꺾여요
     ':host([data-sf-inst="wait"])>div:not(#sf-inst-ph){display:none!important}' + // 회색 막대(불러오는 중)
