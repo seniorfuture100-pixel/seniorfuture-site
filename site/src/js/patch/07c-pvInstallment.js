@@ -22,8 +22,9 @@ SFUI.register('pvInstallment', function () {
       host.removeAttribute('data-sf-inst');
       host.parentNode.parentNode.style.display = '';
       ph && ph.parentNode.removeChild(ph);
-      var sp = st.nextElementSibling, o = load();
-      if (idx) { o[idx] = [ price(), st.textContent, sp ? sp.textContent : '' ]; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (x) {} }
+      var sp = st.nextElementSibling, o = load(), v = st.getAttribute('data-sf-o') || st.textContent;
+      if (idx && (o[idx] || [])[1] !== v) { o[idx] = [ price(), v, sp ? sp.textContent : '' ]; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (x) {} }
+      opt(root);
       return;
     }
     if (off) return;
@@ -39,6 +40,26 @@ SFUI.register('pvInstallment', function () {
     }
     root.appendChild(ph);
   }
+  // (12/10 사장님) 옵션을 고르면 아임웹은 판매가 기준 금액 그대로예요(48,900원 옵션도 '월 2,100원') → '상품 금액' 합계로 다시 계산해 보여 줘요
+  //   계산식(합계 ÷ 개월, 100원 아래 버림)이 판매가에서 아임웹 금액과 같을 때만 바꿔요. 옵션을 빼면 원래 금액으로
+  function opt(root) {
+    var st = root.querySelector('strong:not([data-sf])'); if (!st) return;
+    var o0 = st.getAttribute('data-sf-o') || st.textContent, m = /(\d+)\s*개월/.exec((st.nextElementSibling || {}).textContent || ''), n = m ? +m[1] : 0;
+    var tp = document.querySelector('#prod_selected_options .total_price'), tot = tp ? +tp.textContent.replace(/[^\d]/g, '') : 0, p = +price();
+    var f = function (x) { return Math.floor(x / n / 100) * 100; };
+    var want = n && p && tot && tot !== p && f(p) === +o0.replace(/[^\d]/g, '') ? '월 ' + f(tot).toLocaleString('ko-KR') + '원' : o0;
+    if (st.textContent === want) return;
+    want === o0 ? st.removeAttribute('data-sf-o') : st.setAttribute('data-sf-o', o0);
+    st.textContent = want;
+  }
+  // (12/10 사장님) (i) 안내 말풍선이 위로 떠서 판매가를 가려요 → 아임웹이 위에 띄우면 아이콘 아래로 내려요(아래에 띄울 땐 그대로)
+  function tip(root) {
+    var t = root.querySelector('[data-floating-ui-focusable]'), b = root.querySelector('button[aria-label]');
+    if (!t || !b) return;
+    var cur = parseFloat((t.style.translate || '').split(' ')[1]) || 0, r = t.getBoundingClientRect(), br = b.getBoundingClientRect(), top0 = r.top - cur;
+    var want = r.height && top0 + r.height <= br.top + 1 ? Math.round(br.bottom + 6 - top0) : 0;
+    if (want !== cur) t.style.translate = want ? '0 ' + want + 'px' : '';
+  }
   function put() {
     var host = document.querySelector('fo-shopping-lowest-price-calculator'), root = host && host.shadowRoot;
     if (!root) return false;
@@ -50,7 +71,12 @@ SFUI.register('pvInstallment', function () {
     // 무료 상품은 할부 줄이 안 나오는데 빈 칸만 남아 제목과 '무료' 사이가 벌어져요 → 칸째 숨기고, 금액이 오면 sync 가 다시 보여요
     if (!+price()) host.parentNode.parentNode.style.display = 'none';
     sync(host, root);
-    if (window.MutationObserver) new MutationObserver(function () { sync(host, root); }).observe(root, { childList: true, subtree: true });
+    if (window.MutationObserver) {
+      new MutationObserver(function () { sync(host, root); }).observe(root, { childList: true, subtree: true });
+      new MutationObserver(function () { tip(root); }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+      var form = document.querySelector('.goods_form_wrap, .goods_form');
+      form && new MutationObserver(function () { opt(root); }).observe(form, { childList: true, subtree: true, characterData: true });
+    }
     // shortcut: 금액이 끝내 안 오면(아임웹 오류) 8초 뒤 숨김을 풀어 아임웹 화면 그대로 둬요
     setTimeout(function () { if (!root.querySelector('strong:not([data-sf])')) { off = true; host.removeAttribute('data-sf-inst'); var p = root.getElementById('sf-inst-ph'); p && p.parentNode.removeChild(p); } }, 8000);
     return true;

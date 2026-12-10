@@ -182,3 +182,50 @@
   border:0!important;
   background:0 0!important;
 }
+/* (12/10 사장님) 옵션 시험에서 찾은 것 다듬기
+   ① 고른 옵션 상자: 오른쪽 여백 40px → 20px — 상자 안 금액·삭제(×)가 위 옵션 카드 금액과 같은 세로줄에 끝나요(왼쪽도 카드와 같은 20px)
+   ② 수량 칸(− 1 +): 혼자 각진 회색 테두리 → 카드처럼 둥근 모서리·연한 테두리
+   ③ 옵션 이름과 수량 칸 사이 30px → 16px
+   ④ 휴대폰 옵션 창: 내려도 '수강 옵션' 제목·닫기(×)가 위에 남게
+   ⑤ 옵션을 안 고르고 신청했을 때 옵션 카드 위 안내 글(r3/05) · 고르면 사라져요
+   ⑥ PC: '1:1 문의' 버튼이 상품 금액·신청 버튼과 겹치는 동안 숨김(r3/05 가 html.sf-at-buy) */
+:root body .sf-pv .r3-optrow {
+  padding:14px 20px!important;
+}
+:root body .sf-pv .r3-optrow .area_tit {
+  margin-bottom:16px!important;
+}
+:root body .sf-pv .r3-optrow .option_btn_tools {
+  border-color:var(--sf-border)!important;
+  border-radius:8px!important;
+  overflow:hidden;
+  background:#fff;
+}
+:root body .r3-opt__need {
+  margin:0 0 8px!important;
+  color:var(--sf-danger,#e5484d);
+  font:600 14px/1.45 var(--sf-font);
+}
+:root body .r3-opt:has(.r3-opt__card.is-on) .r3-opt__need {
+  display:none;
+}
+html.sf-at-buy body .sf-fab {
+  opacity:0!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+  transition:opacity .2s,visibility 0s .2s;
+}
+@media (max-width:767.98px) {
+  :root body .sf-pv .opt-group>.r3-sheet-h {
+    position:sticky;
+    top:-20px;
+    z-index:3;
+    margin:-20px 0 16px!important;
+    padding-top:20px!important;
+    padding-bottom:8px;
+    background:#fff;
+  }
+  :root body .sf-pv .opt-group {
+    scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom));
+  }
+}
