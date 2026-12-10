@@ -386,6 +386,45 @@
       idx && !optGet(idx) && optFetch(idx);
     }, { passive: true, capture: true });
   });
+  // (12/10 사장님) 상품 화면 다듬기 3가지
+  if (isProd(location.pathname + location.search)) (function () {
+    // ① 옵션을 안 고르고 신청하면 아임웹이 브라우저 기본 알림창('필수옵션이 모두 선택되어있지 않습니다.')을 띄워요
+    //    → 옵션 카드 위에 안내 글을 보여 주고 그 칸으로 데려가요. 옵션 카드가 없으면 원래 알림창 그대로
+    var a0 = window.alert;
+    window.alert = function (m) {
+      var w = /필수\s*옵션/.test(String(m)) && $$('.r3-opt[data-req]').filter(function (x) { return !x.querySelector('.r3-opt__card.is-on'); })[0];
+      if (!w) return a0.apply(window, arguments);
+      var p = w.querySelector('.r3-opt__need');
+      if (!p) { p = document.createElement('p'); p.className = 'r3-opt__need'; p.setAttribute('role', 'alert'); w.insertBefore(p, w.querySelector('.r3-opt__card')); }
+      p.textContent = ((w.getAttribute('data-lb') || '').replace(/\s*옵션$/, '') + ' 옵션을 먼저 골라 주세요.').trim();
+      w.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
+    // ② 휴대폰 옵션 창: 옵션을 고르면 창 안을 내려 '상품 금액'까지 보여 줘요(옵션이 2종이면 창 아래로 밀려 안 보였어요)
+    var nRows = 0;
+    document.addEventListener('click', function (e) {
+      if (!isMob() || !e.target.closest || !e.target.closest('.r3-opt__card')) return;
+      setTimeout(function () {
+        var f = document.querySelector('.goods_form_wrap, [data-r3-goods]'), n = f ? rows(f).length : 0, tb = f && f.querySelector('#prod_selected_options .opt_block.total');
+        n > nRows && tb && tb.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        nRows = n;
+      }, 400);
+    }, true);
+    // ③ PC: 떠 있는 '1:1 문의' 버튼이 '상품 금액'·신청 버튼과 겹치면 잠깐 숨겨요(qa/11 의 sf-at-foot 과 같은 모양)
+    var q = 0;
+    function fab() {
+      q = 0;
+      var b = document.querySelector('.sf-fab'), br = b && b.getBoundingClientRect(), hit = false;
+      if (br && br.width && !isMob()) $$('.goods_form_wrap .opt_block.total, .goods_form_wrap .buy_btns.pc').forEach(function (el) {
+        var r = el.getBoundingClientRect();
+        hit = hit || (r.width && r.left < br.right + 8 && r.right > br.left - 8 && r.top < br.bottom + 8 && r.bottom > br.top - 8);
+      });
+      root.classList.toggle('sf-at-buy', hit);
+    }
+    function later2() { q || (q = requestAnimationFrame(fab)); }
+    window.addEventListener('scroll', later2, { passive: true });
+    window.addEventListener('resize', later2);
+    document.addEventListener('click', function () { setTimeout(later2, 450); }, true);
+  })();
   if (window.SFUI && SFUI.register) SFUI.register('r3Options', function () { run(); setTimeout(run, 800); setTimeout(run, 2000); });
   else if (document.readyState !== 'loading') run(); else document.addEventListener('DOMContentLoaded', run);
 })()
