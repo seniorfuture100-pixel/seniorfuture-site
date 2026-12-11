@@ -97,15 +97,22 @@
     // (12/9) 30분 저장본 말고 지금 상품 글로 — 신청 직전에 [톡방]을 넣거나 바꿔도 바로 그 주소로 (저장 이름은 patch/07 roomInfo 와 같아요)
     try { sessionStorage.removeItem('sf_room6_' + pidx); } catch (x) {}
     SFUI.roomInfo(pidx, function (o) {
+      // (12/11 사장님) [상담] 상품: 강의실 안내 대신 담당자 연락 안내 · 버튼은 '신청 내역 보기' · [톡방]은 '카카오 채널로 문의'
+      var cs = o && o.consult;
+      if (cs && c && !guest) {
+        c.querySelector('#sf-done-h').textContent = '상담 신청이 접수됐어요!';
+        c.querySelector('#sf-done-h + p').innerHTML = '영업일 1일 안에 담당자가 연락드려<br>온라인 미팅 일정을 정해요.';
+        c.querySelector('.sf-done-main').textContent = '신청 내역 보기';
+      }
       // (11/6 사장님) 라이브는 [톡방]이 아직 없어도 버튼을 보여요 — 그동안은 예시로 시니어퓨처 카카오톡 채널. 상품에 [톡방]을 넣으면 그 주소로 바뀌어요
       if (!/^https?:\/\//.test(o && o.chat || '')) o = kind === 'live' ? { chat: 'https://pf.kakao.com/_ZYaLG' } : null;
       if (!o || !c || c.querySelector('.sf-done-chat')) return;
       var btns = c.querySelector('.sf-done-btns'), a = document.createElement('a');
       a.className = 'sf-done-chat'; a.href = o.chat; a.target = '_blank'; a.rel = 'noopener';
-      a.innerHTML = KK + '소통방 입장';
+      a.innerHTML = KK + (cs ? '카카오 채널로 문의' : '소통방 입장');
       btns.parentNode.insertBefore(a, btns);
       o.chatPw && a.insertAdjacentHTML('beforebegin', '<p class="sf-done-pw">입장 비밀번호 <b>' + esc(o.chatPw) + '</b></p>');
-      if (!guest) {
+      if (!guest && !cs) {
         c.querySelector('#sf-done-h').textContent = '신청이 완료되었습니다!';
         c.querySelector('#sf-done-h + p').innerHTML = '강의 안내는 톡방에서 제공드릴 예정이니<br>마감 전 꼭 바로 입장해주세요!';
       }
