@@ -365,6 +365,7 @@ SFUI.register('productView', SFUI.__pv = function() {
       // (11/11 사장님) 실물 배송 상품(본문 '상품 유형: 실물…')은 '구매하기' — 네이버페이 심사용 교안·워크북
       var PHt = document.getElementById("prodDetailPC") || document.getElementById("prodDetailMobile"), PTx = (PHt && PHt.content ? PHt.content.textContent : "") + ((document.getElementById("prod_detail_body") || {}).textContent || ""), PH = /상품\s*유형\s*:\s*실물/.test(PTx), PC = /[\[【]\s*상담\s*[\]】]/.test(PTx);
       var z = s.querySelector(".buy_btns.pc ._btn_buy"), P = o ? "무료로 신청하기" : p ? "참가 신청하기" : PC ? "상담 신청하기" : PH ? "구매하기" : "수강 신청하기"; // (12/11) [상담] 상품
+      PC && document.documentElement.classList.add("sf-consult"); // 휴대폰 아래 바·옵션 시트(r3/06)도 상담 글자로
       z && (z.textContent = P), s.querySelectorAll(".buy_btns.mobile ._btn_buy:not(.im-regularly), .buy_btns.mobile .defualt.buy:not(.im-regularly)").forEach((function(e) {
         e.textContent = P;
       }));
