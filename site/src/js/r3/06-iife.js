@@ -129,15 +129,16 @@
 
   function dress() {
     var p = $('.sf-pv'); if (!p) return;
+    var CS = document.documentElement.classList.contains('sf-consult'), BAR2 = CS ? '상담 신청하기' : BAR; // (12/11) [상담] 상품
     // 시트를 건너뛰는 중(r3-sheet-skip)엔 아래 바 글자를 바꾸지 않아요(잠깐 '신청 이동하기'로 바뀌어 보이지 않게)
     document.documentElement.classList.contains('r3-sheet-skip') || $$('.buy_btns.mobile ._btn_buy').forEach(function (b) { if (b.textContent !== GO) b.textContent = GO; });
     // (11/2) 정기구독 버튼(.im-regularly)과 정기구독 상품의 '1회 수강 신청'은 patch/07 이 정한 글자 그대로
     var RG = !!$('.shop-content.use-regularly');
-    $$('.buy_btns.mobile a.buy:not(._btn_buy):not(.im-regularly), .buy_btns.mobile .defualt.buy:not(._btn_buy):not(.im-regularly)').forEach(function (b) { if (!RG && !b.classList.contains('is-disabled') && clean(b.textContent) !== BAR && !/마감/.test(b.textContent)) b.textContent = BAR; });
+    $$('.buy_btns.mobile a.buy:not(._btn_buy):not(.im-regularly), .buy_btns.mobile .defualt.buy:not(._btn_buy):not(.im-regularly)').forEach(function (b) { if (!RG && !b.classList.contains('is-disabled') && clean(b.textContent) !== BAR2 && !/마감/.test(b.textContent)) b.textContent = BAR2; });
     var g = $('.opt-group', p); if (!g) return;
     if (!$('.r3-sheet-h', g)) {
       var w = document.createElement('div');
-      w.innerHTML = '<div class="r3-sheet-h"><b>' + TITLE + '</b><button type="button" class="r3-sheet-x" aria-label="닫기"></button></div>';
+      w.innerHTML = '<div class="r3-sheet-h"><b>' + (CS ? '신청 옵션' : TITLE) + '</b><button type="button" class="r3-sheet-x" aria-label="닫기"></button></div>';
       var h = w.firstChild;
       g.insertBefore(h, $('.goods_wrap', g) || g.firstChild);
       $('.r3-sheet-x', h).addEventListener('click', function () {

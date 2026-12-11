@@ -179,7 +179,7 @@
   }
   // 선택된 옵션 줄 찾기: 수량 입력칸 + 금액이 있는 블록
   function rows(form) {
-    return $$('input', form).filter(function (i) { return /^(text|number|tel)$/i.test(i.type) && !i.closest('.r3-opt') && /^\d+$/.test(i.value || '1'); })
+    return $$('input', form).filter(function (i) { return /^(text|number|tel)$/i.test(i.type) && !i.closest('.r3-opt') && !i.closest('.option_box') && /^\d+$/.test(i.value || '1'); })
       .map(function (inp) {
         var r = inp; for (var k = 0; k < 6 && r && r !== form; k++) { r = r.parentElement; if (/원/.test(r.textContent) && r.textContent.length < 260 && clean(r.textContent).replace(/[\d,원+\-−×xX\s]/g, '').length > 1) break; }
         return r && r !== form ? r : null;

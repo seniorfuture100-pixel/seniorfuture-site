@@ -982,6 +982,13 @@
               li.classList.add("is-end"), li.parentNode.appendChild(li);
               return;
             }
+            if (li && o.consult) {
+              // (12/11 사장님) [상담] 상품: 수강 기간·강의실 대신 접수 안내 · [톡방]이 있으면 카카오 채널 문의
+              n(".sf-room-meta small", li).textContent = "상담", n(".sf-badge", li).textContent = "접수 완료";
+              n(".sf-room-when", li).textContent = "담당자가 연락드려 온라인 미팅 일정을 정해요";
+              n(".r3-ord__go", li).outerHTML = o.chat ? BTN("sf-room-chat is-kakao", o.chat, SFUI.KAKAO + "카카오 채널로 문의", 1) : BTN("", roomPv("/help"), "문의하기");
+              return;
+            }
             if (li) {
               // (10/29) 강의실 = 공용 강의실 /class?idx=상품번호(자동). 예전 방식 [강의실]·SF_SITE.classrooms 주소가 있으면 그쪽
               // (11/5 사장님) 기본값을 런런(/learn-run)으로 — 상품 설명에 [강의실]을 안 적어도 런런. 예전 /class 로 되돌리려면 SF_SITE.roomClass = true (백업 태그 backup-room-class-1105)

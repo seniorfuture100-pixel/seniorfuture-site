@@ -101,7 +101,7 @@ SFUI.roomInfo = function(idx, done, again) {
       roomRev[idx] = 1;
       roomQueue((function(fin) {
         roomLoad(idx, k, (function(o) {
-          var sig = function(v) { return JSON.stringify([v.title, v.chat, v.chatPw, v.live, v.replay, v.room, v.videos, v.period, v.prog, v.meet, v.start]); };
+          var sig = function(v) { return JSON.stringify([v.title, v.chat, v.chatPw, v.live, v.replay, v.room, v.videos, v.period, v.prog, v.meet, v.start, v.consult]); };
           if (o && sig(o) !== sig(C)) try { document.dispatchEvent(new CustomEvent("sf:roominfo", { detail: { idx: +idx } })); } catch (x) {}
           fin();
         }));
@@ -135,7 +135,7 @@ function roomLoad(idx, k, done) {
     W && [].forEach.call(W.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li,div"), (function(x) {
       if (x.querySelector("p,div,li,h1,h2,h3,h4,h5,h6")) return;
       var tx = SFUI.unSF1((x.textContent || "").replace(/\s+/g, " ").trim()), m = RE.exec(tx);
-      if (m) return void (sec = m[1].replace(/\s+/g, ""));
+      if (m) return void (sec = m[1].replace(/\s+/g, ""), "상담" === sec && (o.consult = 1)); // (12/11 사장님) [상담] 상품 → 완료 화면·나의 강의실이 상담 안내로
       if (!tx) return;
       if (/^(프로그램|커리큘럼|회차|수업구성)/.test(sec)) P.push(x);
       else if ("수강기간" === sec) pt || (pt = tx);
@@ -363,8 +363,9 @@ SFUI.register('productView', SFUI.__pv = function() {
         T && /^\s*0\s*원\s*$/.test(T.textContent) && (T.textContent = "무료");
       }
       // (11/11 사장님) 실물 배송 상품(본문 '상품 유형: 실물…')은 '구매하기' — 네이버페이 심사용 교안·워크북
-      var PHt = document.getElementById("prodDetailPC") || document.getElementById("prodDetailMobile"), PH = /상품\s*유형\s*:\s*실물/.test((PHt && PHt.content ? PHt.content.textContent : "") + ((document.getElementById("prod_detail_body") || {}).textContent || ""));
-      var z = s.querySelector(".buy_btns.pc ._btn_buy"), P = o ? "무료로 신청하기" : p ? "참가 신청하기" : PH ? "구매하기" : "수강 신청하기";
+      var PHt = document.getElementById("prodDetailPC") || document.getElementById("prodDetailMobile"), PTx = (PHt && PHt.content ? PHt.content.textContent : "") + ((document.getElementById("prod_detail_body") || {}).textContent || ""), PH = /상품\s*유형\s*:\s*실물/.test(PTx), PC = /[\[【]\s*상담\s*[\]】]/.test(PTx);
+      var z = s.querySelector(".buy_btns.pc ._btn_buy"), P = o ? "무료로 신청하기" : p ? "참가 신청하기" : PC ? "상담 신청하기" : PH ? "구매하기" : "수강 신청하기"; // (12/11) [상담] 상품
+      PC && document.documentElement.classList.add("sf-consult"); // 휴대폰 아래 바·옵션 시트(r3/06)도 상담 글자로
       z && (z.textContent = P), s.querySelectorAll(".buy_btns.mobile ._btn_buy:not(.im-regularly), .buy_btns.mobile .defualt.buy:not(.im-regularly)").forEach((function(e) {
         e.textContent = P;
       }));
@@ -505,7 +506,8 @@ SFUI.register('productView', SFUI.__pv = function() {
               return 1 === x.nodeType && (/^(IMG|IFRAME|VIDEO)$/.test(x.tagName) || x.querySelector("img,iframe,video")) && (mi = s, !0);
             }));
             mi >= 0 && OG.intro.push({ n: e.n.slice(mi) });
-          } else if ("faq" === k) {
+          } else if ("consult" === k) e.n.length && OG.intro.push({ n: e.n });
+          else if ("faq" === k) {
             var qa = parseQA(e.n);
             qa ? qa.forEach((function(x) { MQ.push({ q: x[0], n: x[1] }); })) : MQ.push({ q: e.t, n: e.n });
           } else if ("policy" === k) MP.push({ q: e.t, n: e.n });
@@ -711,6 +713,7 @@ SFUI.register('productView', SFUI.__pv = function() {
   function secKind(t) {
     t = String(t).replace(/\s+/g, " ").trim();
     if (/^수강\s?기간$/.test(t)) return "period";
+    if ("상담" === t) return "consult"; // (12/11) [상담] 줄은 표시만 — 아래 글은 소개로
     if (/^(연관|관련)\s?(상품|강의)$/.test(t)) return "rel"; // (12/8) [연관상품] 116, 117 → 화면엔 숨기고 맨 아래 '연관 상품'(productRelated)
     if (/^강의실(\s?주소)?$/.test(t) || /^(강의\s?)?영상(\s?주소)?$/.test(t) || /^(카?톡방|단톡방|소통방|오픈\s?채팅(방)?)(\s?(주소|링크))?$/.test(t) || /^다시\s?보기(\s?(주소|링크|영상))?$/.test(t) || /^((카?톡방|소통방|오픈\s?채팅(방)?)\s?)?비\s?(밀\s?)?번(호)?$/.test(t) || /^라이브\s?(링크|주소)$/.test(t)) return "room"; // (10/31) [톡방 비밀번호]·[라이브 링크]도 숨김 // [강의 영상]·[톡방]·[다시보기] 도 화면에는 숨김
     if (/^(모임|행사|이벤트|라이브)\s?(안내|정보)$/.test(t)) return "meet"; // (10/30) [라이브 안내]도 // (10/29) [모임 안내] → 모임 안내 상자(SFUI.meetParse)
