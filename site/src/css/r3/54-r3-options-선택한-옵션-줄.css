@@ -229,13 +229,11 @@ html.sf-at-buy body .sf-fab {
     scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom));
   }
 }
-/* (12/11 사장님) 입력형 옵션(글쓰기 칸): 아임웹 제목을 보이고 칸은 가로 가득, 고르는 옵션 아래로 */
-:root body .goods_select .row:has(> div > .option_box > input.form-control) {
-  display:flex!important;
-  flex-direction:column;
-}
-:root body .goods_select .row > div:has(> .option_box > input.form-control) {
-  order:1;
+/* (12/11 사장님) 입력형 옵션(글쓰기 칸): 아임웹 제목을 보이고 칸은 가로 가득 */
+/*   순서는 아임웹 그대로(글쓰기 칸 위): 휴대폰은 칸을 먼저 채우고 서비스를 고르면 그 줄에 적은 내용이 담겨요 */
+:root body .goods_select .option_box_wrap:has(> .option_box > input.form-control) {
+  padding:0!important;
+  border:0!important;
 }
 :root body .goods_select .option_box:has(> input.form-control) {
   display:block!important;
@@ -263,4 +261,19 @@ html.sf-at-buy body .sf-fab {
   color:var(--sf-text)!important;
   font:500 15px/1.4 var(--sf-font)!important;
   text-align:left!important;
+}
+/*   칸을 비운 채 서비스를 누르면 아임웹이 '잘못된 접근입니다'를 띄우거나(PC) 아무 안내가 없어요(휴대폰) → 다 채우기 전엔 카드를 못 누르게, 위에 순서 안내 */
+:root body .goods_select div:has(> .option_box > input.form-control)::before {
+  content:'아래 칸을 먼저 채운 뒤 서비스를 골라 주세요';
+  display:block;
+  margin:0 0 12px;
+  color:var(--sf-primary);
+  font:600 14px/1.4 var(--sf-font);
+}
+:root body .goods_select div:has(> .option_box > input.form-control):not(:has(input:placeholder-shown))::before {
+  content:'이제 서비스를 골라 주세요';
+}
+:root body .goods_select:has(.option_box > input.form-control:placeholder-shown) .r3-opt__card {
+  opacity:.45;
+  pointer-events:none;
 }
