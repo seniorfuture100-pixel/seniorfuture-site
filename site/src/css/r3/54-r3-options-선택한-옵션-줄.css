@@ -277,3 +277,5 @@ html.sf-at-buy body .sf-fab {
   opacity:.45;
   pointer-events:none;
 }
+/* 상담 상품은 상담 후 견적: 옵션 카드의 '0원'·가격 숨김 */
+:root.sf-consult body .r3-opt__add { display:none!important; }
