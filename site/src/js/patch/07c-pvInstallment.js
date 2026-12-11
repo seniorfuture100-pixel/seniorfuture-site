@@ -2,10 +2,12 @@
 //   이 줄은 아임웹 부품(fo-shopping-lowest-price-calculator)의 shadowRoot 안이라 사이트 CSS 가 닿지 않아요 → 그 안에 <style id=sf-inst> 하나를 넣어요.
 //   1) 글꼴만 사이트 글꼴로(크기 20px·13px, 색은 아임웹 그대로). (i) 아이콘은 연한 회색.
 //   2) 아임웹이 금액을 받아 오는 2~3초 동안 회색 막대가 깜빡여요 → 막대는 숨기고, 지난번에 본 금액(같은 상품·같은 판매가일 때만)을 바로 보여 줘요.
-//      처음 보는 상품은 금액이 올 때까지 빈 줄이에요. 금액 계산과 (i) 안내 창은 아임웹 그대로예요.
+//      처음 보는 상품은 아임웹 계산식으로 먼저 그려요(12/11). 아임웹 금액이 오면 그 금액으로 바꿔요. (i) 안내 창은 아임웹 그대로예요.
 SFUI.register('pvInstallment', function () {
   if (!document.body.classList.contains('shop_view')) return;
   var idx = (/[?&]idx=(\d+)/.exec(location.search) || [])[1], KEY = 'sf_inst', off = false;
+  // 금액표 {상품번호:[판매가, 월 금액]} — 손님이 처음 볼 때 아임웹이 보여 준 금액(웰컴 쿠폰은 상품마다 달라 계산으로는 못 맞춰요). 다시 만들기: node tools/site/inst-table.js
+  var TBL = {"29":[50000,4000],"30":[50000,4000],"31":[50000,4000],"32":[50000,4000],"33":[50000,4000],"34":[50000,4000],"35":[149000,12300],"36":[50000,4000],"37":[60000,4900],"38":[30000,2400],"39":[50000,4000],"40":[50000,4000],"41":[30000,2400],"42":[30000,2400],"43":[30000,2400],"44":[30000,2400],"45":[30000,2400],"46":[30000,2400],"48":[50000,4000],"49":[30000,2400],"50":[30000,2400],"52":[400000,33200],"53":[400000,33200],"54":[690000,57400],"55":[50000,4000],"56":[50000,4000],"58":[10000,800],"59":[20000,1600],"60":[50000,4000],"61":[100000,8200],"82":[150000,12400],"114":[25900,2100],"115":[990000,82500],"118":[1490000,124000],"119":[690000,57400],"122":[2490000,207400]};
   // 부품이 자기 글꼴(:host)을 정해 둬서 inherit 로는 안 바뀌어요 → 바로 위 판매가 줄의 글꼴(Pretendard) 이름을 그대로 넣어요. body 는 아임웹 기본 글꼴이라 안 돼요
   var CSS = '*{font-family:' + getComputedStyle(document.querySelector('.goods_form .real_price') || document.body).fontFamily + '!important}' +
     'strong~div button{color:#9ca3af!important}' + // (i) 아이콘만 — 비회원의 '내 예상 최저가' 버튼(빨강)은 그대로
@@ -30,10 +32,15 @@ SFUI.register('pvInstallment', function () {
     if (off) return;
     host.setAttribute('data-sf-inst', 'wait');
     if (ph) return;
-    var c = idx && load()[idx], a, b;
+    var o = load(), c = idx && o[idx], p = price(), t = idx && TBL[idx], a, b;
+    // (12/11 사장님) 처음 보는 상품도 판매가와 함께 바로: ① 이 기기에서 본 금액 ② 금액표(판매가가 같을 때) ③ 아임웹 계산식(판매가 ÷ 개월, 100원 아래 버림). 아임웹 금액이 오면 그걸로 바꿔요
+    if (!(c && c[0] === p) && +p) {
+      var lb = (Object.keys(o).map(function (k) { return o[k][2]; }).filter(Boolean)[0]) || '12개월 할부가', mo = +((/(\d+)\s*개월/.exec(lb) || [])[1]) || 12;
+      c = [p, '월 ' + (t && t[0] === +p ? t[1] : Math.floor(p / mo / 100) * 100).toLocaleString('ko-KR') + '원', lb];
+    }
     ph = document.createElement('div');
     ph.id = 'sf-inst-ph';
-    if (c && c[0] && c[0] === price()) { // 판매가가 바뀌었으면 옛 금액을 보여 주지 않아요
+    if (c && c[0] && c[0] === p) { // 판매가가 바뀌었으면 옛 금액을 보여 주지 않아요
       a = document.createElement('strong'); a.setAttribute('data-sf', ''); a.textContent = c[1];
       b = document.createElement('span'); b.textContent = c[2];
       ph.appendChild(a); ph.appendChild(b);
@@ -81,5 +88,5 @@ SFUI.register('pvInstallment', function () {
     setTimeout(function () { if (!root.querySelector('strong:not([data-sf])')) { off = true; host.removeAttribute('data-sf-inst'); var p = root.getElementById('sf-inst-ph'); p && p.parentNode.removeChild(p); } }, 8000);
     return true;
   }
-  var n = 0, t = setInterval(function () { if (put() || ++n > 100) clearInterval(t); }, 100); // 부품이 늦게 붙어요(최대 10초). 표시를 안 켠 상품은 그냥 끝나요
+  var n = 0, t = !put() && setInterval(function () { if (put() || ++n > 100) clearInterval(t); }, 100); // 부품이 늦게 붙어요(최대 10초). 표시를 안 켠 상품은 그냥 끝나요
 });
