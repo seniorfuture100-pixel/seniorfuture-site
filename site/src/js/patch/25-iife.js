@@ -29,23 +29,22 @@
       // (12/12 사장님) [상담] 상품이면 '|c'도 — 완료 화면이 처음부터 상담 문구로 그려요(수강 완료 문구가 잠깐 보였다 바뀌지 않게)
       try { sessionStorage.setItem(KEY, kindNow() + '|' + Date.now() + '|' + (new URLSearchParams(location.search).get('idx') || '') + (document.documentElement.classList.contains('sf-consult') ? '|c' : '')); } catch (x) {}
     }, true);
-    // (12/12 사장님) 상담 신청: 주문서에서 신청을 누르면 아임웹이 접수하는 몇 초 동안 주문서가 그대로 보였어요 → 바로 완료 카드와 같은 '접수됐어요' 카드로 덮어요(사장님: 중간 문구 없이). 오류·알림창이 뜨면 걷어요
+    // (12/12 사장님) 상담 신청: 주문서에서 신청을 누르면 아임웹이 접수하는 몇 초 동안 주문서가 그대로 보였어요 → 바로 완료 화면과 똑같은 카드(주문번호 칸·카카오·버튼까지)로 덮어요 — 완료 화면이 열려도 바뀌는 게 주문번호뿐
     //   알림창·입력 오류·창이 뜨거나 10초가 지나면 걷어요(주문서로 돌아가 고칠 수 있게)
     if (p === '/shop_payment') document.addEventListener('click', function (e) {
       if (!e.target.closest || !e.target.closest('.r3pay-submit,.r3pay-mbtn')) return; // 신청 버튼은 폼 밖(r3/07 이 옮김)이라 submit 대신 click
       var v = '', b = document.querySelector('.r3pay-submit'); try { v = sessionStorage.getItem(KEY) || ''; } catch (x) {}
       if (!/\|c$/.test(v) || !b || !/무료/.test(b.textContent) || document.querySelector('.sf-done-wait')) return;
-      var ov = document.createElement('div'), A = window.alert, mo, off = function () { ov.remove(); mo.disconnect(); window.alert = A; };
+      var ov = document.createElement('div'), A = window.alert, mo, off = function () { ov.remove(); mo.disconnect(); window.alert = A; document.documentElement.classList.remove('sf-done-on'); };
       ov.className = 'sf-done-wait';
       ov.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#fff;padding:40px 16px';
-      ov.innerHTML = '<section class="sf-done" role="status"><span class="sf-done-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h1>' + CS.h + '</h1><p>' + CS.p + '</p></section>';
-      document.body.appendChild(ov);
+      document.body.appendChild(ov); make(ov.appendChild(document.createElement('i'))); c.style.pointerEvents = 'none'; rowsTo([['주문번호', ' '], ['결제 금액', '무료']]);
       window.alert = function () { off(); return A.apply(window, arguments); };
       mo = new MutationObserver(function () { document.querySelector('.is-err,[aria-invalid="true"],.ReactModal__Content') && off(); });
       mo.observe(document.body, { childList: true, subtree: true, attributes: true });
       setTimeout(off, 10000);
     }, true);
-    return;
+    if (p !== '/shop_payment') return;
   }
   var v = ''; try { v = sessionStorage.getItem(KEY) || ''; } catch (x) {}
   var m = /^(live|meet|course|order)\|(\d+)(?:\|(\d*))?(\|c)?$/.exec(v) || /^()(\d+)$/.exec(v); // 예전 표시(시각만)는 라이브
@@ -116,7 +115,7 @@
   var chat = function () {
     if (!pidx || !SFUI.roomInfo) return;
     // (12/9) 30분 저장본 말고 지금 상품 글로 — 신청 직전에 [톡방]을 넣거나 바꿔도 바로 그 주소로 (저장 이름은 patch/07 roomInfo 와 같아요)
-    try { sessionStorage.removeItem('sf_room6_' + pidx); } catch (x) {}
+    try { !m[4] && sessionStorage.removeItem('sf_room6_' + pidx); } catch (x) {}
     SFUI.roomInfo(pidx, function (o) {
       // (12/11 사장님) [상담] 상품: 강의실 안내 대신 담당자 연락 안내 · 버튼은 '신청 내역 보기' · [톡방]은 '카카오로 추가 문의'(12/12)
       var cs = o && o.consult;
@@ -199,6 +198,7 @@
     if (!c || !c.isConnected) { make(host); shown = ''; }
     if (shown !== signature) { shown = signature; rowsTo(rows); }
   };
+  if (p === '/shop_payment') return; // 주문서는 덮개용 make()까지만
   var selector = '#oms-shop-payment-complete';
   new MutationObserver(function (changes) {
     if (changes.some(function (change) {
