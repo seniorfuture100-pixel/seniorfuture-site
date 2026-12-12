@@ -28,6 +28,22 @@
       // (12/12 사장님) [상담] 상품이면 '|c'도 — 완료 화면이 처음부터 상담 문구로 그려요(수강 완료 문구가 잠깐 보였다 바뀌지 않게)
       try { sessionStorage.setItem(KEY, kindNow() + '|' + Date.now() + '|' + (new URLSearchParams(location.search).get('idx') || '') + (document.documentElement.classList.contains('sf-consult') ? '|c' : '')); } catch (x) {}
     }, true);
+    // (12/12 사장님) 상담 신청: 주문서에서 신청을 누르면 아임웹이 접수하는 몇 초 동안 주문서가 그대로 보였어요 → 바로 '접수하고 있어요' 카드로 덮어요
+    //   알림창·입력 오류·창이 뜨거나 10초가 지나면 걷어요(주문서로 돌아가 고칠 수 있게)
+    if (p === '/shop_payment') document.addEventListener('click', function (e) {
+      if (!e.target.closest || !e.target.closest('.r3pay-submit,.r3pay-mbtn')) return; // 신청 버튼은 폼 밖(r3/07 이 옮김)이라 submit 대신 click
+      var v = '', b = document.querySelector('.r3pay-submit'); try { v = sessionStorage.getItem(KEY) || ''; } catch (x) {}
+      if (!/\|c$/.test(v) || !b || !/무료/.test(b.textContent) || document.querySelector('.sf-done-wait')) return;
+      var ov = document.createElement('div'), A = window.alert, mo, off = function () { ov.remove(); mo.disconnect(); window.alert = A; };
+      ov.className = 'sf-done-wait';
+      ov.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;background:#fff;overflow:auto;padding:40px 16px';
+      ov.innerHTML = '<section class="sf-done" role="status"><span class="sf-done-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h1>상담 신청을 접수하고 있어요</h1><p>잠시만 기다려 주세요.</p></section>';
+      document.body.appendChild(ov);
+      window.alert = function () { off(); return A.apply(window, arguments); };
+      mo = new MutationObserver(function () { document.querySelector('.is-err,[aria-invalid="true"],.ReactModal__Content') && off(); });
+      mo.observe(document.body, { childList: true, subtree: true, attributes: true });
+      setTimeout(off, 10000);
+    }, true);
     return;
   }
   var v = ''; try { v = sessionStorage.getItem(KEY) || ''; } catch (x) {}
@@ -45,6 +61,7 @@
   }[kind];
   var CS = { h: '상담 신청이 접수됐어요!', p: '영업일 1일 안에 담당자가 연락드려<br>온라인 미팅 일정을 정해요.', b: '신청 내역 보기' };
   if (kind !== 'order' && m && m[4]) C = CS;
+  var fast = C === CS && /[?&]order_no=(\d{12,20})/.exec(location.search); // (12/12) 상담은 영수증을 기다리지 않고 바로 카드
   // (11/4) 비회원 주문은 마이페이지가 없어요 → 주문번호·연락처로 찾는 '비회원 주문배송 조회'(로그인 화면 아래 버튼)로 안내
   var guest = !/(^|;\s*)_imweb_login_state=Y/.test(document.cookie);
   if (guest) C = { h: C.h, p: '주문번호와 주문할 때 적은 연락처로 비회원 주문 조회에서 확인할 수 있어요. 주문번호를 꼭 적어 두세요.' };
@@ -135,6 +152,7 @@
     // (12/4 사장님) 교육 상품은 '방문수령'으로 등록돼 있어 완료 화면에 결제 승인 문구 없이 '주문 완료'만 나와요 → 주문 완료를 결제 완료로 봐요
     var pickup = hasState(/^방문수령정보$/);
     if (value === 0 || kind !== 'order' || pickup) success = success || orderConfirmed;
+    if (fast && !/(취소|실패|거절|오류)/.test(host.textContent)) { success = true; no = no || fast[1]; value === null && (value = 0); }
     var waiting = /입금\s*(계좌|기한|은행|대기)|계좌\s*번호/.test(host.textContent) ||
       hasState(/^(?:(?:카드)?결제|주문|승인|구매)?(?:가|이)?(?:취소|실패|거절|오류|대기|처리중)(?:되었습니다|됐어요)?[.!]?$/);
     function showNative(now) {

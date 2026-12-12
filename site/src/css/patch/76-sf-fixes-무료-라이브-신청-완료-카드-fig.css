@@ -10,7 +10,7 @@ html body .sf-done {
   text-align:center;
   font-family:var(--sf-font);
   color:var(--sf-text);
-  animation:sfDoneIn .5s var(--sf-ease) both;
+  /* (12/12 사장님) 완료 카드는 바로 보여요 — 0.5초 서서히 나타나던 움직임을 뺐어요(늦게 뜨는 것처럼 보였음) */
 }
 html body .sf-done-ic {
   display:inline-flex;
@@ -222,16 +222,6 @@ html body .sf-done a:focus-visible {
   html body .sf-done-sub a {
     height:48px;
     font-size:15px;
-  }
-}
-@keyframes sfDoneIn {
-  0% {
-    opacity:0;
-    transform:translateY(16px);
-  }
-  to {
-    opacity:1;
-    transform:none;
   }
 }
 @keyframes sfDoneCk {
