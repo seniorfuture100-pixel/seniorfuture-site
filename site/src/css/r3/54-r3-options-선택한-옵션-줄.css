@@ -279,3 +279,6 @@ html.sf-at-buy body .sf-fab {
 }
 /* 상담 상품은 상담 후 견적: 옵션 카드의 '0원'·가격 숨김 */
 :root.sf-consult body .r3-opt__add { display:none!important; }
+
+/* (12/12 사장님) PC 구매 상자: '상품 금액' 글자 칸 위아래 16px(아임웹) 때문에 상담 신청 버튼과 너무 벌어졌어요 */
+@media (min-width:1024px) { :root body .sf-pv .opt_block.total p>span { padding-top:0!important; padding-bottom:0!important; } }

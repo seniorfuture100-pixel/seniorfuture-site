@@ -141,7 +141,10 @@ function roomLoad(idx, k, done) {
       else if ("수강기간" === sec) pt || (pt = tx);
       else if (/^(카?톡방|단톡방|소통방|오픈채팅(방)?)(주소|링크)?$/.test(sec) && !o.chat) {
         // [톡방] 오픈채팅 주소 → 나의 강의실·강의실의 '톡방 입장' 버튼
-        var ca = x.querySelector("a[href]"), cu = ca ? ca.getAttribute("href") : (/(https?:\/\/\S+)/.exec(tx) || [])[1] || "";
+        // (12/12) 글에 주소가 그대로 있으면 그 주소 먼저 — 편집기가 'https://pf.kakao' 까지만 링크로 잘라 걸어 둔 일이 있었어요
+        //   카카오 채널 주소(pf.kakao.com/_아이디)는 채널 프로필 대신 1:1 채팅(/chat)으로 바로
+        var ca = x.querySelector("a[href]"), cu = (/(https?:\/\/\S+)/.exec(tx) || [])[1] || (ca ? ca.getAttribute("href") : "");
+        cu = cu.replace(/^(https?:\/\/pf\.kakao\.com\/_\w+)\/?$/, "$1/chat");
         /^https:\/\/[^\s"'<>]+$/.test(cu) && (o.chat = cu);
       } else if (/^((카?톡방|소통방|오픈채팅(방)?))?비(밀)?번(호)?$/.test(sec) && !o.chatPw) {
         // (10/31) [톡방 비밀번호] 한 줄 → 입장 안내 팝업에 바로 보여줘요(복사 버튼)
