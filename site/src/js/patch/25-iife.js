@@ -47,8 +47,9 @@
     return;
   }
   var v = ''; try { v = sessionStorage.getItem(KEY) || ''; } catch (x) {}
-  var m = /^(live|meet|course)\|(\d+)(?:\|(\d*))?(\|c)?$/.exec(v) || /^()(\d+)$/.exec(v); // 예전 표시(시각만)는 라이브
-  var kind = m && Date.now() - +m[2] < 7200000 ? (m[1] || 'live') : 'order', pidx = kind !== 'order' && m[3] || '';
+  var m = /^(live|meet|course|order)\|(\d+)(?:\|(\d*))?(\|c)?$/.exec(v) || /^()(\d+)$/.exec(v); // 예전 표시(시각만)는 라이브
+  // (12/12 사장님) [상담] 표시(|c)가 있으면 상품 종류를 못 알아냈어도(목록에 없을 때 'order') 상담 완료 화면으로 — 전엔 '주문이 완료됐어요'로 떴어요
+  var kind = m && Date.now() - +m[2] < 7200000 ? (m[4] && m[1] === 'order' ? 'course' : m[1] || 'live') : 'order', pidx = kind !== 'order' && m[3] || '';
   var room = kind === 'order' ? '/shop_mypage/?sf=orders' : '/shop_mypage/?sf=room';
   // (10/29) 버튼은 모든 종류 같게 두 개: 홈으로 | 마이페이지(주황 → 나의 강의실 탭: 강의·라이브·모임이 모두 카드로 나와요)
   //   톡방은 상품에 [톡방]이 있을 때만 생겨서 문구에 약속하지 않아요
