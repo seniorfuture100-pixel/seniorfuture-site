@@ -58,12 +58,13 @@ html.r3pay-on body .r3pay-opts li {
   display:flex;
   justify-content:space-between;
   gap:12px;
-  color:var(--sf-text-2);
-  font:400 14px/1.5 var(--sf-font);
+  color:var(--sf-text);
+  font:400 16px/1.5 var(--sf-font); /* (12/12 사장님) 고른 옵션이 너무 작았어요: 14px 연회색 → 16px 본문색 */
+  word-break:keep-all;
 }
 html.r3pay-on body .r3pay-opts b {
   flex:none;
-  color:var(--sf-text-2);
+  color:var(--sf-text);
   font-weight:500;
 }
 html.r3pay-on body .r3pay-card__price {

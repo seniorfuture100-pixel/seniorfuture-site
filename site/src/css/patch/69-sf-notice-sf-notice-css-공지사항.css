@@ -87,6 +87,9 @@ html body [data-widget-type=newest] .writer,
 html.sf-done-on body #oms-shop-payment-complete {
   display:none!important;
 }
+/* (12/12 사장님) 완료 화면: 카드로 바꿀지 정해지기 전엔 아임웹 원본 영수증을 숨겨요(원본이 잠깐 보였다 바뀌지 않게). 판단이 안 서면 4초 뒤 원본이 보여요 */
+html:not(.sf-done-raw) body #oms-shop-payment-complete { visibility:hidden; animation:sf-done-raw 0s 4s forwards; }
+@keyframes sf-done-raw { to { visibility:visible; } }
 html body [data-widget-type=newest] .writer+.date::before,
 html.sf-pv-on body .comment_num_warp .bt-share::before {
   content:none!important;

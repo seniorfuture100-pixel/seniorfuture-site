@@ -986,7 +986,7 @@
               // (12/11 사장님) [상담] 상품: 수강 기간·강의실 대신 접수 안내 · [톡방]이 있으면 카카오 채널 문의
               n(".sf-room-meta small", li).textContent = "상담", n(".sf-badge", li).textContent = "접수 완료";
               n(".sf-room-when", li).textContent = "담당자가 연락드려 온라인 미팅 일정을 정해요";
-              n(".r3-ord__go", li).outerHTML = o.chat ? BTN("sf-room-chat is-kakao", o.chat, SFUI.KAKAO + "카카오 채널로 문의", 1) : BTN("", roomPv("/help"), "문의하기");
+              n(".r3-ord__go", li).outerHTML = o.chat ? BTN("sf-room-chat is-kakao", o.chat, SFUI.KAKAO + "카카오로 추가 문의", 1) : BTN("", roomPv("/help"), "문의하기");
               return;
             }
             if (li) {

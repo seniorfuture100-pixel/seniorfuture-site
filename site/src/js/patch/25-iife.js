@@ -25,12 +25,13 @@
         return;
       }
       // (11/6) 상품 번호도 적어 둬요 → 완료 화면이 그 상품 글의 [톡방] 주소로 '소통방 입장' 버튼을 만들어요
-      try { sessionStorage.setItem(KEY, kindNow() + '|' + Date.now() + '|' + (new URLSearchParams(location.search).get('idx') || '')); } catch (x) {}
+      // (12/12 사장님) [상담] 상품이면 '|c'도 — 완료 화면이 처음부터 상담 문구로 그려요(수강 완료 문구가 잠깐 보였다 바뀌지 않게)
+      try { sessionStorage.setItem(KEY, kindNow() + '|' + Date.now() + '|' + (new URLSearchParams(location.search).get('idx') || '') + (document.documentElement.classList.contains('sf-consult') ? '|c' : '')); } catch (x) {}
     }, true);
     return;
   }
   var v = ''; try { v = sessionStorage.getItem(KEY) || ''; } catch (x) {}
-  var m = /^(live|meet|course)\|(\d+)(?:\|(\d*))?$/.exec(v) || /^()(\d+)$/.exec(v); // 예전 표시(시각만)는 라이브
+  var m = /^(live|meet|course)\|(\d+)(?:\|(\d*))?(\|c)?$/.exec(v) || /^()(\d+)$/.exec(v); // 예전 표시(시각만)는 라이브
   var kind = m && Date.now() - +m[2] < 7200000 ? (m[1] || 'live') : 'order', pidx = kind !== 'order' && m[3] || '';
   var room = kind === 'order' ? '/shop_mypage/?sf=orders' : '/shop_mypage/?sf=room';
   // (10/29) 버튼은 모든 종류 같게 두 개: 홈으로 | 마이페이지(주황 → 나의 강의실 탭: 강의·라이브·모임이 모두 카드로 나와요)
@@ -42,6 +43,8 @@
     meet: { h: '참여 신청이 완료됐어요!', p: '마이페이지에서 일시와 모임 정보를 확인할 수 있어요.' },
     order: { h: '주문이 완료됐어요!', p: '마이페이지에서 주문 내역을 확인할 수 있어요.' }
   }[kind];
+  var CS = { h: '상담 신청이 접수됐어요!', p: '영업일 1일 안에 담당자가 연락드려<br>온라인 미팅 일정을 정해요.', b: '신청 내역 보기' };
+  if (kind !== 'order' && m && m[4]) C = CS;
   // (11/4) 비회원 주문은 마이페이지가 없어요 → 주문번호·연락처로 찾는 '비회원 주문배송 조회'(로그인 화면 아래 버튼)로 안내
   var guest = !/(^|;\s*)_imweb_login_state=Y/.test(document.cookie);
   if (guest) C = { h: C.h, p: '주문번호와 주문할 때 적은 연락처로 비회원 주문 조회에서 확인할 수 있어요. 주문번호를 꼭 적어 두세요.' };
@@ -97,20 +100,21 @@
     // (12/9) 30분 저장본 말고 지금 상품 글로 — 신청 직전에 [톡방]을 넣거나 바꿔도 바로 그 주소로 (저장 이름은 patch/07 roomInfo 와 같아요)
     try { sessionStorage.removeItem('sf_room6_' + pidx); } catch (x) {}
     SFUI.roomInfo(pidx, function (o) {
-      // (12/11 사장님) [상담] 상품: 강의실 안내 대신 담당자 연락 안내 · 버튼은 '신청 내역 보기' · [톡방]은 '카카오 채널로 문의'
+      // (12/11 사장님) [상담] 상품: 강의실 안내 대신 담당자 연락 안내 · 버튼은 '신청 내역 보기' · [톡방]은 '카카오로 추가 문의'(12/12)
       var cs = o && o.consult;
       if (cs && c && !guest) {
-        c.querySelector('#sf-done-h').textContent = '상담 신청이 접수됐어요!';
-        c.querySelector('#sf-done-h + p').innerHTML = '영업일 1일 안에 담당자가 연락드려<br>온라인 미팅 일정을 정해요.';
-        c.querySelector('.sf-done-main').textContent = '신청 내역 보기';
+        c.querySelector('#sf-done-h').textContent = CS.h;
+        c.querySelector('#sf-done-h + p').innerHTML = CS.p;
+        c.querySelector('.sf-done-main').textContent = CS.b;
       }
       // (11/6 사장님) 라이브는 [톡방]이 아직 없어도 버튼을 보여요 — 그동안은 예시로 시니어퓨처 카카오톡 채널. 상품에 [톡방]을 넣으면 그 주소로 바뀌어요
       if (!/^https?:\/\//.test(o && o.chat || '')) o = kind === 'live' ? { chat: 'https://pf.kakao.com/_ZYaLG' } : null;
       if (!o || !c || c.querySelector('.sf-done-chat')) return;
       var btns = c.querySelector('.sf-done-btns'), a = document.createElement('a');
       a.className = 'sf-done-chat'; a.href = o.chat; a.target = '_blank'; a.rel = 'noopener';
-      a.innerHTML = KK + (cs ? '카카오 채널로 문의' : '소통방 입장');
+      a.innerHTML = KK + (cs ? '카카오로 추가 문의' : '소통방 입장');
       btns.parentNode.insertBefore(a, btns);
+      cs && a.insertAdjacentHTML('beforebegin', '<p class="sf-done-pw">궁금한 점은 카카오로 추가 문의를 남길 수 있어요.</p>');
       o.chatPw && a.insertAdjacentHTML('beforebegin', '<p class="sf-done-pw">입장 비밀번호 <b>' + esc(o.chatPw) + '</b></p>');
       if (!guest && !cs) {
         c.querySelector('#sf-done-h').textContent = '신청이 완료되었습니다!';
@@ -133,9 +137,10 @@
     if (value === 0 || kind !== 'order' || pickup) success = success || orderConfirmed;
     var waiting = /입금\s*(계좌|기한|은행|대기)|계좌\s*번호/.test(host.textContent) ||
       hasState(/^(?:(?:카드)?결제|주문|승인|구매)?(?:가|이)?(?:취소|실패|거절|오류|대기|처리중)(?:되었습니다|됐어요)?[.!]?$/);
-    function showNative() {
+    function showNative(now) {
       if (c) { c.remove(); c = null; shown = ''; }
       document.documentElement.classList.remove('sf-done-on');
+      now && document.documentElement.classList.add('sf-done-raw'); // (12/12) 입금 안내·배송 주문은 원본을 바로(나머지는 CSS 가 4초 뒤 보여요)
     }
     var validNo = /^\d{12,20}$/.test(no);
     // (12/8 사장님) 네이버페이 주문엔 주문서 '추천인 코드' 칸이 저장 안 돼요 → 완료 화면에서 주문·상품·추천인을 장부 설문(시트)에 한 줄씩(주문당 한 번)
@@ -151,7 +156,7 @@
       link.textContent = kind === 'order' ? '결제 내역 보기' : '나의 강의실';
       nativeNext.appendChild(link); host.parentNode.insertBefore(nativeNext, host.nextSibling);
     } else if (!needsNext && nativeNext) { nativeNext.remove(); nativeNext = null; }
-    if (!success || waiting || !validNo || value === null) return showNative();
+    if (!success || waiting || !validNo || value === null) return showNative(waiting);
     if (recorded !== no) {
       recorded = no;
       try { sessionStorage.setItem('sf-last-order', no + '|' + Date.now()); } catch (x) {}
@@ -167,7 +172,7 @@
     }
     // 실물 주문의 배송 정보는 아임웹 영수증에 그대로 표시한다.
     //   방문수령(교육 상품 설정)은 주소가 필요 없어 카드로 바꿔요
-    if (hasState(/^(배송지|배송지정보|배송정보|배송주소|받는분)$/)) return showNative();
+    if (hasState(/^(배송지|배송지정보|배송정보|배송주소|받는분)$/)) return showNative(1);
     // (10/30) 0원은 '무료' — 단, 쿠폰·적립금으로 0원이 된 유료 주문은 '0원'(주문서 r3/07 이 적어 둔 값)
     /^(0\s*원|무료)$/.test(amt) && (amt = paid0 === '0' ? '0원' : '무료');
     var rows = [['주문번호', no], ['결제 금액', amt + (how && !/^무료/.test(how) ? ' · ' + how : '')]].filter(function (r) { return r[1]; });
