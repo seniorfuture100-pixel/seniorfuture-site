@@ -29,12 +29,13 @@
       // (12/12 사장님) [상담] 상품이면 '|c'도 — 완료 화면이 처음부터 상담 문구로 그려요(수강 완료 문구가 잠깐 보였다 바뀌지 않게)
       try { sessionStorage.setItem(KEY, kindNow() + '|' + Date.now() + '|' + (new URLSearchParams(location.search).get('idx') || '') + (document.documentElement.classList.contains('sf-consult') ? '|c' : '')); } catch (x) {}
     }, true);
-    // (12/12 사장님) 상담 신청: 주문서에서 신청을 누르면 아임웹이 접수하는 몇 초 동안 주문서가 그대로 보였어요 → 바로 완료 화면과 똑같은 카드(주문번호 칸·카카오·버튼까지)로 덮어요 — 완료 화면이 열려도 바뀌는 게 주문번호뿐
+    // (12/12 사장님) 무료 신청(상담·라이브·교육·모임): 주문서에서 신청을 누르면 아임웹이 접수하는 몇 초 동안 주문서가 그대로 보였어요 → 바로 완료 화면과 똑같은 카드(주문번호 칸·카카오·버튼까지)로 덮어요 — 완료 화면이 열려도 바뀌는 게 주문번호뿐
     //   알림창·입력 오류·창이 뜨거나 10초가 지나면 걷어요(주문서로 돌아가 고칠 수 있게)
     if (p === '/shop_payment') document.addEventListener('click', function (e) {
       if (!e.target.closest || !e.target.closest('.r3pay-submit,.r3pay-mbtn')) return; // 신청 버튼은 폼 밖(r3/07 이 옮김)이라 submit 대신 click
-      var v = '', b = document.querySelector('.r3pay-submit'); try { v = sessionStorage.getItem(KEY) || ''; } catch (x) {}
-      if (!/\|c$/.test(v) || !b || !/무료/.test(b.textContent) || document.querySelector('.sf-done-wait')) return;
+      var b = document.querySelector('.r3pay-submit'), t = document.querySelector('.r3pay-tile[aria-checked="true"]');
+      try { sessionStorage.setItem('sf-pay-dep', t && /입금|가상계좌/.test(t.textContent) ? '1' : ''); sessionStorage.setItem('sf-pay-amt', b && (b.textContent.match(/[\d,]+원/) || [''])[0] + (t ? ' · ' + t.textContent.trim() : '')); } catch (x) {} // 입금 안내가 필요한 주문은 완료 화면이 영수증을 기다려요
+      if (kind === 'order' || !b || !/무료/.test(b.textContent) || document.querySelector('.sf-done-wait')) return;
       var ov = document.createElement('div'), A = window.alert, mo, off = function () { ov.remove(); mo.disconnect(); window.alert = A; document.documentElement.classList.remove('sf-done-on'); };
       ov.className = 'sf-done-wait';
       ov.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#fff;padding:40px 16px';
@@ -61,7 +62,8 @@
     order: { h: '주문이 완료됐어요!', p: '마이페이지에서 주문 내역을 확인할 수 있어요.' }
   }[kind];
   if (kind !== 'order' && m && m[4]) C = CS;
-  var fast = C === CS && /[?&]order_no=(\d{12,20})/.exec(location.search); // (12/12) 상담은 영수증을 기다리지 않고 바로 카드
+  var dep = '', P = ''; try { dep = sessionStorage.getItem('sf-pay-dep'); P = sessionStorage.getItem('sf-pay-amt'); sessionStorage.removeItem('sf-pay-amt'); sessionStorage.removeItem('sf-pay-dep'); } catch (x) {} // 한 번 쓰고 지워요(다른 결제 방식의 다음 주문에 옛 금액이 안 보이게)
+  var fast = kind !== 'order' && !dep && /[?&]order_no=(\d{12,20})/.exec(location.search); // (12/12 사장님) 영수증을 기다리지 않고 바로 카드 — 입금 주문·쇼핑 주문만 원래대로
   // (11/4) 비회원 주문은 마이페이지가 없어요 → 주문번호·연락처로 찾는 '비회원 주문배송 조회'(로그인 화면 아래 버튼)로 안내
   var guest = !/(^|;\s*)_imweb_login_state=Y/.test(document.cookie);
   if (guest) C = { h: C.h, p: '주문번호와 주문할 때 적은 연락처로 비회원 주문 조회에서 확인할 수 있어요. 주문번호를 꼭 적어 두세요.' };
@@ -114,8 +116,7 @@
   var KK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.2 4.6 6.6l-.9 3.5c-.1.4.3.7.7.5l4.1-2.7c.5.1 1 .1 1.5.1 5.5 0 10-3.6 10-8s-4.5-8-10-8z"/></svg>';
   var chat = function () {
     if (!pidx || !SFUI.roomInfo) return;
-    // (12/9) 30분 저장본 말고 지금 상품 글로 — 신청 직전에 [톡방]을 넣거나 바꿔도 바로 그 주소로 (저장 이름은 patch/07 roomInfo 와 같아요)
-    try { !m[4] && sessionStorage.removeItem('sf_room6_' + pidx); } catch (x) {}
+    // (12/12) 저장본으로 바로 그리고(늦게 바뀌지 않게), 뒤에서 상품 글을 다시 읽어 [톡방]이 바뀌었으면 sf:roominfo 로 다시 그려요(12/9 신청 직전 수정도 반영)
     SFUI.roomInfo(pidx, function (o) {
       // (12/11 사장님) [상담] 상품: 강의실 안내 대신 담당자 연락 안내 · 버튼은 '신청 내역 보기' · [톡방]은 '카카오로 추가 문의'(12/12)
       var cs = o && o.consult;
@@ -137,8 +138,9 @@
         c.querySelector('#sf-done-h').textContent = '신청이 완료되었습니다!';
         c.querySelector('#sf-done-h + p').innerHTML = '강의 안내는 톡방에서 제공드릴 예정이니<br>마감 전 꼭 바로 입장해주세요!';
       }
-    });
+    }, 1);
   };
+  document.addEventListener('sf:roominfo', function () { c && chat(); });
   var draw = function () {
     var host = document.getElementById('oms-shop-payment-complete');
     if (!host) return;
@@ -152,7 +154,7 @@
     // (12/4 사장님) 교육 상품은 '방문수령'으로 등록돼 있어 완료 화면에 결제 승인 문구 없이 '주문 완료'만 나와요 → 주문 완료를 결제 완료로 봐요
     var pickup = hasState(/^방문수령정보$/);
     if (value === 0 || kind !== 'order' || pickup) success = success || orderConfirmed;
-    if (fast && !/(취소|실패|거절|오류)/.test(host.textContent)) { success = true; no = no || fast[1]; value === null && (value = 0); }
+    if (fast && !/(취소|실패|거절|오류)/.test(host.textContent)) { success = true; no = no || fast[1]; value === null && paid0 === '1' && (value = 0, amt = '0원'); }
     var waiting = /입금\s*(계좌|기한|은행|대기)|계좌\s*번호/.test(host.textContent) ||
       hasState(/^(?:(?:카드)?결제|주문|승인|구매)?(?:가|이)?(?:취소|실패|거절|오류|대기|처리중)(?:되었습니다|됐어요)?[.!]?$/);
     function showNative(now) {
@@ -174,8 +176,8 @@
       link.textContent = kind === 'order' ? '결제 내역 보기' : '나의 강의실';
       nativeNext.appendChild(link); host.parentNode.insertBefore(nativeNext, host.nextSibling);
     } else if (!needsNext && nativeNext) { nativeNext.remove(); nativeNext = null; }
-    if (!success || waiting || !validNo || value === null) return showNative(waiting);
-    if (recorded !== no) {
+    if (!success || waiting || !validNo || value === null && !fast) return showNative(waiting);
+    if (recorded !== no && value !== null) { // 유료는 영수증의 금액이 온 뒤에 기록
       recorded = no;
       try { sessionStorage.setItem('sf-last-order', no + '|' + Date.now()); } catch (x) {}
       // patch 묶음 뒤에 초기화되는 추적기가 준비된 뒤, 표시된 거래 한 건만 기록한다.
@@ -193,7 +195,7 @@
     if (hasState(/^(배송지|배송지정보|배송정보|배송주소|받는분)$/)) return showNative(1);
     // (10/30) 0원은 '무료' — 단, 쿠폰·적립금으로 0원이 된 유료 주문은 '0원'(주문서 r3/07 이 적어 둔 값)
     /^(0\s*원|무료)$/.test(amt) && (amt = paid0 === '0' ? '0원' : '무료');
-    var rows = [['주문번호', no], ['결제 금액', amt + (how && !/^무료/.test(how) ? ' · ' + how : '')]].filter(function (r) { return r[1]; });
+    var rows = [['주문번호', no], ['결제 금액', fast && value !== 0 && P || (amt || ' ') + (how && !/^무료/.test(how) ? ' · ' + how : '')]].filter(function (r) { return r[1]; });
     var signature = JSON.stringify(rows);
     if (!c || !c.isConnected) { make(host); shown = ''; }
     if (shown !== signature) { shown = signature; rowsTo(rows); }
