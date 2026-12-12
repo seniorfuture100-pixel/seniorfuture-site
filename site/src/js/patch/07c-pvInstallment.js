@@ -2,10 +2,12 @@
 //   이 줄은 아임웹 부품(fo-shopping-lowest-price-calculator)의 shadowRoot 안이라 사이트 CSS 가 닿지 않아요 → 그 안에 <style id=sf-inst> 하나를 넣어요.
 //   1) 글꼴만 사이트 글꼴로(크기 20px·13px, 색은 아임웹 그대로). (i) 아이콘은 연한 회색.
 //   2) 아임웹이 금액을 받아 오는 2~3초 동안 회색 막대가 깜빡여요 → 막대는 숨기고, 지난번에 본 금액(같은 상품·같은 판매가일 때만)을 바로 보여 줘요.
-//      처음 보는 상품은 금액이 올 때까지 빈 줄이에요. 금액 계산과 (i) 안내 창은 아임웹 그대로예요.
+//      처음 보는 상품은 아임웹 계산식으로 먼저 그려요(12/11). 아임웹 금액이 오면 그 금액으로 바꿔요. (i) 안내 창은 아임웹 그대로예요.
 SFUI.register('pvInstallment', function () {
   if (!document.body.classList.contains('shop_view')) return;
   var idx = (/[?&]idx=(\d+)/.exec(location.search) || [])[1], KEY = 'sf_inst', off = false;
+  // 금액표 {상품번호:[판매가, 월 금액]} — 손님이 처음 볼 때 아임웹이 보여 준 금액(웰컴 쿠폰은 상품마다 달라 계산으로는 못 맞춰요). 다시 만들기: node tools/site/inst-table.js
+  var TBL = {"29":[50000,4000],"30":[50000,4000],"31":[50000,4000],"32":[50000,4000],"33":[50000,4000],"34":[50000,4000],"35":[149000,12300],"36":[50000,4000],"37":[60000,4900],"38":[30000,2400],"39":[50000,4000],"40":[50000,4000],"41":[30000,2400],"42":[30000,2400],"43":[30000,2400],"44":[30000,2400],"45":[30000,2400],"46":[30000,2400],"48":[50000,4000],"49":[30000,2400],"50":[30000,2400],"52":[400000,33200],"53":[400000,33200],"54":[690000,57400],"55":[50000,4000],"56":[50000,4000],"58":[10000,800],"59":[20000,1600],"60":[50000,4000],"61":[100000,8200],"82":[150000,12400],"114":[25900,2100],"115":[990000,82500],"118":[1490000,124000],"119":[690000,57400],"122":[2490000,207400]};
   // 부품이 자기 글꼴(:host)을 정해 둬서 inherit 로는 안 바뀌어요 → 바로 위 판매가 줄의 글꼴(Pretendard) 이름을 그대로 넣어요. body 는 아임웹 기본 글꼴이라 안 돼요
   var CSS = '*{font-family:' + getComputedStyle(document.querySelector('.goods_form .real_price') || document.body).fontFamily + '!important}' +
     'strong~div button{color:#9ca3af!important}' + // (i) 아이콘만 — 비회원의 '내 예상 최저가' 버튼(빨강)은 그대로
@@ -13,7 +15,9 @@ SFUI.register('pvInstallment', function () {
     ':host([data-sf-inst="wait"])>div:not(#sf-inst-ph){display:none!important}' + // 회색 막대(불러오는 중)
     '#sf-inst-ph{display:flex;align-items:center;gap:4px;min-height:20px}' +
     '#sf-inst-ph strong{font-size:20px;line-height:20px;font-weight:400;color:#fe5356}' +
+    '@media (max-width:767px){#sf-inst-ph strong{font-size:18px;line-height:18px}}' + // (12/12) 아임웹은 휴대폰에서 1.2em(18px) — 20px 로 그렸다 줄어드는 일 없게
     '#sf-inst-ph span{font-size:13px;line-height:20px;color:#717680;white-space:nowrap}';
+  var SKEY = 'sf_inst_s' + (innerWidth < 768 ? 'm' : 'p'); // 아임웹 금액 글자 스타일(관리자 PC·모바일 크기 설정)을 그대로 적어 두고 다음에 똑같이 그려요
   function price() { return ((document.querySelector('.goods_form .real_price') || {}).textContent || '').replace(/[^\d]/g, ''); }
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (x) { return {}; } }
   function sync(host, root) {
@@ -24,17 +28,24 @@ SFUI.register('pvInstallment', function () {
       ph && ph.parentNode.removeChild(ph);
       var sp = st.nextElementSibling, o = load(), v = st.getAttribute('data-sf-o') || st.textContent;
       if (idx && (o[idx] || [])[1] !== v) { o[idx] = [ price(), v, sp ? sp.textContent : '' ]; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (x) {} }
+      try { localStorage.setItem(SKEY, st.getAttribute('style') || ''); } catch (x) {}
       opt(root);
       return;
     }
     if (off) return;
     host.setAttribute('data-sf-inst', 'wait');
     if (ph) return;
-    var c = idx && load()[idx], a, b;
+    var o = load(), c = idx && o[idx], p = price(), t = idx && TBL[idx], a, b;
+    // (12/11 사장님) 처음 보는 상품도 판매가와 함께 바로: ① 이 기기에서 본 금액 ② 금액표(판매가가 같을 때) ③ 아임웹 계산식(판매가 ÷ 개월, 100원 아래 버림). 아임웹 금액이 오면 그걸로 바꿔요
+    if (!(c && c[0] === p) && +p) {
+      var lb = (Object.keys(o).map(function (k) { return o[k][2]; }).filter(Boolean)[0]) || '12개월 할부가', mo = +((/(\d+)\s*개월/.exec(lb) || [])[1]) || 12;
+      c = [p, '월 ' + (t && t[0] === +p ? t[1] : Math.floor(p / mo / 100) * 100).toLocaleString('ko-KR') + '원', lb];
+    }
     ph = document.createElement('div');
     ph.id = 'sf-inst-ph';
-    if (c && c[0] && c[0] === price()) { // 판매가가 바뀌었으면 옛 금액을 보여 주지 않아요
+    if (c && c[0] && c[0] === p) { // 판매가가 바뀌었으면 옛 금액을 보여 주지 않아요
       a = document.createElement('strong'); a.setAttribute('data-sf', ''); a.textContent = c[1];
+      try { a.style.cssText = localStorage.getItem(SKEY) || ''; } catch (x) {}
       b = document.createElement('span'); b.textContent = c[2];
       ph.appendChild(a); ph.appendChild(b);
     }
@@ -77,9 +88,9 @@ SFUI.register('pvInstallment', function () {
       var form = document.querySelector('.goods_form_wrap, .goods_form');
       form && new MutationObserver(function () { opt(root); }).observe(form, { childList: true, subtree: true, characterData: true });
     }
-    // shortcut: 금액이 끝내 안 오면(아임웹 오류) 8초 뒤 숨김을 풀어 아임웹 화면 그대로 둬요
-    setTimeout(function () { if (!root.querySelector('strong:not([data-sf])')) { off = true; host.removeAttribute('data-sf-inst'); var p = root.getElementById('sf-inst-ph'); p && p.parentNode.removeChild(p); } }, 8000);
+    // shortcut: 금액이 끝내 안 오면(아임웹 오류) 20초 뒤(느린 망에서 미리 그린 금액→회색 막대로 바뀌지 않게, 12/12) 숨김을 풀어 아임웹 화면 그대로 둬요
+    setTimeout(function () { if (!root.querySelector('strong:not([data-sf])')) { off = true; host.removeAttribute('data-sf-inst'); var p = root.getElementById('sf-inst-ph'); p && p.parentNode.removeChild(p); } }, 20000);
     return true;
   }
-  var n = 0, t = setInterval(function () { if (put() || ++n > 100) clearInterval(t); }, 100); // 부품이 늦게 붙어요(최대 10초). 표시를 안 켠 상품은 그냥 끝나요
+  var n = 0, t = !put() && setInterval(function () { if (put() || ++n > 100) clearInterval(t); }, 100); // 부품이 늦게 붙어요(최대 10초). 표시를 안 켠 상품은 그냥 끝나요
 });

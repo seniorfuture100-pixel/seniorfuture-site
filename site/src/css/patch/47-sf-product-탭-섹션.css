@@ -327,3 +327,7 @@ html:root body .sf-pv-tcard .sf-pv-tbody a:not(#sf-x)::after {
     font-size:15px;
   }
 }
+/* (12/12 사장님) 월 할부 줄(아임웹 부품)은 처음에 컴퓨터 기본 글꼴로 그렸다가 바뀌어요 → 부품 안 * 규칙이 쓰는 사이트 글꼴 변수(imweb Sans)를 이 부품만 Pretendard 로 */
+fo-shopping-lowest-price-calculator {
+  --unit-style--font-family:"Pretendard Variable",Pretendard,sans-serif;
+}
