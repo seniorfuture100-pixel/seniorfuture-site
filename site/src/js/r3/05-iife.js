@@ -299,6 +299,11 @@
     $$('#prod_options .option_box', form).forEach(function (x) {
       var h = x.querySelector('.option_title'), i = x.querySelector('input'), m = h && /\s*[(（]\s*(예\s*[:：][^)）]*)[)）]/.exec(h.textContent);
       i && /필수입력|입력해\s*주세요|^$/.test(i.placeholder) && (i.placeholder = m ? m[1].trim() : '자유롭게 적어 주세요');
+      // (12/13 사장님) '추가 문의'·'(선택)' 칸은 비워도 돼요 — 아임웹은 글쓰기 옵션을 늘 필수로 묶어서(관리자에서 못 끔), 비우면 신청 때 '없음'으로 넘겨요(아래 ④)
+      if (i && h && /[(（]\s*선택\s*[)）]|추가\s*문의/.test(h.textContent)) {
+        i.classList.add('sf-opt-in'); i.placeholder = '없으면 비워 두세요';
+        /선택/.test(h.textContent) || [].some.call(h.childNodes, function (d) { return d.nodeType === 3 && d.nodeValue.trim() && (d.nodeValue = d.nodeValue.trim() + ' (선택) '); });
+      }
       m && [].forEach.call(h.childNodes, function (d) { d.nodeType === 3 && (d.nodeValue = d.nodeValue.replace(m[0], '')); });
       // 솔루션을 바꾸면 아임웹이 칸을 새로 그리며 적은 글을 지워요 → 적어 둔 글을 다시 채워요(아임웹에는 신청 때 알려요)
       var k = i && /_require_input_(\w+)/.exec(i.className);
@@ -437,7 +442,7 @@
     // ④ (12/13 사장님) 글쓰기 칸 상품(상담): 신청을 누르면 고르기·빈 칸을 확인하고, 글 칸 값을 아임웹에 다시 알린 뒤(onchange) 기억해 둔 마지막 옵션을 넘겨요
     //    → 아임웹이 '고른 옵션 + 적은 글'로 줄을 만들면 신청을 이어서 눌러요. 9초 안에 안 되면 버튼만 되돌려요
     //    (앞 옵션은 다시 고르지 않아요: 아임웹은 앞 옵션을 다시 고르면 그 뒤에 적어 둔 글을 지워요)
-    var empty = function () { return $$(IN).filter(function (i) { return !i.value.trim(); })[0]; };
+    var empty = function () { return $$(IN).filter(function (i) { return !i.value.trim() && !i.classList.contains('sf-opt-in'); })[0]; };
     document.addEventListener('click', function (e) {
       var bt = e.target.closest && e.target.closest('._btn_buy'), f = document.querySelector('.goods_form_wrap, [data-r3-goods]');
       if (!bt || !f || !f.querySelector(IN) || f.querySelector('._selected_require_option')) return;
@@ -451,7 +456,7 @@
       if (!a) return;
       var t0 = Date.now(), tx = bt.textContent, end = function () { rp = 0; bt.textContent = tx; };
       rp = 1; bt.textContent = '신청 준비 중…';
-      $$(IN, f).forEach(function (i) { i.dispatchEvent(new Event('change')); });
+      $$(IN, f).forEach(function (i) { i.value.trim() || (i.value = '없음'); i.dispatchEvent(new Event('change')); });
       a.click();
       (function go() {
         if (f.querySelector('._selected_require_option')) return void (end(), bt.click());

@@ -275,7 +275,8 @@ html.sf-at-buy body .sf-fab {
   font:700 16px/1.4 var(--sf-font);
 }
 :root.sf-cs-err body .goods_select div:has(> .option_box > input.form-control)::before { content:'빈 칸을 채워 주세요'; color:#e5484d; }
-:root.sf-cs-err body .goods_select .option_box > input._requireInputOption:placeholder-shown { box-shadow:inset 0 0 0 1.5px #e5484d!important; }
+:root.sf-cs-err body .goods_select .option_box > input._requireInputOption:not(.sf-opt-in):placeholder-shown { box-shadow:inset 0 0 0 1.5px #e5484d!important; }
+:root body .option_box:has(> .sf-opt-in) .option_require { display:none; }
 :root body .sf-cs-note { margin:0 0 16px; color:var(--sf-text); font:500 14px/1.5 var(--sf-font); }
 /* 상담 상품은 상담 후 견적: 옵션 카드의 '0원'·가격 숨김 */
 :root.sf-consult body .r3-opt__add { display:none!important; }
