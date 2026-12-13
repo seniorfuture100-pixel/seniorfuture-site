@@ -230,7 +230,6 @@ html.sf-at-buy body .sf-fab {
   }
 }
 /* (12/11 사장님) 입력형 옵션(글쓰기 칸): 아임웹 제목을 보이고 칸은 가로 가득 */
-/*   순서는 아임웹 그대로(글쓰기 칸 위): 휴대폰은 칸을 먼저 채우고 서비스를 고르면 그 줄에 적은 내용이 담겨요 */
 :root body .goods_select .option_box_wrap:has(> .option_box > input.form-control) {
   padding:0!important;
   border:0!important;
@@ -262,21 +261,22 @@ html.sf-at-buy body .sf-fab {
   font:500 15px/1.4 var(--sf-font)!important;
   text-align:left!important;
 }
-/*   칸을 비운 채 서비스를 누르면 아임웹이 '잘못된 접근입니다'를 띄우거나(PC) 아무 안내가 없어요(휴대폰) → 다 채우기 전엔 카드를 못 누르게, 위에 순서 안내 */
+/*   (12/13 사장님) 고르기 먼저·글쓰기 나중: 글 칸은 옵션 아래로(순서만 바꿈), 마지막 옵션을 고르거나 신청을 누르면 펼쳐요(r3/05).
+     아임웹에는 신청 때 순서대로 넘겨서 '잘못된 접근'이 안 나요. 하나뿐인 첫 옵션(상담 서비스)은 저절로 골라 두고 숨겨요 */
+:root body #prod_options > .row:has(._requireInputOption) { display:flex; flex-direction:column; }
+:root body #prod_options > .row > div:has(._requireInputOption) { order:1; } /* 휴대폰은 칸을 한 겹 더 감싸요(option_box_wrap) */
+:root:not(.sf-cs-open) body .goods_select div:has(> .option_box > input.form-control),
+:root body .goods_select:has(._requireInputOption) div:has(> .r3-opt[data-step] > button.r3-opt__card:only-of-type) { display:none!important; }
 :root body .goods_select div:has(> .option_box > input.form-control)::before {
-  content:'아래 칸을 먼저 채운 뒤 서비스를 골라 주세요';
+  content:'상담 준비를 위해 알려 주세요';
   display:block;
   margin:0 0 12px;
-  color:var(--sf-primary);
-  font:600 14px/1.4 var(--sf-font);
+  color:var(--sf-text);
+  font:700 16px/1.4 var(--sf-font);
 }
-:root body .goods_select div:has(> .option_box > input.form-control):not(:has(input:placeholder-shown))::before {
-  content:'이제 서비스를 골라 주세요';
-}
-:root body .goods_select:has(.option_box > input.form-control:placeholder-shown) .r3-opt__card {
-  opacity:.45;
-  pointer-events:none;
-}
+:root.sf-cs-err body .goods_select div:has(> .option_box > input.form-control)::before { content:'빈 칸을 채워 주세요'; color:#e5484d; }
+:root.sf-cs-err body .goods_select .option_box > input._requireInputOption:placeholder-shown { box-shadow:inset 0 0 0 1.5px #e5484d!important; }
+:root body .sf-cs-note { margin:0 0 16px; color:var(--sf-text); font:500 14px/1.5 var(--sf-font); }
 /* 상담 상품은 상담 후 견적: 옵션 카드의 '0원'·가격 숨김 */
 :root.sf-consult body .r3-opt__add { display:none!important; }
 

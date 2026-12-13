@@ -79,7 +79,8 @@ if (fs.existsSync(cssf)) {
 // Mobile collaboration choices and review controls add about 0.1 KiB, crossing the rounded CSS limit.
 // (12/10) 상품 옵션 다듬기(월 할부 옵션 합계·말풍선 위치·필수 옵션 안내·1:1 문의 겹침) Brotli 약 0.6 KiB 증가 → 151KB.
 // (12/12 사장님) 상담 신청: 누르자마자 완료 화면과 똑같은 카드(주문번호 칸·카카오·버튼) — 수십 바이트 넘쳐 152KB.
-const BUDGET = { 'dist/sf.min.js': 152, 'dist/sf.min.css': 63 };
+// (12/13 사장님) 상담 신청 칸 '고르기 먼저·글쓰기 나중'(신청 때 아임웹 옵션 순서대로 넘기기) CSS 0.13 KiB·JS 0.5 KiB 증가 → 64KB · 153KB.
+const BUDGET = { 'dist/sf.min.js': 153, 'dist/sf.min.css': 64 };
 Object.keys(BUDGET).forEach(f => {
   const p = path.join(root, f); if (!fs.existsSync(p)) return;
   const kb = Math.round(require('zlib').brotliCompressSync(fs.readFileSync(p)).length / 1024);

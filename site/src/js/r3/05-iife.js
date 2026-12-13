@@ -21,7 +21,7 @@
   function soldOut(t) { return /품절|마감|sold\s*out/i.test(t); }
 
   function enhance(form) {
-    var groups = [];
+    var groups = [], inp = !!form.querySelector('#prod_options ._requireInputOption');
     // ① 아임웹 드롭다운형 옵션
     // 실제 구조(2026-10): .goods_select ._form_select_wrap > a.dropdown-toggle + .dropdown-menu > .dropdown-item > a._requireOption
     //   항목 안: span(이름) + strong(그 옵션의 최종 가격 "300,000원")
@@ -38,7 +38,11 @@
       // 그룹 이름은 옵션 제목(.option_title)에서 — 앞 단계를 고르면 아임웹이 드롭다운 글자를 고른 값으로 바꿔서, 그걸 쓰면 제목이 '온라인 라이브'처럼 바뀌어요
       var ot = tg.parentElement.previousElementSibling;
       while (ot && ot.classList.contains('r3-opt')) ot = ot.previousElementSibling;
-      var title = ot && ot.classList.contains('option_title') ? clean(ot.textContent).replace(/\s*\*\s*$/, '') : '';
+      var title = ot && ot.classList.contains('option_title') ? clean(ot.textContent).replace(/\s*\*\s*$/, '') : '', code = (/_form_select_wrap_(\w+)/.exec(tg.parentElement.className) || [])[1];
+      // (12/13) 휴대폰 옵션 창은 그룹 제목 없이 드롭다운 글자가 제목인데, 고르면 그 글자가 고른 값으로 바뀌어요(그래서 고른 카드가 체크 안 됐어요)
+      //   → 처음(안 고른 때) 글자를 옵션 번호로 기억해 제목으로 써요
+      code && (LB[code] = LB[code] || title || clean(tg.textContent).replace(/\s*[(（]\s*(필수|선택)\s*[)）]\s*$/, ''));
+      title = title || LB[code] || '';
       // 필수 여부: 옵션 제목 끝 '*' 또는 필수 항목 표시. 안내만 들어 있는 뒤 단계도 필수예요
       var req = !!menu.querySelector('._requireOption') || /\*\s*$/.test(ot ? clean(ot.textContent) : '') || (!items.length && !!all.length);
       if (items.length || all.length) groups.push({ label: title ? title + (req ? '' : ' (선택)') : clean(tg.textContent) || '옵션 선택', req: req, wait: !items.length && all.length ? clean(all[0].textContent) : '', box: tg.parentElement, items: items.map(function (a) {
@@ -66,7 +70,7 @@
       g.req && wrap.setAttribute('data-req', ''); // (10/30) 필수 그룹이 없는 상품(선택 옵션만)은 기본 상품 줄을 보여 줘요(mark)
       var opt = /\(\s*선택\s*\)\s*$/.test(g.label);
       var head = /^(옵션\s*)?선택$/.test(lb) || !lb ? '수강 옵션 선택' : lb;
-      wrap.innerHTML = '<p class="r3-opt__h">' + txt(head) + '<small>' + (g.step ? '하나 골라요' : opt ? '필요하면 추가로 골라요' : '여러 개 고를 수 있어요') + '</small></p>' +
+      wrap.innerHTML = '<p class="r3-opt__h">' + txt(head) + '<small>' + (g.step || inp ? '하나 골라요' : opt ? '필요하면 추가로 골라요' : '여러 개 고를 수 있어요') + '</small></p>' +
         (g.wait ? '<p class="r3-opt__wait">' + txt(g.wait.replace(/선택해\s*주세요\.?/, '먼저 골라 주세요')) + '</p>' : '') +
         g.items.map(function (it, i) {
           var p = parse(it.t), so = soldOut(it.t) || it.el.disabled || /disabled|soldout/.test((it.el.parentElement && it.el.parentElement.className) || '');
@@ -99,6 +103,14 @@
           $$('.r3-opt__card', wrap).forEach(function (c) { c.classList.toggle('is-on', c === b); c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
           if (it.el.closest('[data-sf-pre]')) { pending = { lb: wrap.getAttribute('data-lb'), name: name }; return; }
           later(function () { g.pick(it); }); return;
+        }
+        // (12/13 사장님) 글쓰기 칸이 있는 상품(상담): 고르기 먼저·글쓰기 나중. 아임웹은 마지막 옵션을 고르는 순간 적힌 글을 줄에 담고 칸을 비워요(빈 칸이면 '잘못된 접근')
+        //   → 여기선 기억(카드 체크)만 하고 글 칸을 펼쳐요. 아임웹에는 신청을 누를 때 처음부터 순서대로 넘겨요(아래 ④)
+        if (inp) {
+          defer = { lb: wrap.getAttribute('data-lb'), name: name }; mark(form);
+          var i0 = !root.classList.contains('sf-cs-open') && form.querySelector('#prod_options ._requireInputOption');
+          root.classList.add('sf-cs-open');
+          return void (i0 && setTimeout(function () { i0.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60));
         }
         var row = findRow(form, name, wrap.getAttribute('data-lb'));
         // 이미 고른 카드를 다시 누르면 체크 해제 = 그 줄의 삭제(×) 버튼을 대신 눌러요
@@ -247,6 +259,7 @@
       // 다시 고르는 동안엔 앞 단계 체크도 직전 값 그대로(깜빡이지 않게)
       var sv = st[lb] || (Date.now() < keepUntil && keepSt && keepSt[lb]) || '';
       var on = w && w.hasAttribute('data-step') ? !!sv && optEq(sv, nm)
+        : defer && defer.lb === lb ? defer.name === nm
         : names.some(function (t) { return same(t, nm, lb, st); });
       b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
@@ -273,7 +286,25 @@
   }
 
   // 아임웹은 옵션을 고를 때마다 옵션 영역을 새로 그려요 → 카드가 사라지면 다시 만들고, 남아 있으면 표시만 고쳐요
-  var busy = false, timer = 0, pending = null;
+  var busy = false, timer = 0, pending = null, defer = null, rp = 0, autoAt = 0, vals = {}, LB = {}, IN = '#prod_options ._requireInputOption';
+  // (12/13 사장님) 글쓰기 칸 상품: 하나뿐인 첫 옵션(상담 서비스)은 저절로 골라 두고(CSS 가 숨김) 위에 한 줄로 · 칸 제목의 '(예: …)'는 칸 안 안내 글로
+  function cs(form) {
+    var c = $$('.r3-opt[data-step]', form)[0], b = c && $$('.r3-opt__card', c), po = form.querySelector('#prod_options'), n = form.querySelector('.sf-cs-note');
+    if (b && b.length === 1 && po) {
+      var t = clean(b[0].querySelector('.r3-opt__name').textContent) + ' · 신청하시면 담당자가 연락드려요';
+      n || (n = document.createElement('p'), n.className = 'sf-cs-note', po.parentNode.insertBefore(n, po));
+      n.textContent !== t && (n.textContent = t);
+      if (!rp && !b[0].classList.contains('is-on') && !b[0].disabled && !form.querySelector('[data-sf-pre], ._selected_require_option') && Date.now() - autoAt > 3000) { autoAt = Date.now(); setTimeout(function () { b[0].click(); }, 0); }
+    }
+    $$('#prod_options .option_box', form).forEach(function (x) {
+      var h = x.querySelector('.option_title'), i = x.querySelector('input'), m = h && /\s*[(（]\s*(예\s*[:：][^)）]*)[)）]/.exec(h.textContent);
+      i && /필수입력|입력해\s*주세요|^$/.test(i.placeholder) && (i.placeholder = m ? m[1].trim() : '자유롭게 적어 주세요');
+      m && [].forEach.call(h.childNodes, function (d) { d.nodeType === 3 && (d.nodeValue = d.nodeValue.replace(m[0], '')); });
+      // 솔루션을 바꾸면 아임웹이 칸을 새로 그리며 적은 글을 지워요 → 적어 둔 글을 다시 채워요(아임웹에는 신청 때 알려요)
+      var k = i && /_require_input_(\w+)/.exec(i.className);
+      k && !i.value && vals[k[1]] && (i.value = vals[k[1]]);
+    });
+  }
   function run() {
     var form = document.querySelector('.goods_form_wrap, [data-r3-goods]');
     if (!form || busy) return;
@@ -281,6 +312,7 @@
     try {
       enhance(form);
       mark(form);
+      form.querySelector(IN) && cs(form);
       // 미리 그린 옵션에서 누른 카드가 있으면, 진짜 옵션이 들어온 뒤 그 카드를 대신 눌러요
       if (pending && !form.querySelector('[data-sf-pre]')) {
         var p = pending; pending = null;
@@ -390,15 +422,47 @@
   if (isProd(location.pathname + location.search)) (function () {
     // ① 옵션을 안 고르고 신청하면 아임웹이 브라우저 기본 알림창('필수옵션이 모두 선택되어있지 않습니다.')을 띄워요
     //    → 옵션 카드 위에 안내 글을 보여 주고 그 칸으로 데려가요. 옵션 카드가 없으면 원래 알림창 그대로
-    var a0 = window.alert;
-    window.alert = function (m) {
-      var w = /필수\s*옵션/.test(String(m)) && $$('.r3-opt[data-req]').filter(function (x) { return !x.querySelector('.r3-opt__card.is-on'); })[0];
-      if (!w) return a0.apply(window, arguments);
+    var a0 = window.alert, unpicked = function () { return $$('.r3-opt[data-req]').filter(function (x) { return !x.querySelector('.r3-opt__card.is-on'); })[0]; };
+    function need(w) {
       var p = w.querySelector('.r3-opt__need');
       if (!p) { p = document.createElement('p'); p.className = 'r3-opt__need'; p.setAttribute('role', 'alert'); w.insertBefore(p, w.querySelector('.r3-opt__card')); }
       p.textContent = ((w.getAttribute('data-lb') || '').replace(/\s*옵션$/, '') + ' 옵션을 먼저 골라 주세요.').trim();
       w.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    window.alert = function (m) {
+      var w = /필수\s*옵션/.test(String(m)) && unpicked();
+      if (!w) return a0.apply(window, arguments);
+      need(w);
     };
+    // ④ (12/13 사장님) 글쓰기 칸 상품(상담): 신청을 누르면 고르기·빈 칸을 확인하고, 글 칸 값을 아임웹에 다시 알린 뒤(onchange) 기억해 둔 마지막 옵션을 넘겨요
+    //    → 아임웹이 '고른 옵션 + 적은 글'로 줄을 만들면 신청을 이어서 눌러요. 9초 안에 안 되면 버튼만 되돌려요
+    //    (앞 옵션은 다시 고르지 않아요: 아임웹은 앞 옵션을 다시 고르면 그 뒤에 적어 둔 글을 지워요)
+    var empty = function () { return $$(IN).filter(function (i) { return !i.value.trim(); })[0]; };
+    document.addEventListener('click', function (e) {
+      var bt = e.target.closest && e.target.closest('._btn_buy'), f = document.querySelector('.goods_form_wrap, [data-r3-goods]');
+      if (!bt || !f || !f.querySelector(IN) || f.querySelector('._selected_require_option')) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      var w = unpicked(), em = empty(), ws = $$('.r3-opt[data-req]', f), lw = ws[ws.length - 1], on = lw && lw.querySelector('.r3-opt__card.is-on .r3-opt__name');
+      if (rp) return;
+      if (w) return need(w);
+      if (em) return void (root.classList.add('sf-cs-open', 'sf-cs-err'), em.scrollIntoView({ block: 'center', behavior: 'smooth' }), em.focus({ preventScroll: true }));
+      var a = on && $$('.dropdown-item', lw.nextElementSibling).map(function (d) { return d.querySelector(':scope > a, :scope > button') || d.querySelector('[onclick]') || d.querySelector('a'); })
+        .filter(function (a) { var s = a && a.querySelector('span'); return a && clean(s ? s.textContent : parse(a.textContent).name) === clean(on.textContent); })[0];
+      if (!a) return;
+      var t0 = Date.now(), tx = bt.textContent, end = function () { rp = 0; bt.textContent = tx; };
+      rp = 1; bt.textContent = '신청 준비 중…';
+      $$(IN, f).forEach(function (i) { i.dispatchEvent(new Event('change')); });
+      a.click();
+      (function go() {
+        if (f.querySelector('._selected_require_option')) return void (end(), bt.click());
+        Date.now() - t0 > 9e3 ? end() : setTimeout(go, 80);
+      })();
+    }, true);
+    document.addEventListener('input', function (e) {
+      var m = e.target.matches && e.target.matches(IN) && /_require_input_(\w+)/.exec(e.target.className);
+      m && (vals[m[1]] = e.target.value);
+      root.classList.contains('sf-cs-err') && !empty() && root.classList.remove('sf-cs-err');
+    }, true);
     // ② 휴대폰 옵션 창: 옵션을 고르면 창 안을 내려 '상품 금액'까지 보여 줘요(옵션이 2종이면 창 아래로 밀려 안 보였어요)
     var nRows = 0;
     document.addEventListener('click', function (e) {

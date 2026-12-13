@@ -129,7 +129,7 @@
 
   function dress() {
     var p = $('.sf-pv'); if (!p) return;
-    var CS = document.documentElement.classList.contains('sf-consult'), BAR2 = CS ? '상담 신청하기' : BAR; // (12/11) [상담] 상품
+    var CS = document.documentElement.classList.contains('sf-consult'), BAR2 = CS ? (/무료/.test(($('.pay_detail .real_price', p) || {}).textContent) ? '무료 ' : '') + '상담 신청하기' : BAR; // (12/11) [상담] 상품 · (12/13) 무료면 '무료 상담 신청하기'
     // 시트를 건너뛰는 중(r3-sheet-skip)엔 아래 바 글자를 바꾸지 않아요(잠깐 '신청 이동하기'로 바뀌어 보이지 않게)
     document.documentElement.classList.contains('r3-sheet-skip') || $$('.buy_btns.mobile ._btn_buy').forEach(function (b) { if (b.textContent !== GO) b.textContent = GO; });
     // (11/2) 정기구독 버튼(.im-regularly)과 정기구독 상품의 '1회 수강 신청'은 patch/07 이 정한 글자 그대로
