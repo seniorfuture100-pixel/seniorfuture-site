@@ -11,6 +11,12 @@
   function $$(s, r) { return [].slice.call((r || document).querySelectorAll(s)); }
   function txt(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
   function clean(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
+  // (12/13) 브라우저가 인터넷이 끊겼다고 잘못 알면(navigator.onLine=false) 아임웹 주문서·완료 화면이 요청을 멈춘 채 빈 화면으로 남아요(사장님 크롬에서 확인)
+  //   → '온라인'으로 알려 줘요. 정말 끊긴 거라면 요청이 실패할 뿐이에요
+  if (/^\/shop_payment/.test(location.pathname) && navigator.onLine === false) {
+    try { Object.defineProperty(navigator, 'onLine', { configurable: true, get: function () { return true; } }); } catch (e) {}
+    [0, 1500, 4000].forEach(function (ms) { setTimeout(function () { window.dispatchEvent(new Event('online')); }, ms); });
+  }
   if (!/^\/shop_payment\/?$/.test(location.pathname)) return;
   // (12/9) 네이버페이 화면에서 뒤로 가기로 돌아오면 브라우저가 저장해 둔 옛 주문서(만료된 결제 토큰)를 보여 줘요 → 새로고침해 새 토큰을 받아요
   window.addEventListener('pageshow', function (e) { if (e.persisted && document.getElementById('oms-shop-payment')) location.reload(); });
