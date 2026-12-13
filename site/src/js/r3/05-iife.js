@@ -102,7 +102,10 @@
           if (optEq(stepsNow(form)[wrap.getAttribute('data-lb')] || '', name)) return;
           $$('.r3-opt__card', wrap).forEach(function (c) { c.classList.toggle('is-on', c === b); c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
           if (it.el.closest('[data-sf-pre]')) { pending = { lb: wrap.getAttribute('data-lb'), name: name }; return; }
-          later(function () { g.pick(it); }); return;
+          // (12/13) 상담 상품: 앞 단계를 바꾸면 아임웹이 뒤 단계(예산 등)를 비워요 → 고른 값 그대로 다시 골라 둬요
+          var keep2 = inp && stepsNow(form), past = 1;
+          keep2 && Object.keys(keep2).forEach(function (k) { if (past) keep2[k] = ''; if (k === wrap.getAttribute('data-lb')) past = 0; });
+          later(function () { g.pick(it); keep2 && restoreSteps(form, keep2, 0); }); return;
         }
         // (12/13 사장님) 글쓰기 칸이 있는 상품(상담): 고르기 먼저·글쓰기 나중. 아임웹은 마지막 옵션을 고르는 순간 적힌 글을 줄에 담고 칸을 비워요(빈 칸이면 '잘못된 접근')
         //   → 여기선 기억(카드 체크)만 하고 글 칸을 펼쳐요. 아임웹에는 신청을 누를 때 처음부터 순서대로 넘겨요(아래 ④)
