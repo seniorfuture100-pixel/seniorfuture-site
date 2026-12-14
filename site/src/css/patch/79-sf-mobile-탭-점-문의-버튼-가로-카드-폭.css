@@ -20,6 +20,23 @@
     text-align:center;
     box-shadow:0 4px 12px rgba(17,24,39,.22);
   }
+  /* (12/14 사장님) 카드를 덜 가리게: 48 → 44px(월부와 같음) · 반투명 · 스크롤하는 동안 숨김(r3b/07 이 html.sf-fab-scroll) */
+  html:root body .sf-fab.r2-fab {
+    width:44px;
+    height:44px;
+    padding:0 7px;
+    background:rgba(30,30,30,.72);
+    -webkit-backdrop-filter:blur(6px);
+    backdrop-filter:blur(6px);
+    transition:opacity .2s,transform .2s,visibility 0s;
+  }
+  html.sf-fab-scroll body .sf-fab {
+    opacity:0!important;
+    visibility:hidden!important;
+    pointer-events:none!important;
+    transform:translateY(8px);
+    transition:opacity .2s,transform .2s,visibility 0s .2s;
+  }
   html:root body .sf-cards4.sf-cards4--grid,
   html:root body .sf-cards4:has(>li>.sf-lcard),
   html:root body .sf-cards4--meet,

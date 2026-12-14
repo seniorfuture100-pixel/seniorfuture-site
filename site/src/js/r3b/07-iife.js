@@ -107,6 +107,12 @@
     var vq = 0, mo6 = new MutationObserver(function () { vq || (vq = requestAnimationFrame(function () { vq = 0; fixVw(); })); }); mo6.observe(H, { attributes: true, attributeFilter: ['style'] }); mo6.observe(document.body, { attributes: true, attributeFilter: ['style', 'class'] });
     var ft = document.getElementById('doz_footer_wrap');
     if (ft && window.IntersectionObserver) new IntersectionObserver(function (es) { H.classList.toggle('sf-at-foot', es[0].isIntersecting); }, { rootMargin: '0px 0px -40px 0px' }).observe(ft);
+    // (12/14 사장님) 1:1 문의 버튼이 카드를 가려요 → 스크롤하는 동안 숨겼다가 멈추면 다시(휴대폰만, 모양은 patch/79)
+    var fq = 0;
+    window.addEventListener('scroll', function () {
+      fq ? clearTimeout(fq) : H.classList.add('sf-fab-scroll');
+      fq = setTimeout(function () { fq = 0; H.classList.remove('sf-fab-scroll'); }, 450);
+    }, { passive: true });
   });
   // ③
   if (window.IntersectionObserver) {
