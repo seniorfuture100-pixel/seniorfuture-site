@@ -17,6 +17,11 @@
       if (event.viewTransition) event.viewTransition.skipTransition();
     });
   }
+  // (12/22) 페이지끼리 넘어가는 효과(View Transition)가 중간에 취소되면 크롬이 'InvalidStateError: Transition was aborted' 를
+  // 처리 안 된 오류로 남겨요(뒤로가기·빠른 연속 이동 때 반복) → 취소는 정상 상황이라 조용히 받아 둬요
+  function quietVT(e) { var t = e && e.viewTransition; if (t) [t.ready, t.finished, t.updateCallbackDone].forEach(function (p) { if (p && p.catch) p.catch(function () {}); }); }
+  window.addEventListener('pagereveal', quietVT);
+  window.addEventListener('pageswap', quietVT);
   var SOFT = /^\/(|index|course|live|insight|community|business|about|partner|experts|terms)\/?$/;
   var PAGE_HTML_CLASSES = ['r2-mo', 'sf-has-page-head'];
   var WIDGETS = /^(code|padding|text|form|board|newest)$/;

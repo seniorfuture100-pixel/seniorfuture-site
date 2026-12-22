@@ -6,17 +6,15 @@
    ④ 홈 '무료 라이브 강의': 다가오는 라이브를 날짜 순으로 먼저, 지난 라이브는 뒤로
    ⑤ 결제로 갔다가 뒤로 오면 브라우저가 '처리 중(빙글빙글)' 버튼까지 그대로 되살려요 → 빙글빙글이 남아 있으면 새로 불러오기(사장님 결정)
    ⑥ 768~1099px: 아임웹이 PC 화면 전체를 축소(body zoom)해서, '화면 끝까지 펴기'(--r2-vw)가 좁게 계산돼 배너·후기 카드 양옆이 잘렸음 → 축소 비율로 나눠 계산
-   ⑦ 강의·라이브·모임 목록 카드(아임웹 상품 목록 칸 안): 처음 그려질 때 위 줄 → 아래 줄, 왼쪽 → 오른쪽 차례로 떠오르게
+   ⑦ 강의·라이브·모임 목록 카드(아임웹 상품 목록 칸 안): 처음 그려질 때 다 같이 살짝 나타나게(12/22 차례 효과 뺌)
       (전에는 늦게 붙는 '스크롤 나타나기' 때문에 아래·오른쪽 카드가 먼저 뜨거나, 보였던 카드가 사라졌다 다시 떴음) */
 (function () {
   var H = document.documentElement;
   // ⑦ 이 스크립트는 <head>에서 아임웹 상품 목록보다 먼저 실행돼요 — 목록 칸(그림자 DOM)이 만들어질 때 카드 순서 효과를 붙여요
   var CARD_CSS = '.iw-shop-card.sf-rv{opacity:1;transform:none;transition:none}' +
-    '@keyframes sfCardIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}' +
-    '.iw-shop-card.sf-cin{animation:sfCardIn .55s cubic-bezier(.2,.7,.2,1) both}' +
-    // 순서는 목록의 몇 번째 칸인지로(목록이 그린 뒤 다시 정렬해도 늘 위 줄 → 아래 줄, 왼쪽 → 오른쪽)
-    [1, 2, 3, 4, 5, 6, 7, 8].map(function (k) { return '.iw-shop-card.sf-cin:nth-child(' + (k + 1) + '){animation-delay:' + k * 70 + 'ms}'; }).join('') +
-    '.iw-shop-card.sf-cin:nth-child(n+10){animation-delay:560ms}' +
+    // (12/22 사장님) 카드가 한 장씩 차례로 떠오르니 '하나씩 나타난다'고 느껴짐 → 다 같이 0.2초 살짝 나타나기(순서·움직임 없음)
+    '@keyframes sfCardIn{from{opacity:0}to{opacity:1}}' +
+    '.iw-shop-card.sf-cin{animation:sfCardIn .2s ease-out both}' +
     '@media (prefers-reduced-motion:reduce){.iw-shop-card.sf-cin{animation:none}}';
   var AS = Element.prototype.attachShadow, sheet = null;
   try { sheet = new CSSStyleSheet(); sheet.replaceSync(CARD_CSS); } catch (e) { sheet = null; }
@@ -32,8 +30,7 @@
     else {
       var gone = now - r.__sfT0;
       fresh.forEach(function (c) {
-        var i = [].indexOf.call(c.parentNode.children, c), d = Math.min(i, 8) * 70;
-        if (gone > d + 550) c.classList.add('sf-cin0'); else c.style.animationDelay = (d - gone) + 'ms';
+        if (gone > 200) c.classList.add('sf-cin0'); else c.style.animationDelay = -gone + 'ms';
       });
       fresh = fresh.filter(function (c) { return !c.classList.contains('sf-cin0'); });
     }
