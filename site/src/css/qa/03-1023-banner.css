@@ -318,8 +318,12 @@
   padding:0!important;
   background:#111;
 }
-:root body .sfw-banner__slide.sf-hb.sf-hb--img::before {
-  content:none;
+/* (12/22 사장님) 휴대폰에서만 꺼요. PC 에서는 r2/04 의 흰 막(양옆 배너를 흐리게, 가운데만 또렷 — 월부식)이 그대로 덮여야 해요.
+   전에는 화면 크기와 상관없이 꺼서 PC 양옆 배너가 가운데와 똑같이 또렷했어요 */
+@media (max-width:767.98px) {
+  :root body .sfw-banner__slide.sf-hb.sf-hb--img::before {
+    content:none;
+  }
 }
 :root body .sfw-banner__slide.sf-hb.sf-hb--img>img {
   display:block;
