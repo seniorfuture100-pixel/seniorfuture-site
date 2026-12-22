@@ -105,6 +105,10 @@ SFUI.register('carousel', function (root) {
     // (12/22 사장님) 다른 메뉴에 갔다가 홈으로 돌아오면(본문만 교체) 배너가 화면에 붙는 순간 스크롤 위치가 0으로 풀려
     //   맨 앞 복제(7·8번)가 왼쪽에 붙어 보였어요 → 처음 2초 동안 위치가 0으로 풀리면 다시 1번째로 맞춰요
     if (peek) { var tries = 0; (function hold() { if (step() > 0 && track.scrollLeft < 1) { jump(step() * CL); update(); } if (tries++ < 40) setTimeout(hold, 50); })(); }
+    //   '뒤로'로 돌아올 때는 보관해 둔 홈 화면을 그대로 다시 붙여서(새로 그리지 않음) 위 2초가 이미 지나 있어요 → 배너가 다시 화면에 나타나는 순간에도 맞춰요
+    if (peek && window.IntersectionObserver) new IntersectionObserver(function (es) {
+      if (es[es.length - 1].isIntersecting && step() > 0 && track.scrollLeft < 1) { jump(step() * CL); update(); }
+    }).observe(track);
     // (11/2 사장님) 다른 페이지에 갔다가 '뒤로'로 돌아오면 브라우저가 페이지를 그대로 되살려(bfcache) 보던 배너(예: 5/6)에서 시작했어요 → 다시 1번째부터
     //   폭이 아직 0이면(레이아웃 전) 잡힐 때까지 잠깐 기다려요(최대 2초, Codex)
     if (peek) window.addEventListener('pageshow', function (e) {
