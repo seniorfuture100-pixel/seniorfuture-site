@@ -313,3 +313,20 @@
     line-height:1.35!important;
   }
 }
+/* (12/22) 사진 배너: 사진 한 장이 배너 전체(760:340)를 채워요 — 글씨·장면은 사진 안에 있어요(home-banner.js) */
+:root body .sfw-banner .sf-track>.sfw-banner__slide.sf-hb.sf-hb--img {
+  padding:0!important;
+  background:#111;
+}
+:root body .sfw-banner__slide.sf-hb.sf-hb--img::before {
+  content:none;
+}
+:root body .sfw-banner__slide.sf-hb.sf-hb--img>img {
+  display:block;
+  width:100%;
+  height:100%;
+  flex:0 0 100%;
+  object-fit:cover;
+  border-radius:0;
+  visibility:visible;
+}
