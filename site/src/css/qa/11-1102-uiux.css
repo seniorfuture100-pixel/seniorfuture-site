@@ -119,3 +119,30 @@ html:root body .shop-content.detail-regularly .buy_btns.pc ._btn_buy:not(.im-reg
 html:root body .shop-content.detail-regularly .buy_btns.pc ._btn_regularly { display: flex !important; flex: 1 1 0%; align-items: center; justify-content: center; height: 46px !important; margin: 0 !important; padding: 0 16px !important; border: 0 !important; border-radius: 12px !important; background: var(--sf-primary) !important; color: #fff !important; font: 700 16px/1 var(--sf-font) !important; }
 /* 휴대폰 아래 고정 바: 왼쪽 '정기구독 신청'(검정) · 오른쪽 '1회 수강 신청'(주황) — 글자는 patch/07 */
 html:root body .shop-content.use-regularly .buy_btns.mobile .defualt.buy.im-regularly { background: var(--sf-dark) !important; border-color: var(--sf-dark) !important; color: #fff !important; }
+/* (12/22 사장님) 휴대폰 홈 섹션 제목: '전체 보기'를 제목과 같은 줄 오른쪽 끝에 작고 옅게 두고, 설명은 그 아래에서 화면 폭을 다 써요(한 줄).
+   전에는 '전체 보기'가 제목·설명 옆 칸을 통째로 차지해 설명이 두 줄로 꺾였어요. 작은 머리말(small)이 있으면 제목 줄만 같이 써요 */
+@media (max-width:767.98px) {
+  :root body .sf-sec[aria-labelledby^="h-"] .sf-sec-head {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-auto-flow:row dense;
+    align-items:center;
+    gap:4px 12px;
+  }
+  :root body .sf-sec[aria-labelledby^="h-"] .sf-sec-head .sf-sec-head__t {
+    display:contents;
+  }
+  :root body .sf-sec[aria-labelledby^="h-"] .sf-sec-head .sf-sec-head__t>small,
+  :root body .sf-sec[aria-labelledby^="h-"] .sf-sec-head .sf-sec-head__t>p {
+    grid-column:1/-1;
+  }
+  :root body .sf-sec[aria-labelledby^="h-"] .sf-sec-head .sf-sec-head__t>h2 {
+    grid-column:1;
+  }
+  :root body .sf-sec[aria-labelledby^="h-"] .sf-sec-head .sf-sec-more {
+    grid-column:2;
+    margin-block:-10px;
+    color:var(--sf-text-3);
+    font-size:14px;
+  }
+}

@@ -51,11 +51,14 @@ SFUI.register('copyFix', function () {
   function homeCopy() {
     if (p !== '/') return;
     var copy = [
-      ['h-course', '가장 주목받는 강의', '시니어 산업의 이해부터 사업의 실행까지'],
-      ['h-live', '무료 라이브 강의', '전문가에게 배우고, 궁금한 점은 바로 물어보세요'],
-      ['h-meet', '커뮤니티', '네트워킹 행사와 현장 탐방으로 배우고 연결돼요'],
+      // (12/22 사장님) 휴대폰에서도 한 줄로 보이게 짧게. 제목 칸이 '' 이면 제목은 그대로 둬요
+      ['h-course', '가장 주목받는 강의', '산업 이해부터 사업 실행까지'],
+      ['h-live', '무료 라이브 강의', '전문가 인사이트를 실시간으로'],
+      ['h-ins', '', '전문가 시선으로 읽는 산업 흐름'],
+      ['h-meet', '커뮤니티', '네트워킹과 현장 탐방으로 연결'],
       ['h-top', '이달의 BEST', '시니어 비즈니스에 필요한 배움을 골랐어요'],
-      ['h-ex', '시니어퓨처 전문가 네트워크', '강연·자문 등으로 함께한 학계·산업·기관 전문가']
+      ['h-vid', '', '강연과 인사이트를 영상으로'],
+      ['h-ex', '시니어퓨처 전문가 네트워크', '함께한 학계·산업·기관 전문가']
     ];
     copy.forEach(function (c) {
       var h = document.getElementById(c[0]), head = h && h.closest('.sf-scope .sf-sec-head'), sub = head && head.querySelector('p');
