@@ -7,7 +7,8 @@
 SFUI.register('homeBanner', function () {
   var el = document.querySelector('.sfw-banner'), track = el && el.querySelector('[data-sf-track]');
   if (!track || track.querySelector('.sf-hb') || track.querySelector('[data-sf-clone]')) return;
-  var BASE = 'https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@dc2a714ce0cc1eb83f94d332be83b212e868f6d3/site/assets/home-banner/';
+  // 주소는 Header 의 sf-config(blocks/config.js)와 같아요 — 거기서 첫 장을 미리 받아요. 뒤 값은 예전 Header 일 때 대비
+  var BASE = window.SF_HB_BASE || 'https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@dc2a714ce0cc1eb83f94d332be83b212e868f6d3/site/assets/home-banner/';
   var SLIDES = [
     { k: 'lecture', href: '/course/?idx=115', img: '1-imkiwoong-ai.jpg', alt: '요양·돌봄 AI 실전반 — 장기요양기관 AI 업무도구 만들기. 임기웅 강의 보기' },
     { k: 'edu', href: '/course', img: '2-course.jpg', alt: '시니어 시장 분야별 탑티어 전문가의 교육. 전체 강의 보러가기' },
@@ -19,9 +20,9 @@ SFUI.register('homeBanner', function () {
     { k: 'meet', href: '/community', img: '8-community.jpg', alt: '같은 고민을 가진 사람들과 함께 성장하는 커뮤니티. 이번 달 모임 보기' }
   ];
   if (window.SF_PG_HIDE) SLIDES = SLIDES.filter(function (s) { return s.k !== 'partner'; });   // (11/2) PG 재심사 스위치(blocks/config.js) — 끄면 다시 보여요
-  track.innerHTML = SLIDES.map(function (s) {
+  track.innerHTML = SLIDES.map(function (s, i) {
     return '<a class="sfw-banner__slide sf-hb sf-hb--img sf-hb--' + s.k + '" href="' + s.href + '">' +
-      '<img src="' + BASE + s.img + '" alt="' + s.alt + '" width="1520" height="680" decoding="async"></a>';
+      '<img src="' + BASE + s.img + '" alt="' + s.alt + '" width="1520" height="680"' + (i ? '' : ' fetchpriority="high"') + '></a>';
   }).join('');
   var pager = el.querySelector('[data-sf-pager]');
   if (pager) pager.textContent = '1 / ' + SLIDES.length;
