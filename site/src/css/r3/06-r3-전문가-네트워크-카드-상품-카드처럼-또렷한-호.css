@@ -14,8 +14,27 @@
 :root body .sf-expert10 a:hover strong {
   color:inherit!important;
 }
+/* (12/22) 띠배너: 가운데 주황을 어둡게(흰 글씨 대비 3.6→5.2:1), 글씨 16px(어르신), 태블릿은 아임웹 0.85배 축소 감안해 52px */
 :root body .sf-topbanner {
-  background:radial-gradient(ellipse 60% 260%at 50% 50%,#e8590c 0,#b8470f 28%,#4a2412 62%,#17181c 100%)!important;
+  background:radial-gradient(ellipse 60% 260%at 50% 50%,#c2410c 0,#9a3412 28%,#4a2412 62%,#17181c 100%)!important;
+  font-size:16px!important;
+}
+:root body .sf-topbanner>a {
+  font-size:inherit!important;
+}
+html.sfpwa-pc body .sf-topbanner a[href*="app=install"]::after {
+  content:"💻 시니어퓨처 앱 설치 ›"!important;
+  font-size:16px!important;
+}
+@media (min-width:768px) and (max-width:1023.98px) {
+  :root body .sf-topbanner {
+    min-height:52px!important;
+    font-size:18px!important;
+  }
+  :root body .sf-topbanner>button {
+    min-width:52px!important;
+    min-height:52px!important;
+  }
 }
 :root body .sf-expert10 a:focus-visible .sf-expert10__ph,
 :root body .sf-expert10 a:hover .sf-expert10__ph {
