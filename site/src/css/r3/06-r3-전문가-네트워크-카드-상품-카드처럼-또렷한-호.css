@@ -14,9 +14,10 @@
 :root body .sf-expert10 a:hover strong {
   color:inherit!important;
 }
-/* (12/22) 띠배너: 가운데 주황을 어둡게(흰 글씨 대비 3.6→5.2:1), 글씨 16px(어르신), 태블릿은 아임웹 0.85배 축소 감안해 52px */
+/* (12/22 사장님) 양 끝이 검정으로 떨어져 무겁던 것 → 짙은 주황으로(가운데 색·대비는 그대로)
+   (12/22) 띠배너: 가운데 주황을 어둡게(흰 글씨 대비 3.6→5.2:1), 글씨 16px(어르신), 태블릿은 아임웹 0.85배 축소 감안해 52px */
 :root body .sf-topbanner {
-  background:radial-gradient(ellipse 60% 260%at 50% 50%,#c2410c 0,#9a3412 28%,#4a2412 62%,#17181c 100%)!important;
+  background:linear-gradient(90deg,#7c2d12 0,#c2410c 50%,#7c2d12 100%)!important;
   font-size:16px!important;
 }
 :root body .sf-topbanner>a {
