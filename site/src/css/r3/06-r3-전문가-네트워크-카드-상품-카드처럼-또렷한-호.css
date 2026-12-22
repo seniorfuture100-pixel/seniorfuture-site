@@ -26,7 +26,7 @@ html.sfpwa-pc body .sf-topbanner a[href*="app=install"]::after {
   content:"💻 시니어퓨처 앱 설치 ›"!important;
   font-size:16px!important;
 }
-@media (min-width:768px) and (max-width:1023.98px) {
+@media (min-width:767px) and (max-width:1024px) {
   :root body .sf-topbanner {
     min-height:52px!important;
     font-size:18px!important;
