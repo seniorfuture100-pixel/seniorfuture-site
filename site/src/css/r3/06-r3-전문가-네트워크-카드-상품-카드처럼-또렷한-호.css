@@ -22,7 +22,7 @@
 :root body .sf-topbanner>a {
   font-size:inherit!important;
 }
-/* (12/22 사장님) 앱 설치 띠: 안내문 한 줄이라 누르는 곳으로 안 보였어요 → 짧은 문구 + 흰 '설치하기' 버튼.
+/* (12/22 사장님) 앱 설치 띠: 안내문 한 줄이라 누르는 곳으로 안 보였어요 → 짧은 문구 + 👉 + 흰 '무료 설치' 버튼.
    글자는 Header Code 의 topbanner.text 대신 여기서 그려요(원문은 글자 크기 0 — 화면 낭독기는 원문도 읽어요). 띠 전체가 그대로 링크예요 */
 :root body .sf-topbanner>a[href*="app=install"] {
   display:inline-flex!important;
@@ -32,16 +32,16 @@
   font-size:0!important;
 }
 :root body .sf-topbanner>a[href*="app=install"]::before {
-  content:"📲 시니어퓨처 앱으로 보기";
+  content:"📲 앱으로 편하게 바로 열기 👉";
   font-size:16px;
   line-height:1.4;
 }
 html.sfpwa-pc body .sf-topbanner>a[href*="app=install"]::before {
-  content:"💻 시니어퓨처를 PC 앱으로 열기";
+  content:"💻 PC 앱으로 편하게 바로 열기 👉";
 }
 :root body .sf-topbanner>a[href*="app=install"]::after,
 html.sfpwa-pc body .sf-topbanner>a[href*="app=install"]::after {
-  content:"설치하기"!important;
+  content:"무료 설치"!important;
   flex:none;
   padding:4px 12px;
   border-radius:999px;
@@ -56,7 +56,7 @@ html.sfpwa-pc body .sf-topbanner>a[href*="app=install"]::after {
     min-height:52px!important;
     font-size:18px!important;
   }
-  :root body .sf-topbanner>button {
+  :root body .sf-topbanner>button[data-sf-close] {
     min-width:52px!important;
     min-height:52px!important;
   }
