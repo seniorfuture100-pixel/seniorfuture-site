@@ -23,6 +23,17 @@
 :root body .sf-home-review .r3-flow:hover .r3-flow__row {
   animation-play-state:paused;
 }
+/* (12/22) PC 만 본문에 위아래 안쪽 여백+밑줄이 남아 잘린 5~6줄째가 여백에 비쳐 카드 밖으로 보였음 → 휴대폰·태블릿처럼 바깥 여백으로, 어떤 브라우저든 4줄 상한 */
+:root body .sf-home-review .sf-review__body {
+  max-height:6.4em;
+}
+@media (min-width:1200px) {
+  :root body .sf-home-review .sf-review__body {
+    margin:20px 28px 28px;
+    padding:0;
+    border:0;
+  }
+}
 @media (max-width:767.98px) {
   :root body .sf-home-review .r3-flow {
     margin-top:20px;
