@@ -146,3 +146,9 @@ html:root body .shop-content.use-regularly .buy_btns.mobile .defualt.buy.im-regu
     font-size:14px;
   }
 }
+/* 영상 섹션은 바탕이 어두워서 옅은 회색이 잘 안 보여요(대비 3.9:1) → 옅은 흰색 */
+@media (max-width:767.98px) {
+  :root body .sf-home-video .sf-sec[aria-labelledby^="h-"] .sf-sec-head .sf-sec-more {
+    color:rgba(255,255,255,.76);
+  }
+}
