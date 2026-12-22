@@ -31,7 +31,7 @@ html.sfpwa-pc body .sf-topbanner a[href*="app=install"]::after {
     min-height:52px!important;
     font-size:18px!important;
   }
-  :root body .sf-topbanner>button {
+  :root body .sf-topbanner>button[data-sf-close] {
     min-width:52px!important;
     min-height:52px!important;
   }
