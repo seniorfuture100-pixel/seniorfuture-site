@@ -8,10 +8,12 @@
   var SH = '<ellipse cx="32" cy="56" rx="17" ry="3.2" fill="#1f2937" opacity=".12"/>'; // 바닥 그림자
   var HI = function (x, y, w, h, r) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + r + '" fill="#fff" opacity=".45"/>'; }; // 윗면 반사광
   var ICON = {
-    all: '<defs>' + g('ga1', '#c7d2fe', '#818cf8') + g('ga2', '#fde68a', '#f59e0b') + g('ga3', '#bbf7d0', '#22c55e') + g('ga4', '#fecaca', '#f87171') + '</defs>' + SH +
-      '<rect x="12" y="11" width="18" height="18" rx="6" fill="url(#ga1)"/><rect x="34" y="11" width="18" height="18" rx="6" fill="url(#ga2)"/>' +
-      '<rect x="12" y="33" width="18" height="18" rx="6" fill="url(#ga3)"/><rect x="34" y="33" width="18" height="18" rx="6" fill="url(#ga4)"/>' +
-      HI(15, 13, 9, 3, 1.5) + HI(37, 13, 9, 3, 1.5) + HI(15, 35, 9, 3, 1.5) + HI(37, 35, 9, 3, 1.5),
+    // (12/23 사장님) '전체 보기' 대신 웰니스 — 장수경제(longevity): 무한대 + 새싹
+    wellness: '<defs>' + g('gw1', '#fcd34d', '#f59e0b') + g('gw2', '#6ee7b7', '#059669') + g('gw3', '#34d399', '#047857') + '</defs>' + SH +
+      '<path d="M32 41c-5-7-8-9-11.5-9a9 9 0 0 0 0 18c3.5 0 6.5-2 11.5-9s8-9 11.5-9a9 9 0 0 1 0 18c-3.5 0-6.5-2-11.5-9z" fill="none" stroke="url(#gw1)" stroke-width="7" stroke-linejoin="round"/>' +
+      '<path d="M32 40V26" stroke="#047857" stroke-width="3.4" stroke-linecap="round"/>' +
+      '<path d="M32 29C20 30 13 23 13 11c12 0 19 7 19 18z" fill="url(#gw2)"/><path d="M32 27c0-11 7-18 19-18 0 12-7 19-19 18z" fill="url(#gw3)"/>' +
+      '<path d="M17.5 14.5c4 .8 7 2.6 9 5.5M46.5 12.5c-4 .8-7 2.6-9 5.5M14.5 38c1-2.4 3-3.8 5.5-4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".55"/>',
     intro: '<defs>' + g('gi1', '#ffd2b0', '#ff8a3d') + g('gi2', '#ffb27a', '#ff6f0f') + g('gi3', '#ff9a52', '#e2550a') + '</defs>' + SH +
       '<rect x="12" y="34" width="11" height="18" rx="3.5" fill="url(#gi1)"/><rect x="26.5" y="25" width="11" height="27" rx="3.5" fill="url(#gi2)"/><rect x="41" y="15" width="11" height="37" rx="3.5" fill="url(#gi3)"/>' +
       HI(14, 36, 4, 10, 2) + HI(28.5, 27, 4, 16, 2) + HI(43, 17, 4, 22, 2) +
@@ -54,9 +56,8 @@
       '<text x="32" y="37.5" text-anchor="middle" font-size="14" font-weight="900" fill="#fff" font-family="Arial">AI</text>' +
       '<path d="M50 6l1.3 3.2L54.5 10.5 51.3 11.8 50 15 48.7 11.8 45.5 10.5 48.7 9.2z" fill="#fbbf24"/>'
   };
-  var LABEL = { all: '전체 교육' };
   // (10/31 사장님) 아이콘 줄은 PC·휴대폰 모두 한 줄에 드는 짧은 이름(전체 이름은 aria-label) · 칩·메뉴는 전체 이름 그대로
-  var SHORT = { intro: '산업 이해', care: '요양/돌봄', housing: '주거/부동산', finance: '금융/보험', commerce: '소비/커머스', health: '헬스케어', life: '여가/일', startup: '창업/사업', ai: 'AI/AX', all: '전체 보기' };
+  var SHORT = { intro: '산업 이해', care: '요양/돌봄', housing: '주거/부동산', finance: '금융/보험', commerce: '소비/커머스', health: '에이지테크', life: '여가/일', startup: '창업/사업', ai: 'AI/AX', wellness: '웰니스' };
   SFUI.catIcon = function (k) { return ICON[k] ? '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' + ICON[k] + '</svg>' : ''; };
 
   // ① 홈 아이콘 줄
@@ -68,8 +69,8 @@
     head = head && head.previousElementSibling && head.previousElementSibling.matches('section.sf-sec') ? head.previousElementSibling : head;
     if (!head) return;
     var pv = /preview_mode=1/.test(location.search) ? 'preview_mode=1' : '';
-    var link = function (k) { var q = [k === 'all' ? '' : 'cat=' + k, pv].filter(Boolean).join('&'); return '/course' + (q ? '?' + q : ''); };
-    var list = SFUI.cats.map(function (c) { return [c[0], c[1]]; }).concat([['all', LABEL.all]]);
+    var link = function (k) { return '/course?cat=' + k + (pv ? '&' + pv : ''); };
+    var list = SFUI.cats;
     var nav = document.createElement('nav');
     nav.id = 'sf-homecats'; nav.className = 'sf-homecats'; nav.setAttribute('aria-label', '교육 분야');
     nav.innerHTML = '<ul>' + list.map(function (c) {
@@ -92,7 +93,8 @@
         if (s[1] !== 'data-cat') return;
         var last = known[known.length - 1];
         SFUI.cats.forEach(function (c) {
-          if (g.querySelector('[' + s[1] + '="' + c[0] + '"]')) return;
+          var ex = g.querySelector('[' + s[1] + '="' + c[0] + '"]');
+          if (ex) { last = ex; return; } // 새 칩은 맨 끝이 아니라 SFUI.cats 순서대로 앞 분야 바로 뒤에
           var nb = last.cloneNode(false);
           nb.setAttribute(s[1], c[0]); nb.textContent = c[1]; nb.classList.remove('is-active'); nb.setAttribute('aria-pressed', 'false');
           last.parentNode.insertBefore(nb, last.nextSibling); last = nb;
