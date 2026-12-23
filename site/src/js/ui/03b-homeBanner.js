@@ -8,7 +8,7 @@ SFUI.register('homeBanner', function () {
   var el = document.querySelector('.sfw-banner'), track = el && el.querySelector('[data-sf-track]');
   if (!track || track.querySelector('.sf-hb') || track.querySelector('[data-sf-clone]')) return;
   // 주소는 Header 의 sf-config(blocks/config.js)와 같아요 — 거기서 첫 장을 미리 받아요. 뒤 값은 예전 Header 일 때 대비
-  var BASE = window.SF_HB_BASE || 'https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@8d7445878a04f2b2669ba1a57f03cfe00adbc200/site/assets/home-banner/';
+  var BASE = window.SF_HB_BASE || 'https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@fd126c490ee5ba61e0271694166c54a0205bdd5d/site/assets/home-banner/';
   var SLIDES = [
     { k: 'lecture', href: '/course/?idx=115', img: '1-imkiwoong-ai.jpg', alt: '요양·돌봄 AI 실전반 — 장기요양기관 AI 업무도구 만들기. 임기웅 강의 보기' },
     { k: 'edu', href: '/course', img: '2-course.jpg', alt: '시니어 시장 분야별 탑티어 전문가의 교육. 전체 강의 보러가기' },
