@@ -17,7 +17,7 @@
   display:flex;
   flex-direction:column;
   align-items:center;
-  gap:12px;
+  gap:8px;
   padding:6px 2px 10px;
   border-radius:16px;
   color:#222;
@@ -64,9 +64,9 @@
   outline:2px solid var(--sf-primary,#ff6f0f);
   outline-offset:2px;
 }
-/* 아이콘 줄 바로 아래 제목 칸은 위 여백을 줄여요(원래 64px) */
+/* 아이콘 줄 바로 아래 제목 칸은 위 여백을 줄여요(원래 64px) — PC는 월부와 같게 이름→제목 60(이름 아래 10 + 50) */
 :root .sf-homecats + .sf-sec {
-  padding-top:40px;
+  padding-top:50px;
 }
 /* (10/31 사장님) 아이콘 줄이 같은 분야를 보여 줘서, 홈 '가장 주목받는 강의' 아래 분야 칩은 숨겨요(교육 화면 칩은 그대로) */
 :root .sf-homecats + .sf-sec [data-sf-filter-group] {
@@ -101,11 +101,14 @@
   :root .sf-homecats__t {
     font-size:13px;
   }
+  :root .sf-homecats + .sf-sec {
+    padding-top:40px;
+  }
 }
 /* 휴대폰: 칸 52px · 그림 32px · 글자 13px, 간격은 월부 기준(배너→아이콘 26 · 아이콘→이름 8 · 줄 사이 20 · 아래 제목까지 40 · 첫 칸 왼쪽 16) */
 @media (max-width:767.98px) {
   :root .sf-homecats {
-    padding:14px 6px 0;
+    padding:10px 6px 0;
   }
   :root .sf-homecats ul {
     grid-template-columns:repeat(5,minmax(0,1fr));
