@@ -110,8 +110,8 @@
   }
   :root body .sfw-banner.sf-carousel--peek .sf-peek-pager {
     position:absolute;
-    right:26px;
-    bottom:24px;
+    right:24px; /* (12/25 사장님) 월부처럼 작게: 높이 22px, 배너 아래에서 16px */
+    bottom:32px;
     z-index:3;
     display:flex;
     flex-direction:row;
@@ -119,7 +119,7 @@
     margin:0;
     padding:0 8px;
     gap:2px;
-    background:rgba(19,20,24,.78);
+    background:rgba(0,0,0,.4);
   }
   :root body .sfw-banner .sf-peek-pager [data-sf-prev],
   :root body .sfw-banner .sf-peek-pager [data-sf-next] {
@@ -140,9 +140,15 @@
     display:inline-flex;
     align-items:center;
     justify-content:center;
-    width:28px;
-    height:28px;
+    position:relative;
+    width:20px;
+    height:22px;
     padding:0;
+  }
+  :root .sfw-banner .sf-peek-pager [data-sf-pause]::after {
+    content:"";
+    position:absolute;
+    inset:-11px -8px;
   }
   :root .sfw-banner .sf-peek-pager svg {
     width:18px;
