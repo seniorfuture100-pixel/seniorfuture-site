@@ -911,7 +911,7 @@ SFUI.register('productView', SFUI.__pv = function() {
     })).join("") : "";
   }
   // (10/23) 상세 '수강생 후기' — 예시 후기 대신 공식 사이트(apply.seniorfuture.kr/reviews)의 실제 멤버 후기. 수강평 게시판에 진짜 후기가 생기면 r3ReviewData 가 그걸로 바꿔요
-  // (12/24 사장님) 본문은 자르지 않고 전부 — 앞부분만 보이면 '막막했어요'에서 끝나 뜻이 거꾸로 보여요
+  // (12/24 사장님) 긴 본문은 홈과 같이 CSS 가 4줄에서 '…'로 줄여요(patch/47)
   function rc(e) {
     return '<a class="sf-review sf-slide" href="' + (e[3] ? "/review/?bmode=view&idx=" + e[3] : "/review") + '"><span class="sf-review__course">' + oe(e[0]) + '</span><span class="sf-review__top">' + (e[4] ? '<img class="sf-review__thumb" src="' + oe(e[4]) + '" alt="" loading="lazy">' : '<span class="sf-review__thumb sf-review__init" aria-hidden="true">' + oe((e[0].split("·").pop().trim() || "후").charAt(0)) + "</span>") + '<span class="sf-review__quote">' + oe(e[1]) + '</span></span><span class="sf-review__body">' + oe(e[2]) + '</span><span class="sf-review__more">후기 자세히 보기 →</span></a>';
   }
