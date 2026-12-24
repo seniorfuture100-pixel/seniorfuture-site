@@ -86,11 +86,16 @@ SFUI.register('boardView', function () {
   // (12/24) 글에 사진이 없는 후기: 목록과 같은 사진을 다른 후기처럼 맨 위에
   var rvPh = isReview && bodyEl && !bodyEl.querySelector('img') && SFUI.reviewPhoto[new URLSearchParams(location.search).get('idx')];
   if (rvPh) (bodyEl.querySelector('p') || bodyEl).insertAdjacentHTML('beforebegin', '<p><img class="fr-fil fr-dib" src="' + rvPh + '" alt=""></p>');
+  // (12/24) 원본이 작은 사진도 다른 후기처럼 칸을 꽉 채워요. 성욱님(핍티식스) 사진은 원본 위쪽에 흰 조각이 섞여 있어 윗부분만 가려요
+  if (isReview && bodyEl) [].forEach.call(bodyEl.querySelectorAll('img'), function (m) {
+    m.style.width = '100%';
+    if (/9186cb4bfe79d/.test(m.src)) m.style.cssText += ';aspect-ratio:631/568;object-fit:cover;object-position:50% 100%';
+  });
   // (10/28) 수강평 본문 마지막 'OO님 (소속)' 줄 → 서명 모양
   if (isReview && bodyEl && SFUI.rvSign) {
     var lines = [].filter.call(bodyEl.querySelectorAll('p, div'), function (x) { return !x.querySelector('p, div') && x.textContent.trim(); });
     var last = lines[lines.length - 1];
-    if (last && SFUI.rvSign.line(last.textContent)) last.classList.add('sf-rv-sign');
+    if (last && SFUI.rvSign.line(last.textContent.replace(/^\s*\d+\s*기\s*·\s*/, ''))) last.classList.add('sf-rv-sign');
   }
   // 본문: #태그 문단 → 칩
   if (bodyEl) {
