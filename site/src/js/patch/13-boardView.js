@@ -83,6 +83,9 @@ SFUI.register('boardView', function () {
     if (pimg) { pimg.classList.add('sf-exv-photo'); (pimg.closest('p') || pimg).classList.add('sf-exv-ph'); }
     else bodyEl.insertAdjacentHTML('afterbegin', '<p class="sf-exv-ph"><span class="sf-exv-ini" style="' + SFUI.experts.tile(title, 0) + '">' + esc(title.charAt(0)) + '</span></p>');
   }
+  // (12/24) 글에 사진이 없는 후기: 목록과 같은 사진을 다른 후기처럼 맨 위에
+  var rvPh = isReview && bodyEl && !bodyEl.querySelector('img') && SFUI.reviewPhoto[new URLSearchParams(location.search).get('idx')];
+  if (rvPh) (bodyEl.querySelector('p') || bodyEl).insertAdjacentHTML('beforebegin', '<p><img class="fr-fil fr-dib" src="' + rvPh + '" alt=""></p>');
   // (10/28) 수강평 본문 마지막 'OO님 (소속)' 줄 → 서명 모양
   if (isReview && bodyEl && SFUI.rvSign) {
     var lines = [].filter.call(bodyEl.querySelectorAll('p, div'), function (x) { return !x.querySelector('p, div') && x.textContent.trim(); });

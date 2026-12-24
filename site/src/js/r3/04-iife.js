@@ -217,6 +217,11 @@
           })), i.appendChild(e);
         }));
         var l = parseFloat(getComputedStyle(i).columnGap) || 0, d = (c() + l) / 2;
+        // (12/24) 옆으로 흐르는 카드는 lazy 사진이 화면에 들어온 뒤에야 받아져 빈칸으로 보였어요 → 띠가 가까워지면 한꺼번에 받아요
+        var ph = new IntersectionObserver((function(x) {
+          x.some((function(y) { return y.isIntersecting; })) && (ph.disconnect(), a("img", i).forEach((function(m) { m.loading = "eager"; })));
+        }), { rootMargin: "1200px 0px" });
+        ph.observe(s);
         e.style.display = "none", a("[data-sf-prev], [data-sf-next], [data-sf-pager]", t).forEach((function(t) {
           t.style.display = "none";
         })), t.removeAttribute("data-autoplay");

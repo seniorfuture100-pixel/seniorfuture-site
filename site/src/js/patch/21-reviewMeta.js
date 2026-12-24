@@ -1,14 +1,5 @@
 // 원본: src/hash-guard.js
 // 수강평 목록: 본문의 '수강 과정: …'을 메타 줄로, 작성자 이름은 가려서(김○○)
-// (10/27) 사진 없던 후기 → 공식 후기 페이지 사진 번호(사장님 지정). 사진은 저장소 site/assets/reviews(커밋 고정 주소)
-var PH_BASE = 'https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@86f1fd00edc536c4cf86b8e8be20d3dd7fed21b8/site/assets/reviews/';
-var PHOTO = {
-  '수민님 (딜로이트 안진회계법인)': '14', '정원님 (창업 준비)': '14','호섭님 (재덕종합건설 전무)': '15', '승재님 (성균관대학교 사회학과)': '15',
-  '주아님 (알리익스프레스)': '24', '정준님 (스타트업 대표)': '24', '혜리님 (서울대 농생대 대학원)': '27',
-  '승현님 (배달의민족)': '21', '성수님 (삼성전자)': '21', '시현님 (연세대 심리 대학원)': '21',
-  '승현님 (서울대 보건대학원)': '18', '태훈님 (행정사)': '18', '종수님 (MYSC 심사역)': '36',
-  '태영님 (블루포인트파트너스 심사역)': '36', '기호님 (행복한삶 대표)': '33'
-};
 // 원래 목록 이력으로 돌아가고, 브라우저가 페이지를 다시 만들면 후기 카드 위치를 복원해요.
 SFUI.boardNavigation = SFUI.reviewNavigation = (function () {
   function keyFor(path) { return path === '/insight' ? 'sfInsightReturn' : 'sfReviewReturn'; }
@@ -132,11 +123,12 @@ SFUI.styleReviewCards = function (root) {
     if (wr) wr.textContent = wr.textContent.replace(/^\s*\d+\s*기\s*·\s*/, ''); // (10/27) 기수는 빼고 이름·소속만(규동님 (더힐실버타운)), 날짜는 css qa/08 에서 숨김
     var cw = it.querySelector('.card_wrapper');
     // (10/27) 사진 없던 후기: 사장님이 고른 공식 후기 페이지 사진(apply.seniorfuture.kr/reviews 번호)을 붙여요
-    var who = wr && wr.textContent.trim(), ph = who && PHOTO[who];
+    var ph = id && SFUI.reviewPhoto[id];
     if (cw && ph && !/thumbnail|upload|sf-rvph/.test(cw.getAttribute('style') || '')) {
-      cw.style.backgroundImage = 'url("' + PH_BASE + 'rv-' + ph + '.jpg?sf-rvph")';
-      cw.style.backgroundSize = 'cover'; cw.style.backgroundPosition = 'center';
+      cw.style.backgroundImage = 'url("' + ph + '")';
+      cw.style.backgroundSize = 'cover';
     }
+    if (cw) cw.style.backgroundPosition = '50% 25%'; // (12/24) 가운데 기준으로 자르면 머리가 잘려 위쪽을 더 남겨요
     (it.closest('._card_wrap') || it).setAttribute('data-sf-ph', ph || (cw && cw.style.backgroundImage) || ('x' + Math.random()));
     if (cw && !/thumbnail|upload|sf-rvph/.test(cw.getAttribute('style') || '') && tt) { // (10/26) 원본처럼 사진 없는 후기: 한 줄 인용 상자
       it.classList.add('sf-rv-noimg');
