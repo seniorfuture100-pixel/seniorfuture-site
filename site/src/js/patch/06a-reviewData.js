@@ -55,6 +55,27 @@ SFUI.reviewData.forEach(function (r) {
   if (/^\d+$/.test(r[4])) r[4] = 'https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@86f1fd00edc536c4cf86b8e8be20d3dd7fed21b8/site/assets/reviews/rv-' + r[4] + '.jpg?sf-rvph';
   SFUI.reviewPhoto[r[3]] = r[4];
 });
+// (12/24 사장님) 같은 사진(닮은 사진 2쌍 포함)이 앞뒤 5칸 안에 붙지 않게 후기 순서만 바꿔요. 상세페이지·목록이 같이 써요. last: 바로 앞에 이미 놓인 것들, hold: 자리가 없는 것을 다음 묶음까지 맡아 둘 배열(목록은 휴대폰 5개·PC 12개씩 이어 붙여요)
+SFUI.spreadReviews = function (items, photo, last, hold) {
+  var same = { '987717fa16e8d': 'rv-27', '2ea51098feafa': 'rv-33' }, out = (last || []).slice(-5), start = out.length, wait = [];
+  function key(x) { var k = ((photo(x) || '').match(/([\w-]+)\.jpg/) || [])[1]; return same[k] || k; }
+  function gap(x, at) { // at 자리에 넣으면 같은 사진과 몇 칸 떨어지는지
+    var k = key(x), g = 99;
+    if (k) out.forEach(function (y, i) { if (key(y) === k) g = Math.min(g, i < at ? at - i : i - at + 1); });
+    return g;
+  }
+  items.forEach(function (x) {
+    wait.push(x);
+    for (var i = 0; i < wait.length; i++) if (gap(wait[i], out.length) > 5) { out.push(wait.splice(i, 1)[0]); i = -1; }
+  });
+  if (hold) hold.push.apply(hold, wait);
+  else wait.forEach(function (x) { // 뒤에 자리가 없으면 가장 멀리 떨어지는 자리로
+    var best = out.length;
+    for (var at = best; at >= start; at--) if (gap(x, at) > gap(x, best)) best = at;
+    out.splice(best, 0, x);
+  });
+  return out.slice(start);
+};
 // (10/26) 수강평 게시판의 예시 글 6개(임의로 만든 것) — 목록·홈에서 빼요(글 자체는 관리자에서 지울 수 있어요)
 SFUI.reviewHide = { 175146386: 1, 175146384: 1, 175146382: 1, 175146380: 1, 175146377: 1, 175146374: 1 };
 // (11/2) 고객센터 공지·자주 묻는 질문의 예시 글('예시 공지예요. 실제 내용으로 바꿔 주세요.') — 없는 강의·할인·일정이 적혀 있어 목록·알림에서 빼요(patch/26g, r3 알림). 관리자에서 글을 숨기거나 고치면 여기서 지워도 돼요

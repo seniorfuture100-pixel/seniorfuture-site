@@ -146,5 +146,5 @@ SFUI.register('reviewMeta', function (root) {
   if (h1 && /^(수강평|참가자 후기)$/.test(h1.textContent.trim())) h1.textContent = '참가후기';
   if (sub && /솔직한 후기/.test(sub.textContent)) sub.textContent = '시니어퓨처와 함께한 멤버들의 이야기예요';
   SFUI.styleReviewCards(root);
-  // 게시판 순서를 그대로 유지합니다. 추가 후기도 기존 카드 뒤에 이어 붙입니다.
+  // 추가 후기는 기존 카드 뒤에 이어 붙입니다. 같은 사진끼리만 떨어뜨려요(SFUI.spreadReviews).
 })

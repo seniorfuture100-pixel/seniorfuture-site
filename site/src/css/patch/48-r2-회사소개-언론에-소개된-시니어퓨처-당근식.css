@@ -54,6 +54,10 @@
     flex-basis:290px;
     width:290px;
   }
+  :root .sf-pv-reviews .sf-review__quote {
+    min-height:5.8em;
+    font-size:16px;
+  }
   :root .sf-pv-arrows {
     display:none;
   }

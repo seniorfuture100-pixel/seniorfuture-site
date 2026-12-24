@@ -64,5 +64,5 @@
 }
 :root .sf-pv-reviews .sf-review__quote {
   min-height:4.35em;
-  font-size:18px;
+  -webkit-line-clamp:none;
 }

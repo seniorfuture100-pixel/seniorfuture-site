@@ -268,7 +268,7 @@ SFUI.register('productView', SFUI.__pv = function() {
         4: [ "시니어 산업 지도: 2027 시장 구조와 기회 읽기", "숫자로 보는 시니어 시장과 진입 기회", "52414c2f66081.jpg" ],
         6: [ "시니어 고객을 위한 보험·신탁 상품 설계 실무", "연금·보험·신탁 상품 설계 실전", "c44590cd1fc7b.jpg" ],
         10: [ "시니어 비즈니스 창업 부트캠프 8주 과정", "아이템 검증부터 첫 고객까지 8주", "e733c00cd4254.jpg" ]
-      }, m = SFUI.reviewData || [], _ = {
+      }, rv = SFUI.reviewData || [], rk = 7 * n % (rv.length - 1) + 1, m = SFUI.spreadReviews(rv.slice(rk).concat(rv.slice(0, rk)), (function(e) { return e[4]; })), _ = { // (12/24 사장님) 상품마다 다른 후기부터
         course: {
           who: [ "장기요양기관을 새로 열었거나 인수를 준비하는 원장님", "평가·인력 기준이 매번 헷갈리는 실무 책임자", "요양 산업으로 커리어를 옮기려는 30~50대 직장인" ],
           points: [ [ "수가 구조", "등급별 수가와 가산 항목을 표 하나로 정리" ], [ "인력 기준", "배치 기준과 대체 인력 운영법" ], [ "평가 대비", "지표별 준비 서류 체크리스트" ] ],
@@ -911,8 +911,9 @@ SFUI.register('productView', SFUI.__pv = function() {
     })).join("") : "";
   }
   // (10/23) 상세 '수강생 후기' — 예시 후기 대신 공식 사이트(apply.seniorfuture.kr/reviews)의 실제 멤버 후기. 수강평 게시판에 진짜 후기가 생기면 r3ReviewData 가 그걸로 바꿔요
+  // (12/24 사장님) 본문은 자르지 않고 전부 — 앞부분만 보이면 '막막했어요'에서 끝나 뜻이 거꾸로 보여요
   function rc(e) {
-    return '<a class="sf-review sf-slide" href="' + (e[3] ? "/review/?bmode=view&idx=" + e[3] : "/review") + '"><span class="sf-review__course">' + oe(e[0]) + '</span><span class="sf-review__top">' + (e[4] ? '<img class="sf-review__thumb" src="' + oe(e[4]) + '" alt="" loading="lazy">' : '<span class="sf-review__thumb sf-review__init" aria-hidden="true">' + oe((e[0].split("·").pop().trim() || "후").charAt(0)) + "</span>") + '<span class="sf-review__quote">' + oe(e[1]) + '</span></span><span class="sf-review__body">' + oe(e[2].length > 76 ? e[2].slice(0, 76).replace(/\s+\S*$/, "").replace(/[.,]+$/, "") + "…" : e[2]) + '</span><span class="sf-review__more">후기 자세히 보기 →</span></a>';
+    return '<a class="sf-review sf-slide" href="' + (e[3] ? "/review/?bmode=view&idx=" + e[3] : "/review") + '"><span class="sf-review__course">' + oe(e[0]) + '</span><span class="sf-review__top">' + (e[4] ? '<img class="sf-review__thumb" src="' + oe(e[4]) + '" alt="" loading="lazy">' : '<span class="sf-review__thumb sf-review__init" aria-hidden="true">' + oe((e[0].split("·").pop().trim() || "후").charAt(0)) + "</span>") + '<span class="sf-review__quote">' + oe(e[1]) + '</span></span><span class="sf-review__body">' + oe(e[2]) + '</span><span class="sf-review__more">후기 자세히 보기 →</span></a>';
   }
   function ue() {
     // (11/1) 첫 그림 전엔 앞의 6장만 그리고, 나머지는 첫 그림 바로 뒤에 이어 붙여요 — 47장을 한 번에 그리면 상세 첫 화면이

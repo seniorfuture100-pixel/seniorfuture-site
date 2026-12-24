@@ -2105,10 +2105,18 @@
     var board = n('[data-widget-type="board"]'), list = board && n('.list-style', board);
     if (!list || !SFUI.once(list, 'ReviewPages')) return;
     var restore = SFUI.reviewNavigation && SFUI.reviewNavigation.list(list);
+    var placed = [], hold = [], place = function (cards, more) {
+      var o = SFUI.spreadReviews(hold.splice(0).concat(cards), function (x) { return x.getAttribute('data-sf-ph'); }, placed, more && hold);
+      hold.forEach(function (x) { x.remove(); });
+      o.forEach(function (x) { list.appendChild(x); });
+      placed = placed.concat(o);
+    };
+    SFUI.styleReviewCards(list);
+    place(a('._card_wrap', list), true);
     collectBoard(board, list, function (fragment) {
       SFUI.styleReviewCards(fragment);
-      list.appendChild(fragment);
-      }, function (more) { if (restore) restore(!more); })();
+      place(a('._card_wrap', fragment), true);
+      }, function (more) { if (!more) place([]); if (restore) restore(!more); })();
   })), SFUI.register("r3RefOrder", (function() {
     if (/^\/shop_payment\/?$/.test(location.pathname) && !window.__r3RefOrder) {
       window.__r3RefOrder = 1;
