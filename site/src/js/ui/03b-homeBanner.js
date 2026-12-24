@@ -8,7 +8,7 @@ SFUI.register('homeBanner', function () {
   var el = document.querySelector('.sfw-banner'), track = el && el.querySelector('[data-sf-track]');
   if (!track || track.querySelector('.sf-hb') || track.querySelector('[data-sf-clone]')) return;
   // 주소는 Header 의 sf-config(blocks/config.js)와 같아요 — 거기서 첫 장을 미리 받아요. 뒤 값은 예전 Header 일 때 대비
-  var BASE = window.SF_HB_BASE || 'https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@6dbce77acc94f167a249e3a7e6b27a22e6cc53fd/site/assets/home-banner/';
+  var BASE = window.SF_HB_BASE || 'https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@5ae6e477edae9466381fb016aff7d15742b14af4/site/assets/home-banner/';
   var SLIDES = [
     { k: 'lecture', href: '/course/?idx=115', img: '1-imkiwoong-ai.jpg', alt: '요양·돌봄 AI 실전반 — 장기요양기관 AI 업무도구 만들기. 임기웅 강의 보기' },
     { k: 'edu', href: '/course', img: '2-course.jpg', alt: '시니어 시장 분야별 탑티어 전문가의 교육. 전체 강의 보러가기' },
@@ -17,7 +17,7 @@ SFUI.register('homeBanner', function () {
     { k: 'partner', href: '/partner', img: '5-partner.jpg', alt: '현장 전문가를 강사로 모십니다. 파트너 신청하기' },
     { k: 'biz', href: '/business', img: '6-business.jpg', alt: '시니어 사업의 실행 파트너 — 교육·홍보·프로젝트. 협업 문의하기' },
     { k: 'insight', href: '/insight', img: '7-insight.jpg', alt: '국내외 사례로 읽는 시니어 비즈니스. 인사이트 읽으러 가기' },
-    { k: 'meet', href: '/community', img: '8-community.jpg', alt: '같은 고민을 가진 사람들과 함께 성장하는 커뮤니티. 이번 달 모임 보기' }
+    { k: 'meet', href: '/community', img: '8-community.jpg', alt: '같은 고민을 가진 사람들과 함께 성장하는 커뮤니티. 사람과 기회 만나러 가기' }
   ];
   if (window.SF_PG_HIDE) SLIDES = SLIDES.filter(function (s) { return s.k !== 'partner'; });   // (11/2) PG 재심사 스위치(blocks/config.js) — 끄면 다시 보여요
   track.innerHTML = SLIDES.map(function (s, i) {

@@ -67,7 +67,7 @@ if (window.SF_PG_HIDE) {
 // (11/3 사장님) Microsoft Clarity 히트맵 끔 — 휴대폰 스크롤 때마다 화면 위치를 다시 계산해 0.1~0.2초씩 멈췄어요.
 //   다시 켜려면 v1.0.208 의 이 자리 블록(프로젝트 z7cxscbz9h)을 되살려 배포. Clarity 계정·프로젝트는 그대로 있어요
 // (12/22) 홈 배너 사진 주소(ui/03b-homeBanner.js 가 같이 써요). 홈에서는 첫 장과 양옆 장을 묶음 파일과 동시에 받기 시작해 들어오자마자 보여요
-window.SF_HB_BASE = 'https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@6dbce77acc94f167a249e3a7e6b27a22e6cc53fd/site/assets/home-banner/';
+window.SF_HB_BASE = 'https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@5ae6e477edae9466381fb016aff7d15742b14af4/site/assets/home-banner/';
 if (location.pathname === '/') ['1-imkiwoong-ai.jpg', '2-course.jpg', '8-community.jpg'].forEach(function (f, i) {
   var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = window.SF_HB_BASE + (window.matchMedia('(max-width:767.98px)').matches ? 'm/' : '') + f;
   if (!i) l.setAttribute('fetchpriority', 'high');
