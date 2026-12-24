@@ -257,7 +257,7 @@
     justify-content:flex-start!important;
     aspect-ratio:760/340!important;
     padding:0 0 0 max(16px,calc(56px * var(--hb-k,.47)))!important;
-    border-radius:12px!important;
+    border-radius:0!important;
   }
   :root body .sfw-banner__slide.sf-hb .sf-hb__art {
     top:0;
