@@ -2089,6 +2089,18 @@
   SFUI.register("r3ReviewData", (function() {
     var t = n("#sf-pv-review [data-sf-track]");
     t && t.classList.add("r3-rv-ready");
+    // (12/24) 상세 후기도 옆으로 넘길 때 사진이 빈칸으로 보였어요 → 후기 칸이 가까워지면 화면 밖 1500px 까지의 카드 사진을 미리 받아요(47장을 한꺼번에 받지는 않아요)
+    if (t && SFUI.once(t, "ReviewPhotos")) {
+      var near = new IntersectionObserver((function(x) {
+        if (!x.some((function(y) { return y.isIntersecting; }))) return;
+        near.disconnect();
+        var side = new IntersectionObserver((function(z) {
+          z.forEach((function(y) { y.isIntersecting && (y.target.loading = "eager", side.unobserve(y.target)); }));
+        }), { root: t, rootMargin: "0px 1500px" });
+        a("img", t).forEach((function(m) { side.observe(m); }));
+      }), { rootMargin: "1200px 0px" });
+      near.observe(t);
+    }
     if (!/^\/review\/?$/.test(location.pathname) || /bmode=|idx=/.test(location.search)) return;
     var board = n('[data-widget-type="board"]'), list = board && n('.list-style', board);
     if (!list || !SFUI.once(list, 'ReviewPages')) return;

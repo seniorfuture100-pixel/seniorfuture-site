@@ -1,4 +1,4 @@
-﻿/* 화면 묶음: common | 원본: src/sf-fixes.css · 무료 라이브 신청 완료 카드 (Figma 13 시스템 화면) */
+/* 화면 묶음: common | 원본: src/sf-fixes.css · 무료 라이브 신청 완료 카드 (Figma 13 시스템 화면) */
 html body .sf-done {
   box-sizing:border-box;
   max-width:560px;
@@ -400,6 +400,7 @@ html body .sf-fix-end {
   }
   :root body .sf-pv-reviews .sf-review__thumb {
     width:104px;
+    height:78px;
   }
   :root body .sf-pv-reviews .sf-review__quote {
     min-width:0;
