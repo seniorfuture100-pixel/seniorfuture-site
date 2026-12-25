@@ -34,14 +34,25 @@
     if (p === '/shop_payment') document.addEventListener('click', function (e) {
       if (!e.target.closest || !e.target.closest('.r3pay-submit,.r3pay-mbtn')) return; // 신청 버튼은 폼 밖(r3/07 이 옮김)이라 submit 대신 click
       var b = document.querySelector('.r3pay-submit'), t = document.querySelector('.r3pay-tile[aria-checked="true"]');
-      try { sessionStorage.setItem('sf-pay-dep', t && /입금|가상계좌/.test(t.textContent) ? '1' : ''); sessionStorage.setItem('sf-pay-amt', b && (b.textContent.match(/[\d,]+원/) || [''])[0] + (t ? ' · ' + t.textContent.trim() : '')); } catch (x) {} // 입금 안내가 필요한 주문은 완료 화면이 영수증을 기다려요
-      if (kind === 'order' || !b || !/무료/.test(b.textContent) || document.querySelector('.sf-done-wait')) return;
-      var ov = document.createElement('div'), A = window.alert, mo, off = function () { ov.remove(); mo.disconnect(); window.alert = A; document.documentElement.classList.remove('sf-done-on'); };
-      ov.className = 'sf-done-wait';
-      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#fff;padding:40px 16px';
-      document.body.appendChild(ov); make(ov.appendChild(document.createElement('i'))); c.style.pointerEvents = 'none'; rowsTo([['주문번호', ' '], ['결제 금액', '무료']]);
+      try { sessionStorage.setItem('sf-pay-dep', t && /입금|가상계좌/.test(t.textContent) ? '1' : ''); sessionStorage.setItem('sf-pay-amt', b && /무료/.test(b.textContent) ? '무료' : b && (b.textContent.match(/[\d,]+원/) || [''])[0] + (t ? ' · ' + t.textContent.trim() : '')); } catch (x) {} // 입금 안내가 필요한 주문은 완료 화면이 영수증을 기다려요
+      if (kind === 'order' || !b || !/무료/.test(b.textContent) || document.querySelector('.sf-done')) return;
+      // (12/25 사장님) 전체 덮개(머리글 없음·흰 바탕) 대신 완료 화면과 같은 자리·같은 바탕에 카드를 그려요 — 완료 화면으로 넘어가도 그대로라 한 번만 뜬 것처럼 보여요
+      var host = spot(), sec = host && host.closest('.section_wrap'); if (!host) return;
+      var A = window.alert, H = document.documentElement, y = window.pageYOffset, put = [], hide = function (el, css) { put.push([el, el.getAttribute('style')]); el.style.cssText += ';' + css; }, mo;
+      var off = function () { c && c.remove(); c = null; mo.disconnect(); window.alert = A; H.classList.remove('sf-done-on'); put.forEach(function (x) { x[1] === null ? x[0].removeAttribute('style') : x[0].setAttribute('style', x[1]); }); put = []; try { sessionStorage.removeItem('sf-done-wait'); } catch (x) {} window.scrollTo(0, y); };
+      hide(host, 'position:absolute;height:0;overflow:hidden;opacity:0;pointer-events:none'); // 신청은 아임웹이 계속 처리하니 지우지 않고 안 보이게만
+      [].forEach.call(document.querySelectorAll('.r3pay-mbar'), function (el) { hide(el, 'opacity:0;pointer-events:none'); });
+      sec && hide(sec, 'background:#f3f3f3!important;padding-bottom:0!important');
+      hide(document.body, 'pointer-events:none');
+      make(host); c.className += ' sf-done-wait'; rowsTo([['주문번호', ' '], ['결제 금액', '무료']]);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      var r = c.getBoundingClientRect();
+      try { sessionStorage.setItem('sf-done-wait', '<div style="position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;background:linear-gradient(#fff ' + (sec ? sec.getBoundingClientRect().top : 0) + 'px,#f3f3f3 0)"><div style="position:absolute;top:' + r.top + 'px;left:' + r.left + 'px;width:' + r.width + 'px">' + c.outerHTML.replace('<section ', '<section style="margin:0;max-width:none" ') + '</div></div>'); } catch (x) {}
       window.alert = function () { off(); return A.apply(window, arguments); };
-      mo = new MutationObserver(function () { document.querySelector('.is-err,[aria-invalid="true"],.ReactModal__Content') && off(); });
+      mo = new MutationObserver(function (list) {
+        if (document.querySelector('.is-err,[aria-invalid="true"],.ReactModal__Content')) return off();
+        list.forEach(function (x) { x.target === document.body && [].forEach.call(x.addedNodes, function (n) { n.style && hide(n, 'visibility:hidden'); }); }); // 아임웹 '처리 중' 표시가 카드 위에 겹치지 않게
+      });
       mo.observe(document.body, { childList: true, subtree: true, attributes: true });
       setTimeout(off, 10000);
     }, true);
@@ -94,6 +105,8 @@
         q(1711958816, amt), q(721357332, how)].join('&') }).catch(function () {});
   };
   var paid0 = ''; try { paid0 = sessionStorage.getItem('sf-pay-free') || ''; } catch (x) {}
+  // 카드 자리: 주문서·완료 화면이 같은 틀이라 결제 위젯 바로 앞이면 두 화면에서 위치가 똑같아요
+  var spot = function () { return document.querySelector('[data-widget-type^="shop_payment"]'); };
   var c = null, nativeNext = null, shown = '', recorded = '';
   var make = function (host) {
     c = document.createElement('section');
@@ -101,7 +114,9 @@
     c.innerHTML = '<span class="sf-done-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' +
       '<h1 id="sf-done-h">' + C.h + '</h1><p>' + C.p + '</p><dl class="sf-done-info" hidden></dl>' +
       '<div class="sf-done-btns"><a class="sf-done-home" href="/">홈으로</a><a class="sf-done-main" href="' + (guest ? '/login' : room) + '">' + (guest ? '주문 조회' : C.b || '마이페이지') + '</a></div>';
+    if (W) c.querySelector('svg').style.cssText = 'animation:none;stroke-dashoffset:0'; // 주문서에서 이미 그려진 체크 표시를 다시 움직이지 않게
     host.parentNode.insertBefore(c, host);
+    if ((host = c.closest('main'))) host.style.minHeight = '640px'; // 두 화면의 칸 높이가 같아 푸터가 움직이지 않아요
     document.documentElement.classList.add('sf-done-on');
     // (11/6 사장님) 푸터는 페이지 전체 로드 뒤에 보이는데(ui/30) 완료 화면은 아임웹 결제 스크립트로 로드가 늦어요 → 카드가 자리를 잡으면 바로 보여요
     document.documentElement.classList.add('sf-ft-ready');
@@ -143,7 +158,7 @@
   document.addEventListener('sf:roominfo', function () { c && chat(); });
   var draw = function () {
     var host = document.getElementById('oms-shop-payment-complete');
-    if (!host) return;
+    if (!host) { if (W && !c && (host = spot())) { make(host); rowsTo([['주문번호', fast[1]], ['결제 금액', '무료']]); } return; }
     var receipt = receiptFields(host), fields = receipt.fields;
     var no = (fields['주문번호'] || '').replace(/\s*(?:번호\s*)?복사(?:하기)?$/, '').trim();
     var how = fields['결제정보'] || '', amt = fields['결제금액'] || '';
@@ -200,13 +215,34 @@
     if (!c || !c.isConnected) { make(host); shown = ''; }
     if (shown !== signature) { shown = signature; rowsTo(rows); }
   };
-  if (p === '/shop_payment') return; // 주문서는 덮개용 make()까지만
+  if (p === '/shop_payment') { // 주문서는 make()까지만 — 완료 문구가 나중에 바뀌지 않게 상품 글([톡방])을 미리 읽어 둬요
+    document.addEventListener('DOMContentLoaded', function () { pidx && SFUI.roomInfo && SFUI.roomInfo(pidx, function () {}); });
+    return;
+  }
+  // (12/25 사장님) 주문서에서 이미 완료 카드를 보여 줬으면(W) 흰 화면 없이 이어서 보여요
+  //   크롬: 본문이 다 올 때까지 앞 화면을 그대로 둬요(blocking=render) · 아이폰 등 모르는 브라우저: 주문서에서 저장한 같은 카드를 먼저 그려요
+  var W = ''; try { W = fast && sessionStorage.getItem('sf-done-wait') || ''; sessionStorage.removeItem('sf-done-wait'); } catch (x) {}
+  if (W) {
+    var lk = document.createElement('link');
+    if ('blocking' in lk && 'onpagereveal' in window) { lk.rel = 'expect'; lk.href = '#hidden_frame'; lk.blocking = 'render'; document.head.appendChild(lk); }
+    else {
+      var bo = new MutationObserver(function () {
+        if (!document.body) return;
+        bo.disconnect();
+        var ov = document.createElement('div'); ov.innerHTML = W; document.body.insertBefore(ov, document.body.firstChild);
+        ov.querySelector('svg').style.cssText = 'animation:none;stroke-dashoffset:0';
+        document.documentElement.classList.add('sf-init');
+        document.addEventListener('DOMContentLoaded', function () { ov.remove(); });
+      });
+      bo.observe(document.documentElement, { childList: true });
+    }
+  }
   var selector = '#oms-shop-payment-complete';
   new MutationObserver(function (changes) {
     if (changes.some(function (change) {
       var el = change.target.nodeType === 1 ? change.target : change.target.parentElement;
       return el && el.closest(selector) || [].some.call(change.addedNodes, function (node) {
-        return node.nodeType === 1 && (node.matches(selector) || node.querySelector(selector));
+        return node.nodeType === 1 && (node.matches(selector) || node.querySelector(selector) || W && !c && spot());
       });
     })) draw();
   }).observe(document.documentElement, {childList: true, subtree: true, characterData: true});
