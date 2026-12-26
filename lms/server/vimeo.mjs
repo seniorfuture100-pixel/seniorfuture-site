@@ -44,6 +44,9 @@ export async function create(env, name, size) {
   return { id, uploadLink: j.upload.upload_link };
 }
 
+// 영상 길이(초). 처리 중이면 0
+export async function duration(env, id) { return Math.round((await call(env, 'GET', '/videos/' + id + '?fields=duration')).duration) || 0; }
+
 export async function rename(env, id, name) { await call(env, 'PATCH', '/videos/' + id, { name }); }
 // 지우면 Vimeo 에서 영상이 완전히 없어져요(되돌릴 수 없음) — 화면에서 한 번 더 물어요
 export async function remove(env, id) { await call(env, 'DELETE', '/videos/' + id); }

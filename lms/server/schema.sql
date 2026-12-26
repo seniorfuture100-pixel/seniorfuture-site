@@ -1,4 +1,6 @@
 -- 시니어퓨처 자체 강의실(LMS) DB 표 — Supabase(Postgres) SQL 편집기에 그대로 붙여 넣어요.
+-- 새 DB 에도, 이미 쓰고 있는 DB 에도 '이 파일 전체'를 한 번 실행하면 돼요. 이미 있는 것은 건너뛰어서 여러 번 실행해도 안전하고, 자료를 지우거나 고치지 않아요.
+-- 순서: ① 이 파일 실행 → ② 새 서버 코드 배포(반대로 하면 새 칸이 없어 저장이 실패해요). 맨 아래 표에서 결과를 확인해요.
 -- 모든 표는 서버(Edge Function, service_role 키)만 읽고 써요. 브라우저가 직접 못 보게 RLS 를 켜고 정책은 두지 않아요.
 
 create table if not exists members (
@@ -186,7 +188,7 @@ alter table assignments add column if not exists opts jsonb;
 alter table submissions add column if not exists answers jsonb;
 alter table submissions add column if not exists score int;
 
--- ── 12/26 결함 수정(F1). 실제 서버에는 새 서버 코드를 올리기 '전에' 아래를 먼저 실행해요(문서 F1-서버-수정.md 의 확인 질의 먼저) ──
+-- ── 12/26 결함 수정 ──
 -- 관리자가 손으로 바꾼 수강 줄 표시: 주문 취소·그룹 자동 처리가 이 줄은 건드리지 않아요
 alter table enrollments add column if not exists locked boolean not null default false;
 -- 강의·과제·댓글 지우기(보관): 지운 때. 비우면 되살아나요
@@ -205,9 +207,50 @@ create table if not exists certificates (
 );
 alter table certificates enable row level security;
 grant all on certificates to service_role;
+-- 수강이 닫힌 까닭: closed = refund 취소·환불 | rejected 신청 거절 | removed 관리자가 제외 | group 그룹에서 빠짐(수강생에게 안내), reason = 관리자가 적은 메모(관리자만 봐요)
+alter table enrollments add column if not exists closed text;
+alter table enrollments add column if not exists reason text;
+-- 댓글·질문 사진(버킷 안 경로, 3장까지 줄바꿈으로 이음)과 고친 때('수정됨' 표시)
+alter table comments add column if not exists image_path text;
+alter table comments add column if not exists edited_at timestamptz;
+
+-- 아래 고유 조건을 걸기 전에 겹친 줄이 있는지 먼저 봐요. 있으면 여기서 멈추고(아무것도 안 바뀌어요) 몇 건인지 알려 줘요
+do $$
+declare a int; b int; c int;
+begin
+  select count(*) into a from (select 1 from enrollments where status in ('active', 'pending') group by member_code, course_id having count(*) > 1) x;
+  select count(*) into b from (select 1 from enrollments where source = 'order' and order_no is not null group by order_no, course_id having count(*) > 1) x;
+  select count(*) into c from (select 1 from courses where product_no is not null and coalesce((opts->>'deleted')::boolean, false) = false group by product_no having count(*) > 1) x;
+  if a + b + c > 0 then
+    raise exception '겹친 줄을 먼저 정리해 주세요 — 한 회원이 같은 강좌에 수강 중·대기 2줄 이상: %, 같은 주문이 같은 강좌에 2줄 이상: %, 같은 상품에 강좌 2개 이상: %', a, b, c;
+  end if;
+end $$;
 -- 한 회원은 한 강좌에 '수강 중·승인 대기' 줄이 하나뿐(동시에 온 요청·손 등록이 겹쳐도 두 줄이 안 생겨요). enrollments.status 에 extended(재구매로 기간을 늘린 기록)가 더해져요
 create unique index if not exists enroll_one_live on enrollments(member_code, course_id) where status in ('active', 'pending');
 -- 같은 주문은 한 강좌에 한 번만 등록
 create unique index if not exists enroll_order_once on enrollments(order_no, course_id) where source = 'order' and order_no is not null;
 -- 상품 1개 = 강좌 1개(지운 강좌 제외)
 create unique index if not exists courses_product_one on courses(product_no) where product_no is not null and coalesce((opts->>'deleted')::boolean, false) = false;
+
+-- 정원: 두 주문이 같은 순간에 와도 정원을 넘지 않게, 넣는 순간 강좌 줄을 잠그고 다시 세요. 찼으면 '승인 대기'로 바꿔 넣어요(주문으로 들어온 것만. 관리자 승인·손 등록은 정원을 넘길 수 있어요)
+create or replace function lms_capacity() returns trigger language plpgsql set search_path = public as $$
+declare cap int;
+begin
+  if new.status = 'active' and new.source = 'order' then
+    select capacity into cap from courses where id = new.course_id for no key update;
+    if cap > 0 and (select count(*) from enrollments where course_id = new.course_id and status = 'active' and (ends_at is null or ends_at > now())) >= cap then
+      new.status := 'pending';
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists enroll_capacity on enrollments;
+create trigger enroll_capacity before insert on enrollments for each row execute function lms_capacity();
+
+-- ── 확인(읽기만 해요). 아래 칸이 모두 true 면 새 서버 코드를 올려도 돼요 ──
+-- 예약 작업(5분 점검)은 따로 확인: cron.job 의 net.http_post 에 timeout_milliseconds := 60000 을 넣어야 주문이 많을 때 중간에 끊기지 않아요
+select
+  (select count(*) = 7 from information_schema.columns where table_schema = 'public' and (table_name, column_name) in (('enrollments', 'locked'), ('enrollments', 'closed'), ('enrollments', 'reason'), ('comments', 'deleted_at'), ('comments', 'image_path'), ('comments', 'edited_at'), ('lessons', 'deleted_at'))) as columns_ready,
+  to_regclass('public.certificates') is not null as certificates_ready,
+  (select count(*) = 3 from pg_indexes where schemaname = 'public' and indexname in ('enroll_one_live', 'enroll_order_once', 'courses_product_one')) as indexes_ready,
+  exists (select 1 from pg_trigger where tgname = 'enroll_capacity' and not tgisinternal) as capacity_ready;

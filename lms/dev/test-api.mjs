@@ -211,7 +211,7 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   const v1 = (await c3('GET', '/student/courses/' + C1, null, nw)).data;
   assert.equal(v1.full, true); assert.equal(v1.pending, true); assert.equal(v1.section, '추천 강좌');
   // 그룹별 공개: 그 그룹 회원과 이미 수강 중인 사람에게만 보여요
-  await adm('PATCH', '/admin/courses/' + C2, { groups: ['VIP', ' '] });
+  await adm('PATCH', '/admin/courses/' + C2, { groups: ['VIP', ' '], groupsForce: true }); // 처음 보는 그룹 값은 확인했을 때만 받아요
   assert.ok(!(await c3('GET', '/student/courses', null, me)).data.some((c) => c.id === C2));
   assert.equal((await c3('GET', '/student/courses/' + C2, null, me)).status, 404);
   assert.equal((await c3('GET', '/student/courses/' + C2, null, nw)).status, 200);                  // 수강 중
@@ -277,7 +277,7 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   const a = (method, path, body) => c(method, path, body, 'dev-admin');
   const login = async () => (await c('POST', '/auth/session', { memberCode: MEMBER })).data.token;
   // 그룹: 강좌 2 에 그룹을 걸면 그 그룹 회원은 들어올 때 자동 등록, 그룹에서 빠지면 해제
-  await a('PATCH', '/admin/courses/' + C2, { groups: ['g1'], cohort: '12기' });
+  await a('PATCH', '/admin/courses/' + C2, { groups: ['g1'], cohort: '12기', groupsForce: true });
   let tk = await login();
   assert.equal((await c('GET', '/student/courses/' + C2, null, tk)).status, 404);          // 그룹 밖 회원에게는 안 보여요
   s.db.members[0].groups = ['g1'];
@@ -328,7 +328,7 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal(cfg.cert.logo, png); assert.equal(cfg.cert.seal, ''); assert.equal(cfg.cert.template, 'B');
   assert.equal(s.db.settings.find((x) => x.key === 'config').value.cert.logo, undefined);   // 그림은 설정과 따로 둬요
   assert.deepEqual((await c('GET', '/student/config', null, tk)).data.theme, { preset: 'blue', color: '#1d4ed8', bg: '', width: 1200, css: '.x{color:red}/style>script>' });
-  assert.deepEqual((await c('GET', '/student/product/103', null, tk)).data, { button: true, courseId: C1, text: '' });
+  assert.deepEqual((await c('GET', '/student/product/103', null, tk)).data, { button: true, pending: false, startsAt: null, courseId: C1, text: '' });
   assert.equal((await c('GET', '/student/product/999', null, tk)).data.button, false);
   await a('PATCH', '/admin/config', { productButton: false });
   assert.equal((await c('GET', '/student/product/103', null, tk)).data.button, false);

@@ -2,8 +2,8 @@
 // ⚠ 실제 호출은 아직 못 해 봤어요(개발자센터 앱 등록 뒤 확인). 바뀌는 부분은 이 파일 한 곳에 모았어요.
 // app.mjs 는 아래 함수가 돌려주는 '정리된 모양'만 써요:
 //   getMember → { name, email, phone, groups } | null(없는 회원). 아임웹이 답하지 못하면 오류를 던져요
-//   주문 → { orderNo, memberCode, name, email, phone, productNos:[살아 있는 상품], canceledNos:[취소·반품 끝난 상품], paid, canceled }
-// env(서버에만): IMWEB_CLIENT_ID, IMWEB_CLIENT_SECRET, IMWEB_REDIRECT_URI, IMWEB_SITE_CODE, (선택) IMWEB_UNIT_CODE, IMWEB_API_BASE
+//   주문 → { orderNo, memberCode, name, email, phone, productNos:[살아 있는 상품], canceledNos:[취소·반품 끝난 상품], options:[{ no, key }], paid, canceled }
+// env(서버에만): IMWEB_CLIENT_ID, IMWEB_CLIENT_SECRET, IMWEB_REDIRECT_URI, IMWEB_SITE_CODE, (선택) IMWEB_UNIT_CODE, IMWEB_API_BASE, IMWEB_COHORT_FIELD(주문 품목에서 옵션 값이 든 칸, 예: productInfo.optionDetailCode — 실제 주문으로 확인 필요)
 // 토큰(Access 2시간·Refresh 90일, 갱신할 때마다 둘 다 바뀜)은 DB settings 표의 'imweb' 줄에 둬요.
 
 const BASE = (env) => env.IMWEB_API_BASE || 'https://openapi.imweb.me';
@@ -57,7 +57,7 @@ async function call(env, store, path, retried, strict) {
   if (!c) return null;
   const r = await fetch(BASE(env) + path, { headers: { authorization: 'Bearer ' + c.accessToken } });
   if (r.status === 401 && !retried) { await refresh(env, store, 0); return call(env, store, path, true, strict); }
-  if (!r.ok) { if (strict) throw new Error('아임웹 응답 ' + r.status); return null; }
+  if (!r.ok) { if (strict) throw Object.assign(new Error('아임웹 응답 ' + r.status), { status: r.status }); return null; }
   const j = await r.json();
   return j && j.data !== undefined ? j.data : j;
 }
@@ -74,9 +74,20 @@ async function unit(env, store) {
 export async function getMember(env, store, code) {
   const d = await call(env, store, '/member-info/members?' + new URLSearchParams({ page: 1, limit: 1, unitCode: await unit(env, store), memberCode: code }), false, true);
   const m = d && (d.list || [])[0];
-  // ⚠ group 항목의 모양은 문서에 자세히 없어요(실제 응답으로 확인 필요) → 글자·객체 둘 다 받아 그룹 이름·코드를 모아요
-  const groups = [].concat(m && m.group || []).reduce((a, g) => a.concat(typeof g === 'string' ? [g] : [g && g.title, g && g.siteGroupCode]), []).filter(Boolean).map(String);
-  return m && m.memberCode === code ? { name: m.name || '', email: m.email || '', phone: m.callnum || '', groups } : null;
+  return m && m.memberCode === code ? { name: m.name || '', email: m.email || '', phone: m.callnum || '', groups: groupsOf(m) } : null;
+}
+// ⚠ group 항목의 모양은 문서에 자세히 없어요(실제 응답으로 확인 필요) → 글자·객체 둘 다 받아 그룹 이름·코드를 모아요
+const groupsOf = (m) => [].concat(m.group || []).reduce((a, g) => a.concat(typeof g === 'string' ? [g] : [g && g.title, g && g.siteGroupCode]), []).filter(Boolean).map(String);
+// 모든 회원의 그룹(관리자 '회원·그룹 동기화'). 중간에 답이 없으면 오류를 던져요 — 반만 읽고 그룹에서 빠진 것으로 보지 않게
+export async function allMembers(env, store) {
+  const out = [], unitCode = await unit(env, store);
+  for (let page = 1; page <= 200; page++) {
+    const d = await call(env, store, '/member-info/members?' + new URLSearchParams({ page, limit: 100, unitCode }), false, true);
+    if (!d || !Array.isArray(d.list)) throw new Error('회원 목록을 읽지 못했어요');
+    out.push(...d.list.filter((m) => m && m.memberCode).map((m) => ({ code: m.memberCode, groups: groupsOf(m) })));
+    if (!d.list.length || page >= (d.totalPage || 1)) break;
+  }
+  return out;
 }
 // 회원 검색(강사 지정·손 등록용): 아임웹 회원 목록을 쪽마다 받아 이름·이메일·회원 코드에 글자가 든 사람을 찾아요
 // shortcut: 아임웹에 검색 조건이 없어 앞에서부터 최대 2,000명(20쪽)만 훑어요. 회원이 더 많아지면 회원 표를 주기적으로 맞추는 방식으로 바꿔요
@@ -104,32 +115,40 @@ export async function products(env, store) {
 
 const DEAD = /^(CANCEL_COMPLETE|RETURN_COMPLETE)$/;
 const prodNos = (sections) => [].concat(...sections.map((s) => (s.sectionItems || []).map((i) => +((i.productInfo || {}).prodNo) || 0))).filter(Boolean);
-export function shape(o) {
+// 주문 품목의 옵션 값: 서버에 적어 둔 칸(field) 하나만 읽어요
+function optionKey(item, field) {
+  if (!field || !/^[a-zA-Z0-9_.]+$/.test(field)) return '';
+  const v = field.split('.').reduce((x, k) => (x && typeof x === 'object' && Object.hasOwn(x, k) ? x[k] : null), item);
+  return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
+}
+export function shape(o, field) {
   if (!o || !o.orderNo) return null;
-  const pays = o.payments || [], secs = o.sections || [];
+  const pays = o.payments || [], secs = o.sections || [], alive = secs.filter((s) => !DEAD.test(s.orderSectionStatus)), nos = prodNos(alive);
   const refunded = pays.length > 0 && pays.every((p) => /^(REFUND_COMPLETE|CANCELLED_BEFORE_DEPOSIT)$/.test(p.paymentStatus));
   return {
     orderNo: String(o.orderNo), memberCode: o.memberCode || '', name: o.ordererName || '', email: o.ordererEmail || '', phone: o.ordererCall || '',
-    productNos: prodNos(secs.filter((s) => !DEAD.test(s.orderSectionStatus))), canceledNos: prodNos(secs.filter((s) => DEAD.test(s.orderSectionStatus))),
+    productNos: nos, canceledNos: prodNos(secs.filter((s) => DEAD.test(s.orderSectionStatus))).filter((n) => !nos.includes(n)), // 같은 상품을 2개 사서 1개만 취소했으면 수강은 그대로
+    options: alive.flatMap((s) => (s.sectionItems || []).map((i) => ({ no: +((i.productInfo || {}).prodNo) || 0, key: optionKey(i, field) }))),
     paid: !refunded && pays.some((p) => /^(PAYMENT_COMPLETE|PARTIAL_REFUND_COMPLETE)$/.test(p.paymentStatus)), canceled: refunded
   };
 }
-export const getOrder = async (env, store, orderNo) => shape(await call(env, store, '/orders/' + encodeURIComponent(orderNo)));
-// 한 회원의 주문(강의실에 들어올 때 바로 맞춰요)
-export async function memberOrders(env, store, code) {
-  const d = await call(env, store, '/orders?' + new URLSearchParams({ page: 1, limit: 50, memberCode: code }));
-  return ((d && d.list) || []).map(shape).filter((o) => o && o.memberCode === code);
-}
-// 최근 90일 주문(정기 점검). 테스트 연동 앱은 웹훅이 오지 않아서 이 길이 주문 연동의 본선이에요.
-export async function recentOrders(env, store) {
-  const out = [], startWtime = new Date(Date.now() - 90 * 864e5).toISOString();
-  for (let page = 1; page <= 4; page++) {
-    const d = await call(env, store, '/orders?' + new URLSearchParams({ page, limit: 50, startWtime }));
-    out.push(...((d && d.list) || []));
-    if (!d || page >= (d.totalPage || 1)) break;
+// 없는 주문이면 null, 아임웹이 답하지 못하면 오류
+export const getOrder = async (env, store, orderNo) => shape(await call(env, store, '/orders/' + encodeURIComponent(orderNo), false, true).catch((e) => { if (e.status === 404) return null; throw e; }), env.IMWEB_COHORT_FIELD);
+// 주문 목록을 끝까지 읽어요(500쪽 = 25,000건까지). 읽지 못한 쪽이 있으면 오류
+async function readPages(env, store, query) {
+  const seen = new Map();
+  for (let page = 1; page <= 500; page++) {
+    const d = await call(env, store, '/orders?' + new URLSearchParams({ page, limit: 50, ...query }), false, true);
+    if (!d || !Array.isArray(d.list)) throw new Error('주문 목록을 읽지 못했어요');
+    for (const x of d.list) { const o = shape(x, env.IMWEB_COHORT_FIELD); if (o && o.memberCode && !seen.has(o.orderNo)) seen.set(o.orderNo, o); }
+    if (!d.list.length || page >= (d.totalPage || 1)) break;
   }
-  return out.map(shape).filter((o) => o && o.memberCode);
+  return [...seen.values()];
 }
+// 한 회원의 주문(강의실에 들어올 때 바로 맞춰요)
+export const memberOrders = async (env, store, code) => (await readPages(env, store, { memberCode: code })).filter((o) => o.memberCode === code);
+// 최근 90일 주문(정기 점검). 테스트 연동 앱은 웹훅이 오지 않아서 이 길이 주문 연동의 본선이에요.
+export const recentOrders = (env, store) => readPages(env, store, { startWtime: new Date(Date.now() - 90 * 864e5).toISOString() });
 // 점검용: 아임웹이 실제로 준 응답을 상태 코드와 함께 그대로 돌려줘요(관리자만 불러요)
 export async function probe(env, store, path) {
   const c = await conf(store); if (!c) return { status: 0, body: null };

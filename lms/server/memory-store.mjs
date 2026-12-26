@@ -8,6 +8,12 @@ const UNIQUE = {
   enrollments: [{ keys: ['member_code', 'course_id'], when: live }, { keys: ['order_no', 'course_id'], when: (r) => r.source === 'order' && r.order_no != null }],
   courses: [{ keys: ['product_no'], when: (r) => r.product_no != null && !(r.opts && r.opts.deleted) }]
 };
+// schema.sql 의 lms_capacity 트리거와 같은 규칙: 주문 등록을 넣는 순간 정원이 찼으면 '승인 대기'로
+export function isFull(row, courses, rows) {
+  if (row.status !== 'active' || row.source !== 'order') return false;
+  const c = courses.find((x) => x.id === row.course_id), t = Date.now();
+  return !!c && c.capacity > 0 && rows.filter((e) => e.course_id === row.course_id && e.status === 'active' && (!e.ends_at || Date.parse(e.ends_at) > t)).length >= c.capacity;
+}
 export function memoryStore(seed) {
   const db = seed || {};
   const t = (name) => (db[name] = db[name] || []);
@@ -26,7 +32,7 @@ export function memoryStore(seed) {
       return opt && opt.limit ? rows.slice(0, opt.limit) : rows;
     },
     async get(table, where) { const r = t(table).find((x) => match(x, where)); return r ? { ...r } : null; },
-    async insert(table, row) { check(table, row); t(table).push({ ...row }); return { ...row }; },
+    async insert(table, row) { if (table === 'enrollments' && isFull(row, t('courses'), t(table))) row = { ...row, status: 'pending' }; check(table, row); t(table).push({ ...row }); return { ...row }; },
     async update(table, where, patch) { const hit = t(table).filter((r) => match(r, where)); for (const r of hit) check(table, { ...r, ...patch }, r); return hit.map((r) => ({ ...Object.assign(r, patch) })); },
     // 있으면 고치고(만든 시각은 그대로) 없으면 넣어요
     async upsert(table, row, keys) {

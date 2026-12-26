@@ -6,6 +6,7 @@
 // 사장님이 Supabase [Edge Functions → Secrets] 에 직접 넣는 값: ADMIN_TOKEN(관리자 암호), IMWEB_CLIENT_ID, IMWEB_CLIENT_SECRET, IMWEB_REDIRECT_URI, IMWEB_SITE_CODE
 import { handle } from './app.mjs';
 import { supabaseStore } from './supabase-store.mjs';
+import { memberVerifier } from './member-proof.mjs';
 
 const base = Deno.env.toObject();
 const store = supabaseStore(base);
@@ -16,6 +17,6 @@ async function loadEnv() {
     const rnd = () => crypto.randomUUID() + crypto.randomUUID();
     row = await store.insert('settings', { key: 'secrets', value: { SESSION_SECRET: rnd(), CRON_SECRET: rnd() }, updated_at: new Date().toISOString() });
   }
-  return { ALLOW_ORIGINS: 'https://seniorfuture.kr,https://www.seniorfuture.kr,https://seniorfuture100-pixel.github.io', ...row.value, ...base };
+  return { ALLOW_ORIGINS: 'https://seniorfuture.kr,https://www.seniorfuture.kr,https://seniorfuture100-pixel.github.io', ...row.value, ...base, verifyMember: memberVerifier(base) };
 }
 Deno.serve(async (req) => handle(req, await (envP = envP || loadEnv().catch((e) => { envP = null; throw e; })), store));

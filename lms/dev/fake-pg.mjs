@@ -1,7 +1,7 @@
 // 시험용 가짜 PostgREST + 가짜 아임웹. 실제 supabase-store.mjs 를 그대로 쓰고 그 아래 fetch 만 바꿔요(검수 때 쓰던 도구를 옮겨 왔어요).
 // 실제 Supabase 와 같다고 보장하지는 않아요 — 형식 검사·기본 키·고유 색인·1,000줄 상한·쪽 나눔(order/offset/count)만 흉내 내요.
 import * as app from '../server/app.mjs';
-import { memoryStore } from '../server/memory-store.mjs';
+import { memoryStore, isFull } from '../server/memory-store.mjs';
 import { supabaseStore } from '../server/supabase-store.mjs';
 import { ENV, MEMBER, seed } from './seed.mjs';
 const realFetch = globalThis.fetch;
@@ -15,9 +15,9 @@ export const SCHEMA = {
   members: { pk: ['code'], cols: { code: c('text', true), name: c('text'), email: c('text'), phone: c('text'), created_at: ts(), groups: c('jsonb') } },
   courses: { pk: ['id'], cols: { id: id(), title: c('text', true), summary: c('text', true, ''), thumb: c('text', true, ''), product_no: c('int'), days: c('int'), published: c('bool', true, false), sort: c('int', true, 0), created_at: ts(), quiz: c('jsonb'), pass_score: c('int', true, 60), materials: c('jsonb'), category: c('text'), open_at: c('ts'), section: c('text'), capacity: c('int'), approval: c('bool', true, false), groups: c('jsonb'), cohort: c('text'), apply_open: c('bool', true, false), opts: c('jsonb') } },
   lessons: { pk: ['id'], cols: { id: id(), course_id: c('uuid', true, undefined, 'courses.id'), sort: c('int', true, 0), title: c('text', true), summary: c('text', true, ''), vimeo_id: c('text', true, ''), duration: c('int', true, 0), published: c('bool', true, true), preview: c('bool', true, false), created_at: ts(), deleted_at: c('ts') } },
-  enrollments: { pk: ['id'], cols: { id: id(), member_code: c('text', true, undefined, 'members.code'), course_id: c('uuid', true, undefined, 'courses.id'), status: c('text', true, 'active'), starts_at: ts(), ends_at: c('ts'), order_no: c('text'), source: c('text', true, 'order'), created_at: ts(), cohort: c('text'), locked: c('bool', true, false) } },
+  enrollments: { pk: ['id'], cols: { id: id(), member_code: c('text', true, undefined, 'members.code'), course_id: c('uuid', true, undefined, 'courses.id'), status: c('text', true, 'active'), starts_at: ts(), ends_at: c('ts'), order_no: c('text'), source: c('text', true, 'order'), created_at: ts(), cohort: c('text'), locked: c('bool', true, false), closed: c('text'), reason: c('text') } },
   progress: { pk: ['member_code', 'lesson_id'], cols: { member_code: c('text', true, undefined, 'members.code'), lesson_id: c('uuid', true, undefined, 'lessons.id'), position: c('int', true, 0), watched: c('int', true, 0), done: c('bool', true, false), done_at: c('ts'), updated_at: ts() } },
-  comments: { pk: ['id'], cols: { id: id(), lesson_id: c('uuid', true, undefined, 'lessons.id'), member_code: c('text', true, undefined, 'members.code'), kind: c('text', true, 'comment'), body: c('text', true), answer: c('text'), hidden: c('bool', true, false), created_at: ts(), deleted_at: c('ts') } },
+  comments: { pk: ['id'], cols: { id: id(), lesson_id: c('uuid', true, undefined, 'lessons.id'), member_code: c('text', true, undefined, 'members.code'), kind: c('text', true, 'comment'), body: c('text', true), answer: c('text'), hidden: c('bool', true, false), created_at: ts(), deleted_at: c('ts'), image_path: c('text'), edited_at: c('ts') } },
   order_events: { pk: ['id'], cols: { id: id(), payload: c('jsonb', true), result: c('text', true, ''), created_at: ts() } },
   admin_log: { pk: ['id'], cols: { id: id(), action: c('text', true), detail: c('jsonb'), created_at: ts() } },
   material_opens: { pk: ['member_code', 'course_id', 'title'], cols: { member_code: c('text', true, undefined, 'members.code'), course_id: c('uuid', true, undefined, 'courses.id'), title: c('text', true), created_at: ts(), updated_at: ts() } },
@@ -105,6 +105,7 @@ export function fakePg(seedData, opts) {
       }
       if (method === 'POST') {
         const o = checked(name, body, true), t = T(name);
+        if (name === 'enrollments' && isFull(o, rows('courses'), rows(name))) o.status = 'pending'; // schema.sql 의 lms_capacity 트리거
         try { uniq(name, o); } catch (e) { if (/ignore-duplicates/.test((init.headers && init.headers.prefer) || '')) return J([], 201); throw e; }
         rows(name).push(o); return J([outRow(name, o)], 201);
       }
