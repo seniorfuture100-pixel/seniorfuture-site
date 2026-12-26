@@ -185,3 +185,29 @@ alter table courses add column if not exists opts jsonb;
 alter table assignments add column if not exists opts jsonb;
 alter table submissions add column if not exists answers jsonb;
 alter table submissions add column if not exists score int;
+
+-- ── 12/26 결함 수정(F1). 실제 서버에는 새 서버 코드를 올리기 '전에' 아래를 먼저 실행해요(문서 F1-서버-수정.md 의 확인 질의 먼저) ──
+-- 관리자가 손으로 바꾼 수강 줄 표시: 주문 취소·그룹 자동 처리가 이 줄은 건드리지 않아요
+alter table enrollments add column if not exists locked boolean not null default false;
+-- 강의·과제·댓글 지우기(보관): 지운 때. 비우면 되살아나요
+alter table lessons add column if not exists deleted_at timestamptz;
+alter table assignments add column if not exists deleted_at timestamptz;
+alter table comments add column if not exists deleted_at timestamptz;
+-- 수료증 발급 기록: 한 번 받으면 수강 기간이 끝나거나 강좌가 비공개가 돼도 번호·날짜가 그대로예요
+create table if not exists certificates (
+  member_code text not null references members(code),
+  course_id uuid not null references courses(id),
+  no text not null,                    -- SF-YYYYMMDD(한국 날짜)-코드
+  title text not null default '',      -- 발급 때의 강좌 이름
+  issued_at timestamptz not null,      -- 수료한 때(마지막 강의를 끝낸 시각)
+  created_at timestamptz not null default now(),
+  primary key (member_code, course_id)
+);
+alter table certificates enable row level security;
+grant all on certificates to service_role;
+-- 한 회원은 한 강좌에 '수강 중·승인 대기' 줄이 하나뿐(동시에 온 요청·손 등록이 겹쳐도 두 줄이 안 생겨요). enrollments.status 에 extended(재구매로 기간을 늘린 기록)가 더해져요
+create unique index if not exists enroll_one_live on enrollments(member_code, course_id) where status in ('active', 'pending');
+-- 같은 주문은 한 강좌에 한 번만 등록
+create unique index if not exists enroll_order_once on enrollments(order_no, course_id) where source = 'order' and order_no is not null;
+-- 상품 1개 = 강좌 1개(지운 강좌 제외)
+create unique index if not exists courses_product_one on courses(product_no) where product_no is not null and coalesce((opts->>'deleted')::boolean, false) = false;

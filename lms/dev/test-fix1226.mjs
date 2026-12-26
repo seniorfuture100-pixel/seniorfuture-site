@@ -1,0 +1,225 @@
+// 12/26 결함 수정 점검. 실행: node lms/dev/test-fix1226.mjs
+// 같은 시험을 시험용 DB(메모리)와 실제 supabase-store + 가짜 PostgREST 두 가지로 돌려요.
+import assert from 'node:assert/strict';
+import { mk, order } from './fake-pg.mjs';
+import { MEMBER } from './seed.mjs';
+
+const C1 = '11111111-1111-4111-8111-111111111111', C2 = '22222222-2222-4222-8222-222222222222', C3 = '33333333-3333-4333-8333-333333333333';
+const L = (n) => 'aaaaaaaa-aaaa-4aaa-8aaa-00000000000' + n, A1 = 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001';
+const M2 = 'm20261226fixmember002', M3 = 'm20261226fixmember003', M4 = 'm20261226fixmember004';
+console.error = () => {}; // 일부러 낸 장애의 서버 기록은 숨겨요
+const live = (db, code, course) => db.enrollments.filter((e) => e.member_code === code && e.course_id === course && (e.status === 'active' || e.status === 'pending'));
+
+for (const pg of [false, true]) {
+  const tag = pg ? '[실제형 DB] ' : '[시험 DB] ';
+
+  // ── 로그인·주문 맞추기 ──
+  {
+    const s = mk({ pg: pg && { latency: 2 }, imweb: true });
+    s.im.members[M2] = { memberCode: M2, name: '이회원', email: 'm2@example.com', callnum: '' };
+    s.im.orders.O1 = order('O1', M2, [82]);
+    // B4-01 로그인 요청 두 개가 동시에 와도 수강 줄은 하나
+    const two = await Promise.all([s.call('POST', '/auth/session', { memberCode: M2 }), s.call('POST', '/auth/session', { memberCode: M2 })]);
+    assert.deepEqual(two.map((r) => r.status), [200, 200], tag + '동시 로그인');
+    assert.equal(live(s.db, M2, C2).length, 1, tag + '동시 로그인 → 수강 1줄');
+    const t2 = two[0].data.token;
+    // B4-02 화면이 보낸 이름으로 회원 이름을 바꾸지 못해요
+    await s.call('POST', '/auth/session', { memberCode: M2, name: '가짜이름' });
+    assert.equal(s.db.members.find((m) => m.code === M2).name, '이회원');
+    // B4-09 아임웹이 답하지 않으면: 왔던 회원은 들어오고, 처음 온 회원은 503(없는 회원 401 과 구분)
+    s.im.apiFail = 500;
+    assert.equal((await s.call('POST', '/auth/session', { memberCode: M2 })).status, 200);
+    assert.equal((await s.call('POST', '/auth/session', { memberCode: M3 })).status, 503);
+    // B7 정기 점검은 아임웹이 죽어도 200 으로 끝나고 까닭을 남겨요
+    s.im.netFail = true;
+    const cron = await s.call('POST', '/cron/sync', {}, 'dev-cron');
+    assert.equal(cron.status, 200); assert.ok(cron.data.error, tag + '점검 오류 기록');
+    s.im.netFail = false; s.im.apiFail = 0;
+    assert.equal((await s.call('POST', '/auth/session', { memberCode: M3 })).status, 401);
+    // B5-03 결제 뒤 다시 로그인하지 않아도 [다시 확인]으로 열려요 + 강좌와 무관한 주문은 회원·수강 줄을 만들지 않아요
+    s.im.members[M3] = { memberCode: M3, name: '삼회원', email: 'm3@example.com', callnum: '' };
+    const t3 = (await s.call('POST', '/auth/session', { memberCode: M3 })).data.token;
+    s.im.orders.O2 = order('O2', M3, [103]);
+    s.im.orders.O9 = order('O9', M4, [555]);
+    assert.equal((await s.call('GET', '/student/lessons/' + L(1), null, t3)).status, 403);
+    assert.equal((await s.call('POST', '/student/sync', {}, t3)).status, 200);
+    assert.equal((await s.call('GET', '/student/lessons/' + L(1), null, t3)).status, 200);
+    await s.call('POST', '/cron/sync', {}, 'dev-cron');
+    assert.ok(!s.db.members.some((m) => m.code === M4), tag + '무관한 주문자는 회원 표에 안 쌓여요');
+    // 재구매: 기간제 강좌(C1 30일)는 줄을 늘리지 않고 기간만 연장, 그 주문이 취소되면 되돌려요
+    const end0 = Date.parse(live(s.db, M3, C1)[0].ends_at);
+    s.im.orders.O3 = order('O3', M3, [103]);
+    await s.call('POST', '/student/sync', {}, t3);
+    assert.equal(live(s.db, M3, C1).length, 1);
+    assert.equal(Math.round((Date.parse(live(s.db, M3, C1)[0].ends_at) - end0) / 864e5), 30, tag + '재구매 30일 연장');
+    s.im.orders.O3 = order('O3', M3, [103], 'REFUND_COMPLETE');
+    await s.call('POST', '/student/sync', {}, t3);
+    assert.equal(Math.round((Date.parse(live(s.db, M3, C1)[0].ends_at) - end0) / 864e5), 0, tag + '연장 취소');
+    // B4-28 관리자가 손으로 다시 등록한 줄은 환불 점검이 되돌리지 않아요
+    s.im.orders.O1 = order('O1', M2, [82], 'REFUND_COMPLETE');
+    await s.call('POST', '/cron/sync', {}, 'dev-cron');
+    const e1 = s.db.enrollments.find((e) => e.member_code === M2 && e.course_id === C2);
+    assert.equal(e1.status, 'canceled');
+    assert.equal((await s.adm('PATCH', '/admin/enrollments/' + e1.id, { status: 'active', ends_at: null, reason: '보상' })).status, 200);
+    await s.call('POST', '/cron/sync', {}, 'dev-cron');
+    assert.equal(live(s.db, M2, C2).length, 1, tag + '손으로 되살린 줄 유지');
+    assert.equal((await s.call('GET', '/student/lessons/' + L(4), null, t2)).status, 200);
+    // 토큰 갱신 실패는 연결 상태에 보여요
+    s.im.tokenFail = true;
+    s.db.settings.find((x) => x.key === 'imweb').value.at = 0;
+    await s.call('POST', '/cron/sync', {}, 'dev-cron');
+    assert.match((await s.adm('GET', '/admin/imweb')).data.error, /토큰/);
+  }
+  // 아임웹 키는 있는데 연결 전이고 시험 모드가 아니면 로그인을 받지 않아요(형식만 맞는 코드로 들어오던 길)
+  {
+    const s = mk({ pg, env: { DEV_LOGIN: '', IMWEB_CLIENT_ID: 'cid', IMWEB_CLIENT_SECRET: 'cs' } });
+    assert.equal((await s.call('POST', '/auth/session', { memberCode: MEMBER })).status, 503);
+  }
+
+  // ── 강좌·상품 연결 (B4-08) ──
+  {
+    const s = mk({ pg });
+    assert.equal((await s.adm('POST', '/admin/courses', { title: '겹침', product_no: 82 })).status, 409);
+    await s.adm('PATCH', '/admin/courses/' + C2, { opts: { deleted: true } });
+    const nu = (await s.adm('POST', '/admin/courses', { title: '새 강좌', product_no: 82, published: true })).data;
+    assert.equal(nu.sort, 4, tag + '새 강좌는 맨 뒤');
+    const { enrollByOrder } = await import('../server/app.mjs');
+    assert.match((await enrollByOrder(s.store, { orderNo: 'B1', memberCode: M2, productNos: [82, 82] }))[0], /: 등록$/);
+    assert.equal(live(s.db, M2, nu.id).length, 1); assert.equal(live(s.db, M2, C2).length, 0);
+    assert.equal((await s.adm('PATCH', '/admin/courses/' + C2, { opts: { deleted: false } })).status, 409); // 되살릴 때도 겹침 확인
+    assert.deepEqual(await enrollByOrder(s.store, { orderNo: 'B2', memberCode: '', productNos: [82] }), ['비회원 주문 — 건너뜀(관리자 화면에서 손으로 등록)']);
+    // 입력 검사: DB 오류(500) 대신 400
+    for (const b of [{ title: '  ' }, { title: 'x', days: -3 }, { title: 'x', product_no: 99999999999 }, { title: 'x', sort: 'abc' }]) assert.equal((await s.adm('POST', '/admin/courses', b)).status, 400, tag + JSON.stringify(b));
+    assert.equal((await s.adm('POST', '/admin/courses/' + C1 + '/lessons', { title: '강', vimeo: '주소아님' })).status, 400);
+    assert.equal((await s.adm('POST', '/admin/courses/99999999-9999-4999-8999-999999999999/lessons', { title: '강' })).status, 404);
+    assert.equal((await s.adm('PATCH', '/admin/lessons/abc', { title: 'x' })).status, 404);
+    assert.equal((await s.adm('PATCH', '/admin/lessons/' + L(1), {})).status, 200, tag + '빈 수정은 지금 줄을 돌려줘요');
+    assert.equal((await s.adm('PATCH', '/admin/config', { theme: { width: 99 } })).status, 400);
+    assert.equal((await s.call('POST', '/admin/courses', null, 'dev-admin', { raw: '{"title":"' + 'x'.repeat(1100000) + '"}' })).status, 413);
+    // 강의 지우기(보관)·되살리기
+    assert.equal((await s.adm('POST', '/admin/lessons/' + L(3) + '/delete', {})).status, 200);
+    assert.equal((await s.adm('GET', '/admin/courses')).data.find((c) => c.id === C1).lessons.length, 2);
+    assert.equal((await s.adm('GET', '/admin/courses?deleted=1')).data.find((c) => c.id === C1).lessons.length, 3);
+    assert.equal((await s.adm('POST', '/admin/lessons/' + L(3) + '/delete', { restore: true })).data.deleted_at, null);
+  }
+
+  // ── 권한·공개 범위, 진도 ──
+  {
+    const s = mk({ pg, env: { SKIP_WATCH_CHECK: '' } });
+    const me = await s.login(), other = await s.login(M2);
+    const prog = (b, tk) => s.call('POST', '/student/progress', { lessonId: L(2), position: 0, watched: 0, ...b }, tk || me);
+    // B4-06 수강생이 보낸 길이로 강의 길이가 바뀌지 않고, 한 번에 '다 봤다'고 해도 30초까지만 인정
+    assert.equal((await prog({ watched: 62, duration: 1 })).data.done, false);
+    assert.equal(s.db.lessons.find((l) => l.id === L(2)).duration, 62);
+    assert.equal((await prog({ watched: 62 })).data.watched <= 40, true);
+    assert.equal((await prog({ lessonId: 'abc' })).status, 404);                       // B4-15 형식이 틀린 번호
+    assert.equal((await s.call('GET', '/student/courses/abc', null, me)).status, 404);
+    assert.equal((await prog({}, other)).status, 403);                                 // 수강 전
+    // 댓글 읽기도 수강생만(맛보기 강의 제외)
+    assert.equal((await s.call('GET', '/student/lessons/' + L(2) + '/comments', null, other)).status, 403);
+    const cm = (await s.call('POST', '/student/lessons/' + L(2) + '/comments', { body: '첫 글' }, me)).data[0];
+    assert.equal((await s.call('PATCH', '/student/comments/' + cm.id, { body: '고친 글' }, other)).status, 404);
+    assert.equal((await s.call('PATCH', '/student/comments/' + cm.id, { body: '고친 글' }, me)).status, 200);
+    assert.equal((await s.call('GET', '/student/lessons/' + L(2) + '/comments', null, me)).data[0].body, '고친 글');
+    assert.equal((await s.call('POST', '/student/comments/' + cm.id + '/delete', {}, me)).status, 200);
+    assert.equal((await s.call('GET', '/student/lessons/' + L(2) + '/comments', null, me)).data.length, 0);
+    // 숨긴 강의·비공개 강좌는 수강생이어도 진도·댓글·과제·자료가 모두 닫혀요
+    await s.adm('PATCH', '/admin/lessons/' + L(2), { published: false });
+    assert.equal((await prog({})).status, 404);
+    assert.equal((await s.call('GET', '/student/lessons/' + L(2) + '/comments', null, me)).status, 404);
+    await s.adm('PATCH', '/admin/lessons/' + L(2), { published: true });
+    await s.adm('PATCH', '/admin/courses/' + C1, { published: false, materials: [{ title: '강의안', url: 'https://example.com/a' }] });
+    assert.equal((await prog({})).status, 404);
+    assert.equal((await s.call('GET', '/student/lessons/' + L(1), null, me)).status, 404);
+    assert.equal((await s.call('POST', '/student/assignments/' + A1, { body: '글' }, me)).status, 404);
+    assert.equal((await s.call('POST', '/student/courses/' + C1 + '/materials', { title: '강의안' }, me)).status, 404);
+    assert.equal((await s.call('GET', '/student/assignments', null, me)).data.length, 0);
+    await s.adm('PATCH', '/admin/courses/' + C1, { published: true, opts: { mode: 'seq' } });
+    // 순차 수강: 앞 강의를 안 끝냈으면 뒤 강의의 진도 저장도 막혀요
+    assert.equal((await prog({ lessonId: L(3) })).status, 403);
+    // 아임웹 연결용 서명 같은 '회원 코드가 아닌' 토큰은 강의실에서 안 받아요
+    const { signToken } = await import('../server/app.mjs');
+    assert.equal((await s.call('GET', '/student/courses', null, await signToken(s.env, 'imweb-oauth'))).status, 401);
+  }
+
+  // ── 과제·시험·수료증 ──
+  {
+    const s = mk({ pg });
+    const me = await s.login();
+    const up = (await s.call('POST', '/student/assignments/' + A1 + '/upload', { type: 'image/png', size: 10 }, me)).data.file;
+    assert.equal((await s.call('POST', '/student/assignments/' + A1 + '/upload', { type: 'constructor', size: 10 }, me)).status, 400);
+    assert.equal((await s.call('POST', '/student/assignments/' + A1, { body: '글', file: 'tasks/' + A1 + '/' + M2 + '/x.png' }, me)).status, 400); // 남의 파일 경로
+    assert.equal((await s.call('POST', '/student/assignments/' + A1, { body: '글', file: up }, me)).status, 200);
+    await s.adm('PATCH', '/admin/submissions/' + A1 + '/' + MEMBER, { status: 'returned', feedback: '다시' });
+    assert.equal((await s.call('POST', '/student/assignments/' + A1, { body: '고친 글', file: '' }, me)).status, 200);
+    const sub = s.db.submissions[0];
+    assert.equal(sub.file, up, tag + '새 파일이 없으면 먼저 낸 파일 유지');                // B1-06
+    assert.equal(sub.feedback, null, tag + '다시 내면 앞 채점은 지워요');
+    assert.equal((await s.adm('PATCH', '/admin/submissions/' + A1 + '/' + MEMBER, { status: '' })).status, 400);
+    // 수료 시험: 정수가 아닌 답은 오답
+    for (const n of [2, 3]) await s.call('POST', '/student/progress', { lessonId: L(n), position: 60, watched: 60 }, me);
+    const qz = (await s.call('POST', '/student/courses/' + C1 + '/quiz', { answers: [false, []] }, me)).data;
+    assert.equal(qz.score, 0, tag + 'false·[] 는 1번 보기가 아니에요');
+    const ok = (await s.call('POST', '/student/courses/' + C1 + '/quiz', { answers: [0, 0] }, me)).data;
+    assert.equal(ok.passed, true); assert.equal(ok.best, 100);
+    // 수료증: 한 번 발급되면 수강 기간이 끝나거나 강의가 더해져도 번호·날짜 그대로
+    const c0 = (await s.call('GET', '/student/certificates', null, me)).data;
+    assert.equal(c0.length, 1); assert.match(c0[0].no, /^SF-\d{8}-[A-Z0-9]{6}$/); assert.equal(c0[0].no.slice(3, 11), c0[0].doneDay.replace(/-/g, ''));
+    await s.adm('POST', '/admin/courses/' + C1 + '/lessons', { title: '새 강의', vimeo: '76979871', duration: 60 });
+    await s.adm('PATCH', '/admin/enrollments/' + s.db.enrollments[0].id, { status: 'expired' });
+    const c1 = (await s.call('GET', '/student/certificates', null, me)).data;
+    assert.equal(c1.length, 1); assert.equal(c1[0].no, c0[0].no); assert.equal(c1[0].doneAt, c0[0].doneAt);
+  }
+
+  // ── 관리자 수강 관리 ──
+  {
+    const s = mk({ pg });
+    assert.equal((await s.adm('POST', '/admin/enrollments', { course_id: C2, member_code: '홍길동' })).status, 400);            // B3-03 유령 회원
+    assert.ok(!s.db.members.some((m) => m.code === '홍길동'));
+    assert.equal((await s.adm('POST', '/admin/enrollments', { course_id: C2, email: 'TEST@Example.com' })).status, 200);       // B3-17 대소문자
+    assert.equal((await s.adm('POST', '/admin/enrollments', { course_id: C2, member_code: MEMBER })).status, 409);
+    // B3-01 승인 대기 줄이 있으면 그 줄을 승인(두 줄이 되지 않아요)
+    await s.adm('PATCH', '/admin/courses/' + C3, { published: true, apply_open: true, approval: true, days: 10 });
+    const me = await s.login();
+    assert.equal((await s.call('POST', '/student/courses/' + C3 + '/apply', {}, me)).status, 200);
+    assert.equal((await s.call('POST', '/student/courses/' + C3 + '/apply', {}, me)).status, 409);
+    assert.equal((await s.adm('POST', '/admin/enrollments', { course_id: C3, member_code: MEMBER })).status, 200);
+    const rows = s.db.enrollments.filter((e) => e.course_id === C3);
+    assert.equal(rows.length, 1); assert.equal(rows[0].status, 'active');
+    // B3-02 다시 등록하면 기간을 오늘부터 다시 세요 · 기간만 바꾸기 · 틀린 날짜는 400
+    await s.adm('PATCH', '/admin/enrollments/' + rows[0].id, { status: 'canceled' });
+    const back = (await s.adm('PATCH', '/admin/enrollments/' + rows[0].id, { status: 'active', ends_at: null })).data;
+    assert.equal(Math.round((Date.parse(back.ends_at) - Date.now()) / 864e5), 10);
+    assert.equal(Math.round((Date.parse((await s.adm('PATCH', '/admin/enrollments/' + rows[0].id, { days: 40 })).data.ends_at) - Date.now()) / 864e5), 40);
+    assert.equal((await s.adm('PATCH', '/admin/enrollments/' + rows[0].id, { ends_at: '어제쯤' })).status, 400);
+    assert.equal((await s.adm('PATCH', '/admin/enrollments/' + rows[0].id, {})).status, 400);
+    // B3-06 그룹과 강좌의 연결을 끊으면 그 자동 수강만 풀려요
+    await s.adm('PATCH', '/admin/config', { groups: [{ id: 'lg-fix0001', name: '모임', members: [M2] }] });
+    await s.adm('PATCH', '/admin/courses/' + C1, { groups: ['lg-fix0001'] });
+    const t2 = await s.login(M2);
+    assert.equal(live(s.db, M2, C1).length, 1);
+    await s.adm('PATCH', '/admin/courses/' + C1, { groups: [] });
+    await s.call('POST', '/student/sync', {}, t2);
+    assert.equal(live(s.db, M2, C1).length, 0, tag + '그룹 연결 해제');
+    assert.equal(live(s.db, MEMBER, C1).length, 1);
+    // 관리자 암호를 여러 번 틀리면 잠깐 막혀요(맞는 암호도)
+    for (let i = 0; i < 11; i++) await s.call('GET', '/admin/dashboard', null, 'wrong', { headers: { 'x-forwarded-for': '9.9.9.9' } });
+    assert.equal((await s.call('GET', '/admin/dashboard', null, 'dev-admin', { headers: { 'x-forwarded-for': '9.9.9.9' } })).status, 429);
+    assert.equal((await s.adm('GET', '/admin/dashboard')).status, 200);
+    assert.equal((await s.call('GET', '/health')).data.v.length > 0, true);
+  }
+}
+
+// ── 실제형 DB 만: 1,000줄 넘는 표를 끝까지 읽어요 (B4-12) ──
+{
+  const s = mk({ pg: true });
+  for (let i = 0; i < 2300; i++) s.db.members.push({ code: 'm2026bulk' + String(i).padStart(6, '0'), name: '회원' + i, email: null, phone: null, groups: null, created_at: new Date().toISOString() });
+  assert.equal((await s.store.list('members')).length, 2301);
+  assert.equal((await s.store.list('members', {}, { order: 'code.desc', limit: 5 })).length, 5);
+  assert.equal((await s.adm('GET', '/admin/members?q=' + encodeURIComponent('회원2299'))).data.length, 1);
+  // 같은 키로 동시에 넣어도 오류 없이 한 줄
+  await Promise.all([1, 2, 3].map((n) => s.store.upsert('settings', { key: 'k', value: { n }, updated_at: new Date().toISOString() }, ['key'])));
+  assert.equal(s.db.settings.filter((x) => x.key === 'k').length, 1);
+  assert.deepEqual(s.pg.errors, []);
+}
+console.log('✓ 12/26 결함 수정 점검 통과');

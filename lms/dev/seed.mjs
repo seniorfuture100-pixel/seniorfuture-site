@@ -1,6 +1,7 @@
 // 시험용 자료 — 실제 회원 정보가 아니에요.
 const t = '2026-12-01T00:00:00.000Z';
-export const ENV = { SESSION_SECRET: 'dev-only-secret', ADMIN_TOKEN: 'dev-admin', CRON_SECRET: 'dev-cron', ALLOW_ORIGINS: 'http://localhost:4610' };
+// DEV_LOGIN: 아임웹 연결 없이 회원 코드 형식만 보고 로그인(운영 서버에는 넣지 않아요). SKIP_WATCH_CHECK: '본 시간은 흐른 시간보다 빨리 늘 수 없다' 검사를 꺼요(시험은 한 번에 완료를 보내요)
+export const ENV = { SESSION_SECRET: 'dev-only-secret', ADMIN_TOKEN: 'dev-admin', CRON_SECRET: 'dev-cron', ALLOW_ORIGINS: 'http://localhost:4610', DEV_LOGIN: '1', SKIP_WATCH_CHECK: '1' };
 export const MEMBER = 'm20261205testmember001';
 export function seed() {
   const C1 = '11111111-1111-4111-8111-111111111111', C2 = '22222222-2222-4222-8222-222222222222', C3 = '33333333-3333-4333-8333-333333333333';

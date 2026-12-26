@@ -1,7 +1,7 @@
 // 아임웹 Open API 연결. 주소·필드 이름은 공식 문서(developers-docs.imweb.me/reference/openapi.json, 12/5 확인) 기준이에요.
 // ⚠ 실제 호출은 아직 못 해 봤어요(개발자센터 앱 등록 뒤 확인). 바뀌는 부분은 이 파일 한 곳에 모았어요.
 // app.mjs 는 아래 함수가 돌려주는 '정리된 모양'만 써요:
-//   getMember → { name, email, phone } | null
+//   getMember → { name, email, phone, groups } | null(없는 회원). 아임웹이 답하지 못하면 오류를 던져요
 //   주문 → { orderNo, memberCode, name, email, phone, productNos:[살아 있는 상품], canceledNos:[취소·반품 끝난 상품], paid, canceled }
 // env(서버에만): IMWEB_CLIENT_ID, IMWEB_CLIENT_SECRET, IMWEB_REDIRECT_URI, IMWEB_SITE_CODE, (선택) IMWEB_UNIT_CODE, IMWEB_API_BASE
 // 토큰(Access 2시간·Refresh 90일, 갱신할 때마다 둘 다 바뀜)은 DB settings 표의 'imweb' 줄에 둬요.
@@ -14,7 +14,7 @@ const conf = async (store) => { const r = await store.get('settings', { key: 'im
 const save = (store, value) => store.upsert('settings', { key: 'imweb', value, updated_at: new Date().toISOString() }, ['key']);
 
 export const configured = (env) => !!(env.IMWEB_CLIENT_ID && env.IMWEB_CLIENT_SECRET);
-export async function status(env, store) { const c = await conf(store); return { configured: configured(env), connected: !!(c && c.refreshToken), refreshedAt: c && c.at ? new Date(c.at).toISOString() : null, completed: !!(c && c.completed), completeStatus: (c && c.completeStatus) || 0, completeMsg: (c && c.completeMsg) || '' }; }
+export async function status(env, store) { const c = await conf(store); return { configured: configured(env), connected: !!(c && c.refreshToken), error: (c && c.error) || '', errorAt: c && c.errorAt ? new Date(c.errorAt).toISOString() : null, refreshedAt: c && c.at ? new Date(c.at).toISOString() : null, completed: !!(c && c.completed), completeStatus: (c && c.completeStatus) || 0, completeMsg: (c && c.completeMsg) || '' }; }
 export async function ready(env, store) { return configured(env) && !!((await conf(store)) || {}).refreshToken; }
 export const authorizeUrl = (env, state) => BASE(env) + '/oauth2/authorize?' + new URLSearchParams({ responseType: 'code', clientId: env.IMWEB_CLIENT_ID, redirectUri: env.IMWEB_REDIRECT_URI, scope: env.IMWEB_SCOPE || SCOPE, siteCode: env.IMWEB_SITE_CODE || '', state });
 
@@ -22,8 +22,10 @@ async function token(env, store, body) {
   const r = await fetch(BASE(env) + '/oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ clientId: env.IMWEB_CLIENT_ID, clientSecret: env.IMWEB_CLIENT_SECRET, ...body }) });
   const j = await r.json().catch(() => ({}));
   const d = j.data || j;
-  if (!r.ok || !d.accessToken) throw new Error('아임웹 토큰 발급 실패 ' + r.status + ' ' + (j.message || ''));
-  const c = { ...((await conf(store)) || {}), accessToken: d.accessToken, refreshToken: d.refreshToken, at: Date.now() };
+  const old = (await conf(store)) || {};
+  // 실패하면 관리자 화면(연결 상태)에 보이게 적어 두고, 성공하면 지워요
+  if (!r.ok || !d.accessToken) { const msg = '아임웹 토큰 발급 실패 ' + r.status + ' ' + String(j.message || '').slice(0, 100); if (old.refreshToken) await save(store, { ...old, error: msg, errorAt: Date.now() }).catch(() => {}); throw new Error(msg); }
+  const c = { ...old, accessToken: d.accessToken, refreshToken: d.refreshToken, at: Date.now(), error: '', errorAt: 0 };
   await save(store, c);
   return c;
 }
@@ -49,12 +51,13 @@ export async function refresh(env, store, maxAgeMin) {
   if (!c || !c.refreshToken) return null;
   return c.accessToken && Date.now() - c.at < maxAgeMin * 60e3 ? c : token(env, store, { grantType: 'refresh_token', refreshToken: c.refreshToken });
 }
-async function call(env, store, path, retried) {
+// strict: 아임웹이 답하지 못하면(5xx·429 등) null 대신 오류를 던져요 — '없는 회원'과 '아임웹 장애'를 구분할 때 써요
+async function call(env, store, path, retried, strict) {
   const c = await refresh(env, store, 110);
   if (!c) return null;
   const r = await fetch(BASE(env) + path, { headers: { authorization: 'Bearer ' + c.accessToken } });
-  if (r.status === 401 && !retried) { await refresh(env, store, 0); return call(env, store, path, true); }
-  if (!r.ok) return null;
+  if (r.status === 401 && !retried) { await refresh(env, store, 0); return call(env, store, path, true, strict); }
+  if (!r.ok) { if (strict) throw new Error('아임웹 응답 ' + r.status); return null; }
   const j = await r.json();
   return j && j.data !== undefined ? j.data : j;
 }
@@ -69,7 +72,7 @@ async function unit(env, store) {
 }
 
 export async function getMember(env, store, code) {
-  const d = await call(env, store, '/member-info/members?' + new URLSearchParams({ page: 1, limit: 1, unitCode: await unit(env, store), memberCode: code }));
+  const d = await call(env, store, '/member-info/members?' + new URLSearchParams({ page: 1, limit: 1, unitCode: await unit(env, store), memberCode: code }), false, true);
   const m = d && (d.list || [])[0];
   // ⚠ group 항목의 모양은 문서에 자세히 없어요(실제 응답으로 확인 필요) → 글자·객체 둘 다 받아 그룹 이름·코드를 모아요
   const groups = [].concat(m && m.group || []).reduce((a, g) => a.concat(typeof g === 'string' ? [g] : [g && g.title, g && g.siteGroupCode]), []).filter(Boolean).map(String);
