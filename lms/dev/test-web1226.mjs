@@ -48,7 +48,7 @@ const logins = (pg) => { const n = { v: 0 }; pg.on('request', (r) => { if (r.url
   await pg.focus('[data-act=cert]'); await pg.keyboard.press('Enter'); await pg.evaluate(() => document.querySelector('[data-act=cert]').click());
   assert.equal(await pg.locator('.lms-certview').count(), 1);
   assert.equal(await pg.evaluate(() => document.activeElement.getAttribute('data-act')), 'certclose');
-  await pg.keyboard.press('Tab'); assert.equal(await pg.evaluate(() => document.activeElement.getAttribute('data-act')), 'print');
+  await pg.keyboard.press('Tab'); assert.equal(await pg.evaluate(() => document.activeElement.getAttribute('data-act')), 'certpng');
   assert.match(await pg.locator('.lms-certview').innerText(), /2026\.12\.26 · 제 SF-20261226-TEST01 호/);
   await pg.keyboard.press('Escape');
   assert.equal(await pg.locator('.lms-certview').count(), 0);
@@ -85,9 +85,9 @@ const logins = (pg) => { const n = { v: 0 }; pg.on('request', (r) => { if (r.url
   // 7) 과제를 낸 뒤 스크롤이 맨 위로 가지 않고 '제출했어요' (B1-07)
   await pg.setViewportSize({ width: 1280, height: 300 });
   await pg.goto(B + '/#/assignments'); await pg.waitForSelector('.lms-taskform');
-  await pg.fill('[data-f=body]', '소감 F3'); await pg.locator('.lms-taskform button').scrollIntoViewIfNeeded();
+  await pg.fill('[data-f=body]', '소감 F3'); await pg.locator('.lms-taskform button[type=submit]').scrollIntoViewIfNeeded();
   const y0 = await pg.evaluate(() => scrollY);
-  await pg.click('.lms-taskform button'); await pg.waitForSelector('.lms-task__ok');
+  await pg.click('.lms-taskform button[type=submit]'); await pg.waitForSelector('.lms-task__ok');
   assert.ok(y0 > 0 && Math.abs((await pg.evaluate(() => scrollY)) - y0) < 5, '스크롤 자리 유지');
   await pg.setViewportSize({ width: 1280, height: 900 });
 
@@ -105,7 +105,7 @@ const logins = (pg) => { const n = { v: 0 }; pg.on('request', (r) => { if (r.url
   await pg.evaluate(() => { window.__fire('play'); window.__fire('seeked', { seconds: 61 }); window.__fire('timeupdate', { seconds: 62, duration: 62 }); window.__fire('ended'); });
   await pg.waitForSelector('.lms-video__skip:not([hidden])');
   // 내 글 고치기·지우기 (B5-17)
-  await pg.click('[data-box=comment] summary'); await pg.fill('#lms-in-comment', '첫 줄\n둘째 줄'); await pg.click('[data-kind=comment] button'); await pg.waitForSelector('[data-act=cedit]');
+  await pg.click('[data-panel=comment]'); await pg.fill('#lms-in-comment', '첫 줄\n둘째 줄'); await pg.click('[data-kind=comment] button'); await pg.waitForSelector('[data-act=cedit]');
   assert.equal(await pg.evaluate(() => getComputedStyle(document.querySelector('[data-box=comment] .lms-post > p:not([class])')).whiteSpace), 'pre-line');
   await pg.click('[data-act=cedit]'); assert.equal(await pg.inputValue('.lms-edit textarea'), '첫 줄\n둘째 줄', '줄바꿈까지 채워짐');
   await pg.fill('.lms-edit textarea', '고친 글'); await pg.click('.lms-edit button'); await pg.waitForFunction(() => /고친 글/.test(document.querySelector('[data-box=comment] .lms-posts').textContent));

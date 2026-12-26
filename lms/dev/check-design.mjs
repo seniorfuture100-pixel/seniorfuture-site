@@ -1,8 +1,8 @@
-﻿// 런런 UI 기록(docs/런런-베타/런런-UIUX-설계-1105.md 3절 '시니어퓨처 적용' 값)과 우리 화면의 실제 값을 재서 비교해요.
+// 런런 UI 기록(docs/런런-베타/런런-UIUX-설계-1105.md 3절 '시니어퓨처 적용' 값)과 우리 화면의 실제 값을 재서 비교해요.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH);
-const B = 'http://localhost:4610', C1 = '11111111-1111-4111-8111-111111111111', L2 = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000002';
+const B = process.env.LMS_URL || 'http://localhost:4610', C1 = '11111111-1111-4111-8111-111111111111', L2 = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000002';
 const b = await chromium.launch({ channel: 'chrome' });
 const rows = [];
 for (const [w, h, tag] of [[1280, 900, 'PC'], [375, 812, '휴대폰']]) {

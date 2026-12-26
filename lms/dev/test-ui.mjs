@@ -35,7 +35,7 @@ for (const [w, h, tag, mobile] of [[1280, 900, 'pc', false], [390, 844, 'm', tru
   await pg.waitForTimeout(2500);
   assert.equal(await pg.locator('.lms-lesson.is-current').count(), 1);
   if (mobile) { await pg.locator('.lms-sheet-open').click(); await pg.waitForTimeout(400); assert.ok(await pg.locator('.lms-side').isVisible()); await shot('4b-sheet'); await pg.locator('.lms-sheet-close').click(); }
-  await pg.locator('[data-box=comment] summary').click();
+  await pg.locator('[data-panel=comment]').click();
   await pg.locator('#lms-in-comment').fill('잘 봤어요 ' + tag);
   await pg.locator('[data-box=comment] button[type=submit]').click();
   await pg.waitForSelector('[data-box=comment] .lms-post');
@@ -51,7 +51,7 @@ for (const [w, h, tag, mobile] of [[1280, 900, 'pc', false], [390, 844, 'm', tru
   await open('#/assignments', '.lms-taskform');
   await pg.locator('.lms-taskform textarea').fill('소감 ' + tag);
   await pg.locator('.lms-taskform input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') }); // 파일도 같이 올려요
-  await pg.locator('.lms-taskform button').click();
+  await pg.locator('.lms-taskform button[type=submit]').click();
   await pg.waitForSelector('.lms-task .lms-chip');
   assert.match(await pg.locator('.lms-task').first().innerText(), /올린 파일이 있어요/);
   await shot('7-task');
@@ -144,7 +144,7 @@ await pg.click('[data-tab=expose]'); await pg.waitForSelector('#xprev');
 await pg.click('[data-tab=materials]'); await pg.waitForSelector('#cs'); await pg.selectOption('#cs', { index: 1 }); await pg.waitForSelector('#mf');
 await pg.fill('#mt', '점검 자료'); await pg.setInputFiles('#mfile', { name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await pg.click('#mf button'); await pg.waitForSelector('[data-file^="materials/"]');
 await pg.screenshot({ path: path.join(out, 'lms-admin-7-materials.png'), fullPage: true });
-await pg.click('[data-tab=groups]'); await pg.waitForSelector('#gf'); await pg.fill('#gcode', 'gtest1'); await pg.selectOption('#cs', C2); await pg.click('#gf button'); await pg.waitForSelector('[data-ung=gtest1]');
+await pg.click('[data-tab=groups]'); await pg.waitForSelector('#gf'); await pg.fill('#gcode', 'gtest1'); await pg.selectOption('#cs', C2); pg.once('dialog', (d) => d.accept()); await pg.click('#gf button'); await pg.waitForSelector('[data-ung=gtest1]');
 await pg.screenshot({ path: path.join(out, 'lms-admin-8-groups.png'), fullPage: true });
 await pg.click('[data-ung=gtest1]'); await pg.waitForFunction(() => document.querySelector('#gf') && !document.querySelector('[data-c]'));
 // 12/7 런런 대조: 화면 안 창(새 그룹·글자 수) · 카테고리 추가 · 강의 첨부 자료 · 영상 거르기·정렬 · 수강생 회원 기준 목록

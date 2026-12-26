@@ -19,18 +19,21 @@ node lms/dev/dev-server.mjs
 ## 점검
 ```
 node lms/dev/test-api.mjs            # 서버: 로그인·잠김·진도·주문 등록/취소·관리자
-node lms/dev/test-ui.mjs <캡처폴더>   # 화면: PC·휴대폰 (시험 서버를 켠 상태에서)
+# 서버만 보는 시험(시험 서버를 안 켜도 돼요): test-more · test-opts · test-tasks · test-fix1226 · test-cohort · test-lifecycle · test-g1
+# 화면 시험(시험 서버를 켠 상태에서. 자료를 바꾸므로 시험마다 서버를 새로 켜요. PW_PATH = playwright 폴더):
+node lms/dev/test-ui.mjs <캡처폴더>   # 이어서 test-admin1226 · test-web1226 · test-g1-ui · test-menus · check-design
 ```
 
 ## 운영에 올릴 때 (사장님 로그인·승인이 필요해요)
-1. **Supabase**: 프로젝트(서울) 만들기 → SQL 편집기에 `server/schema.sql` 실행.
-2. `server/` 의 `app.mjs`·`imweb.mjs`·`supabase-store.mjs`·`supabase-entry.mjs` 를 Edge Function `lms` 로 배포(배포 파일은 이 저장소 커밋을 가리키는 import 한 줄 — `supabase-entry.mjs` 머리말 참고. jsDelivr 는 저장소가 50MB 를 넘어 새 커밋을 거절해서 raw.githubusercontent.com 주소를 써요)(JWT 확인 끔 — 인증은 우리 세션 토큰·관리자 암호가 해요).
+1. **Supabase**: 프로젝트(서울) 만들기 → SQL 편집기에 `server/schema.sql` 전체 실행(새 DB·쓰던 DB 모두 이 파일 하나, 여러 번 실행해도 돼요). **SQL 먼저, 서버 코드는 그다음**이에요.
+2. `server/` 의 `app.mjs`·`imweb.mjs`·`supabase-store.mjs`·`member-proof.mjs`·`vimeo.mjs`·`supabase-entry.mjs` 를 Edge Function `lms` 로 배포(배포 파일은 이 저장소 커밋을 가리키는 import 한 줄 — `supabase-entry.mjs` 머리말 참고. jsDelivr 는 저장소가 50MB 를 넘어 새 커밋을 거절해서 raw.githubusercontent.com 주소를 써요)(JWT 확인 끔 — 인증은 우리 세션 토큰·관리자 암호가 해요).
 3. 환경 변수(서버에만): `SESSION_SECRET`, `ADMIN_TOKEN`, `CRON_SECRET`, `ALLOW_ORIGINS=https://seniorfuture.kr,관리자 화면 주소`,
    `IMWEB_CLIENT_ID`, `IMWEB_CLIENT_SECRET`, `IMWEB_REDIRECT_URI=…/lms/oauth/imweb/callback`, `IMWEB_SITE_CODE`.
+   넣어야만 켜지는 값: `LMS_AUTH_MODE`(본인 확인. `imweb-email` = 가입 이메일로 받은 번호, `supabase` = 관리자가 이어 준 계정. 비우면 지금처럼 회원 코드만 확인), `IMWEB_COHORT_FIELD`(주문에서 옵션 값을 읽을 칸, 예 `productInfo.optionDetailCode` — 실제 주문으로 확인한 뒤), `WEBHOOK_SECRET`(웹훅 주소 뒤 `?key=`), `VIMEO_TOKEN`. 시험 전용이라 운영에 넣으면 안 되는 값: `DEV_LOGIN`, `SKIP_WATCH_CHECK`.
 4. **아임웹 개발자센터**(developers.imweb.me): 앱 만들기 → 권한 `site-info:read member-info:read order:read` → Redirect URI 에 3의 주소 → 시니어퓨처 사이트를 테스트 사이트로 연동.
    관리자 화면 [주문 연동 기록] → [아임웹 연결] → 동의하면 토큰이 DB(`settings`)에 저장되고 그 뒤로는 자동 갱신돼요.
 5. 5분마다 정기 점검(주문 맞추기·기간 만료·토큰 갱신). Supabase SQL 편집기에서 (pg_cron·pg_net 확장 켠 뒤):
-   `select cron.schedule('lms-sync','*/5 * * * *', $$select net.http_post(url:='…/lms/cron/sync', headers:='{"authorization":"Bearer <CRON_SECRET>","content-type":"application/json"}'::jsonb, body:='{}'::jsonb)$$);`
+   `select cron.schedule('lms-sync','*/5 * * * *', $$select net.http_post(url:='…/lms/cron/sync', headers:='{"authorization":"Bearer <CRON_SECRET>","content-type":"application/json"}'::jsonb, body:='{}'::jsonb, timeout_milliseconds:=60000)$$);`
 6. 사이트 연결: Header Code 의 `SF_SITE` 에 `lms: { api: '…/lms', ref: '태그' }` 추가(= 운영 반영, 사장님 승인 뒤). 빼면 바로 원래대로 돌아가요.
    `/learn-run` 화면의 코드 위젯은 `<div id="sf-lms-app"></div>` 만 남기면 돼요(런런 스크립트는 지워도 돼요).
 
@@ -55,6 +58,15 @@ node lms/dev/test-ui.mjs <캡처폴더>   # 화면: PC·휴대폰 (시험 서버
 - **기수**: courses.cohort(지금 기수)가 새 수강 등록의 enrollments.cohort 로 붙어요.
 - **자료 파일**: 과제 파일과 같은 비공개 버킷의 `materials/강좌ID/` 아래(PDF·사진 10MB). 수강생에게는 누를 때 10분짜리 주소만.
 - **환경설정**: 테마(대표 색·너비·커스텀 CSS)·상품 페이지 수강하기 버튼 → `/student/config`, `/student/product/상품번호`. **수료증 템플릿** 그림은 settings 의 `cert_img` 줄에 따로.
-- 실제 서버에 올릴 때: `schema.sql` 의 12/6 `alter table` 3줄 실행 → Edge Function 의 커밋 주소 바꿔 다시 배포.
+- 실제 서버에 올릴 때: `schema.sql` 전체 실행 → Edge Function 의 커밋 주소 바꿔 다시 배포.
+
+## 12/26 합치기 (코덱스 작업 + 남은 결함)
+- **강의 아래 탭**(과제·댓글·Q&A), 댓글·질문 사진 3장(장당 10MB)·고치기·지우기. 질문은 쓴 사람과 운영진만 봐요.
+- **기수 기간·옵션 연결**(강좌 편집 › 기수): 개강 전에는 잠겨 있고 '개강 예정'으로 보여요. 옵션 값을 적으면 그 값의 주문만 그 기수로 등록하고, 안 맞으면 보류해 주문 연동 기록에 남겨요.
+- **설문형 과제**(점수 없음, 다시 낼 수 있음), **링크 3개** 제출.
+- **수강이 닫힌 까닭**(환불·거절·제외·그룹 해제)이 수강생에게 보여요. 관리자 메모는 관리자만 봐요.
+- **손으로 맞추기** `POST /admin/sync`: `{member_code}` 한 회원 / `{groups:true}` 회원 그룹(강의실에 들어온 적 있는 회원만) / 빈 값 최근 90일 주문.
+- **진도 초기화** `POST /admin/enrollments/:id/reset-progress`(시험·과제·수료증은 그대로), **지운 글** `GET /admin/comments?deleted=1`.
+- 진도율·수료는 **영상이 있는 강의만** 세요.
 
 비밀값(토큰·암호)은 이 저장소에 넣지 않아요. `dev/seed.mjs` 의 값은 시험용이에요.

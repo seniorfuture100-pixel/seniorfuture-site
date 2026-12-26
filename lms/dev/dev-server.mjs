@@ -13,7 +13,7 @@ const PORT = +process.env.PORT || 4610; // 4610 을 다른 창이 쓰고 있으�
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const store = memoryStore(seed());
 const vimeoFake = fakeVimeo('http://localhost:' + PORT + '/dev-vimeo'); // 영상 라이브러리 시험용 가짜 Vimeo
-const env = { ...ENV, VIMEO_TOKEN: 'dev-vimeo', VIMEO_API: 'http://localhost:' + PORT + '/dev-vimeo', VIMEO_FETCH: vimeoFake };
+const env = { ...ENV, IMWEB_COHORT_FIELD: 'productInfo.testOption', VIMEO_TOKEN: 'dev-vimeo', VIMEO_API: 'http://localhost:' + PORT + '/dev-vimeo', VIMEO_FETCH: vimeoFake };
 const toRequest = async (req, url) => { const chunks = []; for await (const c of req) chunks.push(c); return new Request(url, { method: req.method, headers: req.headers, body: chunks.length ? Buffer.concat(chunks) : undefined }); };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 // 아임웹 /learn-run 화면 흉내: 로그인 회원 코드가 적힌 스크립트 + 런런 자리(#learnrun-app)
@@ -44,4 +44,4 @@ http.createServer(async (req, res) => {
     if (!file.startsWith(root)) throw new Error('bad path');
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }); res.end(await readFile(file));
   } catch (e) { if (e.code !== 'ENOENT') console.error(req.method, req.url, e); if (!res.headersSent) res.writeHead(404); res.end('not found'); }
-}).listen(PORT, () => console.log('강의실 시험 서버: http://localhost:' + PORT + '/  (관리자 /admin/?api=/api , 암호 dev-admin)'));
+}).listen(PORT, 'localhost', () => console.log('강의실 시험 서버: http://localhost:' + PORT + '/  (관리자 /admin/?api=/api , 암호 dev-admin)'));

@@ -146,7 +146,7 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
 #sf-lms-app .lms-certview__name{font-size:24px;font-weight:700}
 #sf-lms-app .lms-certview__course{font-size:20px;font-weight:700;color:var(--cc)}
 #sf-lms-app .lms-certview__org{font-size:20px;font-weight:700;margin-top:12px}
-#sf-lms-app .lms-certview__btns{display:flex;justify-content:center;gap:8px;margin-top:12px}
+#sf-lms-app .lms-certview__btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
 
 @media (max-width:1023px){
   #sf-lms-app .lms-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -207,6 +207,25 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
 #sf-lms-app .lms-certview__k{color:var(--cc)}
 #sf-lms-app .lms-certview__logo{max-height:64px;max-width:200px;margin:0 auto}
 #sf-lms-app .lms-certview__seal{display:inline-block;max-height:56px;max-width:120px;margin-left:8px;vertical-align:middle}
+/* 강의 아래 과제·댓글·Q&A 탭 */
+#sf-lms-app .lms-tabs{display:flex;margin:20px 0 16px;border-bottom:1px solid var(--line)}
+#sf-lms-app .lms-tabs button{flex:1;min-height:52px;padding:0 8px;border:0;border-bottom:3px solid transparent;background:none;font-family:inherit;font-size:16px;color:var(--t2);cursor:pointer}
+#sf-lms-app .lms-tabs b{margin-left:4px;font-weight:400}
+#sf-lms-app .lms-tabs [aria-pressed=true]{border-color:var(--o);color:var(--t);font-weight:700}
+#sf-lms-app [data-box][hidden],#sf-lms-app .lms-taskform [hidden],#sf-lms-app .lms-auth [hidden]{display:none}
+#sf-lms-app .lms-none{padding:16px 4px}
+#sf-lms-app .lms-nowrite{display:flex;align-items:center;gap:6px;padding:0 4px 16px}
+#sf-lms-app .lms-composer{flex-wrap:wrap}
+#sf-lms-app .lms-photo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;flex-basis:100%}
+#sf-lms-app .lms-photo .lms-btn{position:relative;cursor:pointer}
+#sf-lms-app .lms-photo .lms-btn:focus-within{box-shadow:0 0 0 3px #e14d00}
+#sf-lms-app .lms-post__pics{display:grid;justify-items:start;gap:8px;margin-top:8px}
+#sf-lms-app .lms-post__pics img{display:block;max-width:100%;max-height:480px;border-radius:8px}
+/* 이메일 본인 확인 */
+#sf-lms-app .lms-auth{max-width:440px;margin:36px auto}
+#sf-lms-app .lms-auth label{display:block;margin:16px 0;font-weight:700}
+#sf-lms-app .lms-auth input{display:block;width:100%;min-height:48px;margin-top:6px;padding:8px 12px;border:1px solid var(--edge);border-radius:8px;font-family:inherit;font-size:16px}
+#sf-lms-app .lms-auth__msg{min-height:24px;margin-bottom:8px}
 /* 상품 화면 [수강하기]: 수강 중인 회원에게는 구매 버튼 줄의 다른 버튼을 숨기고 이것만 */
 .buy_btns.lms-enrolled>*:not(.lms-go):not(#sf-lms-x){display:none!important} /* :not(#…) = 사이트 공통 CSS 의 display:flex!important 보다 앞서게 */
 .buy_btns .lms-go{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:8px;background:#ff6f0f;color:#fff;font-size:17px;font-weight:700;text-decoration:none}
