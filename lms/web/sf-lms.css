@@ -1,249 +1,619 @@
-/* 시니어퓨처 자체 강의실 — 색·크기는 docs/런런-베타/런런-UIUX-설계-1105.md 3절(운영 중인 강의실 모습) 그대로.
-   주황(#ff6f0f)은 화면당 한 곳, 글자 최소 13px, 누르는 곳 44~48px. */
-#sf-lms-app{--o:#ff6f0f;--ot:#c94400;--t:#212124;--t2:#555d6d;--t3:#5f6673;--line:#eaebee;--edge:#8a8f98;--bg:#f2f3f6;--tint:#fff5f0;--on:#fff;
-  max-width:1120px;margin:0 auto;padding:0 20px 80px;color:var(--t);font:16px/1.6 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Noto Sans KR",sans-serif;letter-spacing:-.01em;box-sizing:border-box;text-align:left}
+/* 시니어퓨처 자체 강의실 — 배치·크기·간격은 런런(Learn Run) 실측값 그대로(12/27). 다른 것은 대표 색(주황)과 글꼴(Pretendard)뿐.
+   휴대폰에서 누르는 곳은 44px 이상(런런이 40 이하인 곳은 높이만 보탰어요). 폭 기준: 767 이하 휴대폰 · 1023 이하 태블릿 · 1024 이상 PC */
+#sf-lms-app{--o:#ff6f0f;--ot:#c94400;--t:#212124;--t2:#5c5c70;--t3:#5f6673;--line:#d5d9e0;--edge:#8a8f98;--bg:#f2f3f6;--tint:#fff1ea;--on:#fff;
+  max-width:1440px;margin:0 auto;padding:0 40px 80px;color:var(--t);font:16px/1.5 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Noto Sans KR",sans-serif;letter-spacing:-.01em;box-sizing:border-box;text-align:left;
+  background:#f4f4f4;border-image:linear-gradient(#f4f4f4,#f4f4f4) fill 0 / 0 / 0 100vw}
 #sf-lms-app *,#sf-lms-app *:before,#sf-lms-app *:after{box-sizing:border-box}
 #sf-lms-app a{color:inherit;text-decoration:none}
-#sf-lms-app h1,#sf-lms-app h2,#sf-lms-app p,#sf-lms-app ul,#sf-lms-app ol{margin:0;padding:0;list-style:none}
-#sf-lms-app :focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #e14d00;border-radius:6px}
+#sf-lms-app h1,#sf-lms-app h2,#sf-lms-app h3,#sf-lms-app p,#sf-lms-app ul,#sf-lms-app ol{margin:0;padding:0;list-style:none}
+#sf-lms-app h1,#sf-lms-app h2,#sf-lms-app h3{font-size:inherit;font-weight:700;line-height:inherit;color:inherit}
+#sf-lms-app button{font-family:inherit;letter-spacing:inherit;color:inherit;cursor:pointer}
+#sf-lms-app button[disabled]{cursor:default}
+#sf-lms-app textarea,#sf-lms-app input{font-family:inherit;color:var(--t)}
+#sf-lms-app textarea::placeholder,#sf-lms-app input::placeholder{color:#6b7280;opacity:1}
+#sf-lms-app :focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #e14d00}
 /* 아임웹 공통 CSS 가 label·legend 에 거는 폭 100%·아래 여백을 강의실 안에서는 풀어요 */
 #sf-lms-app label{width:auto;max-width:none;margin:0;color:inherit;font-size:inherit;font-weight:inherit}
 #sf-lms-app legend{width:auto;max-width:100%;margin:0;border:0;color:inherit;font-size:inherit;line-height:inherit}
-#sf-lms-app h1:focus,#sf-lms-app h1:focus-visible{outline:none;box-shadow:none} /* 화면이 바뀌면 제목에 초점만 옮겨요(테두리 없이) */
+#sf-lms-app h1:focus,#sf-lms-app h1:focus-visible,#sf-lms-app .lms-list:focus{outline:none;box-shadow:none} /* 화면이 바뀌면 초점만 옮겨요(테두리 없이) */
+#sf-lms-app b,#sf-lms-app strong{font-weight:700}
 #sf-lms-app [hidden]{display:none!important}
 html.lms-noscroll,html.lms-cert-on{overflow:hidden}
-#sf-lms-app .lms-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#sf-lms-app .lms-sr{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #sf-lms-app .lms-ico{flex:none;vertical-align:-4px}
 
-/* 위 메뉴 */
-#sf-lms-app .lms-gnb{display:flex;gap:28px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);margin:0 -20px 32px;padding:0 20px}
+/* 위 메뉴: 흰 바탕(양옆 끝까지) */
+#sf-lms-app .lms-gnb{display:flex;overflow-x:auto;scrollbar-width:none;margin:0 -40px;padding:0 10px;background:#fff;border-image:linear-gradient(#fff,#fff) fill 0 / 0 / 0 100vw}
 #sf-lms-app .lms-gnb::-webkit-scrollbar{display:none}
-#sf-lms-app .lms-gnb__link{flex:none;display:flex;align-items:center;min-height:52px;font-size:16px;color:var(--t2);border-bottom:2px solid transparent;white-space:nowrap}
-#sf-lms-app .lms-gnb__link.is-active{color:var(--t);font-weight:700;border-bottom-color:var(--t)}
+#sf-lms-app .lms-gnb__link{flex:none;padding:32px 30px 0;font-size:16px;font-weight:500;line-height:24px;color:var(--t2);white-space:nowrap}
+#sf-lms-app .lms-gnb__link span{display:block;padding-bottom:30px;border-bottom:6px solid transparent}
+#sf-lms-app .lms-gnb__link.is-active{color:var(--t);font-weight:700}
+#sf-lms-app .lms-gnb__link.is-active span{border-bottom-color:var(--o)}
+#sf-lms-app .lms-gnb__link:focus-visible{box-shadow:inset 0 0 0 3px #e14d00}
+#sf-lms-app .lms-gnb__teach{margin-left:auto;padding:0 30px;display:flex;align-items:center}
+#sf-lms-app .lms-gnb__teach span{padding:0 14px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:700;line-height:30px;color:var(--t)}
 
-/* 제목·글자 */
-#sf-lms-app .lms-h1{font-size:24px;font-weight:700;line-height:1.35;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere}
-#sf-lms-app .lms-h2{font-size:20px;font-weight:700;margin:40px 0 12px}
-#sf-lms-app .lms-h2 small{font-size:14px;font-weight:400;color:var(--t2);margin-left:6px}
-#sf-lms-app .lms-h3{font-size:17px;font-weight:700;margin-bottom:8px}
-#sf-lms-app .lms-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px;font-size:14px;color:var(--t2)}
-#sf-lms-app .lms-meta .lms-ico{width:16px;height:16px;color:var(--t3)}
-#sf-lms-app .lms-gap{width:10px}
-#sf-lms-app .lms-desc{font-size:15px;color:var(--t2);margin:8px 0 16px}
-#sf-lms-app .lms-crumb{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--t3);margin-bottom:12px}
-#sf-lms-app .lms-crumb a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;color:var(--t2)}
-#sf-lms-app .lms-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
-#sf-lms-app .lms-stats{font-size:15px;color:var(--t2);margin:6px 0 20px}
-#sf-lms-app .lms-stats b{font-size:16px;color:var(--t)}
-#sf-lms-app .lms-loading{padding:80px 0;text-align:center;color:var(--t2)}
+/* 머리글 */
+#sf-lms-app .lms-pagehead{margin:0 -40px 40px;padding:40px 40px 20px;border-bottom:1px solid var(--line)}
+#sf-lms-app .lms-crumb{display:flex;align-items:center;gap:4px;margin-bottom:32px;font-size:14px;line-height:16px;color:#5c5c70}
+#sf-lms-app .lms-crumb a{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-14px;border-radius:8px}
+#sf-lms-app .lms-crumb span{margin-left:14px}
+#sf-lms-app .lms-crumb .lms-ico{width:16px;height:16px}
+#sf-lms-app .lms-head{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:44px}
+#sf-lms-app .lms-head__t{min-width:0}
+#sf-lms-app .lms-h1{font-size:24px;line-height:1.4;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere}
+#sf-lms-app .lms-head__sub{margin-top:4px;font-size:14px;color:#66667e;word-break:keep-all;overflow-wrap:anywhere}
+#sf-lms-app .lms-head__r{flex:none;display:flex;align-items:center;gap:20px}
+#sf-lms-app .lms-count{display:inline-flex;align-items:center;gap:6px;font-size:16px;font-weight:500;color:var(--t2);white-space:nowrap}
+#sf-lms-app .lms-certbtn{min-height:32px;padding:0 10px;border-radius:4px;font-size:12px}
+#sf-lms-app .lms-certbtn .lms-ico{width:14px;height:14px}
+#sf-lms-app .lms-h2{font-size:20px;line-height:32px}
+#sf-lms-app .lms-h3{font-size:16px;line-height:24px}
+#sf-lms-app .lms-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px;font-size:14px;line-height:20px;color:var(--t2)}
+#sf-lms-app .lms-meta .lms-ico{width:16px;height:16px}
+#sf-lms-app .lms-gap{width:8px}
+#sf-lms-app .lms-loading{display:flex;align-items:center;justify-content:center;min-height:320px}
+#sf-lms-app .lms-loading i{width:24px;height:24px;border:3px solid #d5d9e0;border-top-color:var(--o);border-radius:50%;animation:lms-spin .8s linear infinite}
+@keyframes lms-spin{to{transform:rotate(360deg)}}
 
-/* 버튼 */
-#sf-lms-app .lms-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:48px;padding:0 20px;border:0;border-radius:8px;background:var(--bg);color:var(--t);font-family:inherit;font-size:16px;font-weight:700;line-height:1;cursor:pointer}
+/* 버튼: 기본 40 · 작은 36 · 큰 48 · 테두리형 */
+#sf-lms-app .lms-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:40px;padding:0 16px;border:1px solid transparent;border-radius:8px;background:#eaebee;color:var(--t);font-size:14px;font-weight:700;line-height:1.3;text-align:center;cursor:pointer}
+#sf-lms-app .lms-btn--sm{min-height:36px;padding:0 12px}
+#sf-lms-app .lms-btn--lg{min-height:48px;font-size:16px}
+#sf-lms-app .lms-btn--line{background:#fff;border-color:var(--line);font-weight:500}
 #sf-lms-app .lms-btn--main{background:var(--o);color:var(--on)}
-#sf-lms-app .lms-btn--main:active{filter:brightness(.88)}
-#sf-lms-app .lms-btn[disabled]{opacity:.5}
-#sf-lms-app .lms-iconbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:8px;background:none;color:var(--t2);font-size:18px;cursor:pointer}
-#sf-lms-app .lms-select select{min-height:44px;padding:0 36px 0 14px;border:1px solid var(--edge);border-radius:8px;background:#fff;color:var(--t);font-family:inherit;font-size:16px;line-height:1.4}
+#sf-lms-app .lms-btn--bad{background:#de3412;color:#fff}
+#sf-lms-app .lms-btn--main:active,#sf-lms-app .lms-btn--bad:active{filter:brightness(.88)}
+#sf-lms-app .lms-btn[disabled]{background:#d5d9e0;border-color:transparent;color:#5c5c70}
+#sf-lms-app .lms-btn .lms-ico{width:16px;height:16px}
+#sf-lms-app .lms-iconbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;border-radius:8px;background:none;color:var(--t2);font-size:18px;line-height:1}
+#sf-lms-app .lms-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#sf-lms-app .lms-link{display:inline-flex;align-items:center;min-height:44px;color:var(--ot);font-weight:700;text-decoration:underline}
 
-/* 썸네일·칩·진도 막대 */
-#sf-lms-app .lms-thumb{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px 12px 0 0;background:#1c2540}
-#sf-lms-app .lms-thumb--none{display:flex;align-items:center;justify-content:center;padding:16px;color:#fff;font-size:15px;font-weight:600;text-align:center;word-break:keep-all;overflow-wrap:anywhere}
-#sf-lms-app .lms-chip{display:inline-block;padding:3px 10px;border-radius:6px;background:var(--bg);color:var(--t2);font-size:13px;font-weight:700}
+/* 꼬리표(칩) */
+#sf-lms-app .lms-chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px;border-radius:12px;background:#eaebee;color:#4a4f5c;font-size:12px;font-weight:500;line-height:1;white-space:nowrap}
 #sf-lms-app .lms-chip.is-on{background:var(--tint);color:var(--ot)}
-#sf-lms-app .lms-barrow{display:flex;align-items:center;gap:10px;margin:12px 0}
-#sf-lms-app .lms-bar{flex:1;height:8px;border-radius:4px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--edge);overflow:hidden}
+#sf-lms-app .lms-chip.is-ok{background:#eaf6ec;color:#267337}
+#sf-lms-app .lms-chip.is-wait{background:#fff4e0;color:#9a5b00}
+#sf-lms-app .lms-chip.is-bad{background:#fdefec;color:#bd2c0f}
+#sf-lms-app .lms-chip .lms-ico{width:12px;height:12px}
+#sf-lms-app .lms-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#sf-lms-app .lms-path{display:inline-block;padding:4px 10px;border-radius:4px;background:#f3f4f5;color:#4a4f5c;font-size:14px;line-height:20px;overflow-wrap:anywhere}
+
+/* 고르기 상자 */
+#sf-lms-app .lms-pick{position:relative;width:130px}
+#sf-lms-app .lms-pick__b{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;height:44px;padding:0 12px 0 14px;border:1px solid #eaebee;border-radius:8px;background:#fff;font-size:15px;font-weight:500}
+#sf-lms-app .lms-pick__b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sf-lms-app .lms-pick__b .lms-ico{width:16px;height:16px}
+#sf-lms-app .lms-pick__l{position:absolute;right:0;top:calc(100% + 8px);z-index:20;min-width:100%;max-height:240px;overflow-y:auto;padding:8px;border-radius:20px;background:#fff;box-shadow:0 4px 20px rgba(0,0,0,.16)}
+#sf-lms-app .lms-pick__l li{min-height:42px;padding:10px 14px;border-radius:8px;font-size:14px;line-height:22px;white-space:nowrap;cursor:pointer}
+#sf-lms-app .lms-pick__l li:hover,#sf-lms-app .lms-pick__l li:focus{background:var(--bg)}
+#sf-lms-app .lms-pick__l [aria-selected=true]{font-weight:700;color:var(--ot)}
+#sf-lms-app .lms-pages{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:24px;font-size:14px}
+#sf-lms-app .lms-pages .lms-btn{min-height:44px;padding:6px 12px}
+
+/* 빈 상태 */
+#sf-lms-app .lms-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:64px 16px;text-align:center;font-size:14px;line-height:20px;color:var(--t2);word-break:keep-all}
+#sf-lms-app .lms-empty__t{font-size:16px;font-weight:500;line-height:24px;color:var(--t)}
+#sf-lms-app .lms-empty .lms-btn{margin-top:8px}
+#sf-lms-app .lms-nobox{padding:32px;border-radius:12px;background:#fff;font-size:16px;color:#6b7280;text-align:center}
+#sf-lms-app .lms-none{padding:24px 0;font-size:14px;color:var(--t2);text-align:center}
+#sf-lms-app .lms-box{border-radius:12px;background:#fff}
+#sf-lms-app .lms-only-m,#sf-lms-app .lms-only-np{display:none}
+
+/* 강좌 목록 */
+#sf-lms-app .lms-find{display:flex;align-items:center;height:56px;margin-bottom:40px;padding-right:8px;border-radius:8px;background:#fff}
+#sf-lms-app .lms-find .lms-pick{width:160px}
+#sf-lms-app .lms-find .lms-pick__b{height:56px;padding:0 16px 0 20px;border:0;font-size:16px}
+#sf-lms-app .lms-find .lms-pick__l{right:auto;left:0}
+#sf-lms-app .lms-find>i{width:1px;height:20px;background:var(--line)}
+#sf-lms-app .lms-find__q{flex:1;min-width:0}
+#sf-lms-app .lms-find__q input{display:block;width:100%;height:56px;padding:0 20px;border:0;border-radius:8px;background:transparent;font-size:16px}
+#sf-lms-app .lms-find .lms-iconbtn{color:var(--t)}
+#sf-lms-app .lms-sec+.lms-sec{margin-top:40px}
+#sf-lms-app .lms-sec__h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+#sf-lms-app .lms-sec__h button{min-height:32px;padding:0 4px;border:0;border-radius:4px;background:none;font-size:14px;font-weight:500;color:var(--t2)}
+#sf-lms-app .lms-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(240px,calc((100% - 60px)/4)),1fr));gap:20px}
+#sf-lms-app .lms-card{display:flex;flex-direction:column;border:1px solid #eaebee;border-radius:12px;background:#fff;overflow:hidden}
+#sf-lms-app .lms-thumb{position:relative;flex:none;aspect-ratio:16/9;background:#eaebee;overflow:hidden}
+#sf-lms-app .lms-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+#sf-lms-app .lms-thumb--none{display:flex;align-items:center;justify-content:center;font-size:14px;color:#6b7280}
+#sf-lms-app .lms-card__body{display:flex;flex-direction:column;gap:12px;padding:20px}
+#sf-lms-app .lms-card__title{font-size:16px;line-height:26px;word-break:keep-all;overflow-wrap:anywhere}
+#sf-lms-app .lms-card .lms-card__title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-height:52px;overflow:hidden}
+#sf-lms-app .lms-card__desc{min-height:17px;font-size:12px;line-height:17px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sf-lms-app .lms-card__foot{display:flex;align-items:center;gap:4px;padding-top:12px;border-top:1px solid #eaebee;font-size:12px;line-height:18px;color:var(--t2)}
+#sf-lms-app .lms-card__foot .lms-ico{width:14px;height:14px}
+
+/* 내 학습 */
+#sf-lms-app .lms-wait{margin-bottom:20px;padding:20px;border-radius:12px;background:#fff}
+#sf-lms-app .lms-wait h2{margin-bottom:12px;font-size:16px;line-height:24px}
+#sf-lms-app .lms-wait li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+#sf-lms-app .lms-wait a{display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:500;overflow-wrap:anywhere}
+#sf-lms-app .lms-wait li>span:last-child{font-size:13px}
+#sf-lms-app .lms-wait li>span:last-child:not(.lms-chip){color:var(--t2)}
+#sf-lms-app .lms-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-bottom:40px}
+#sf-lms-app .lms-nums li{display:flex;flex-direction:column;justify-content:space-between;min-height:132px;padding:20px;border-radius:12px;background:#fff}
+#sf-lms-app .lms-nums span{font-size:15px;font-weight:500;color:var(--t2)}
+#sf-lms-app .lms-nums p{font-size:15px}
+#sf-lms-app .lms-nums b{font-size:24px;line-height:32px}
+#sf-lms-app .lms-mytabs{display:flex;align-items:center;margin-bottom:20px}
+#sf-lms-app .lms-mytabs button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;border:0;background:none;font-size:17px;font-weight:700}
+#sf-lms-app .lms-mytabs button:first-child{padding-left:0}
+#sf-lms-app .lms-mytabs button+button{position:relative}
+#sf-lms-app .lms-mytabs button+button:before{content:"";position:absolute;left:0;top:14px;width:1px;height:16px;background:var(--line)}
+#sf-lms-app .lms-mytabs .is-off{opacity:.4}
+#sf-lms-app .lms-mytabs b{padding:0 8px;border-radius:12px;background:#555d6d;color:#fff;font-size:13px;line-height:24px}
+#sf-lms-app .lms-mylist{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(280px,calc((100% - 40px)/3)),1fr));gap:20px}
+#sf-lms-app .lms-mylist.is-empty{display:block}
+#sf-lms-app .lms-mycard{position:relative;display:flex;flex-direction:column;border-radius:12px;background:#fff;overflow:hidden}
+#sf-lms-app .lms-mycard__body{display:flex;flex-direction:column;gap:12px;padding:20px}
+#sf-lms-app .lms-mycard .lms-card__title{font-size:18px;line-height:27px}
+#sf-lms-app .lms-mycard .lms-card__title a:after{content:"";position:absolute;inset:0;border-radius:12px} /* 카드 어디를 눌러도 강좌로 */
+#sf-lms-app .lms-mycard .lms-card__title a:focus-visible{box-shadow:none}
+#sf-lms-app .lms-mycard .lms-card__title a:focus-visible:after{box-shadow:inset 0 0 0 3px #e14d00}
+#sf-lms-app .lms-mycard .lms-btn,#sf-lms-app .lms-mycard .lms-finish a{position:relative;z-index:1}
+#sf-lms-app .lms-time{position:absolute;right:8px;bottom:8px;padding:0 6px;border-radius:4px;background:rgba(0,0,0,.75);color:#fff;font-size:13px;font-weight:500;line-height:20px}
+#sf-lms-app .lms-barrow{display:flex;align-items:center;gap:10px}
+#sf-lms-app .lms-bar{flex:1;height:8px;border-radius:4px;background:#d5d9e0;overflow:hidden}
 #sf-lms-app .lms-bar i{display:block;height:100%;border-radius:4px;background:var(--o)}
-#sf-lms-app .lms-pct{font-size:14px;color:var(--t2);min-width:38px;text-align:right}
-
-/* 강좌목록 카드 */
-#sf-lms-app .lms-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
-#sf-lms-app .lms-card{display:block;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
-#sf-lms-app .lms-card__body{padding:16px 16px 20px}
-#sf-lms-app .lms-card__title{font-size:18px;font-weight:700;line-height:1.4;margin:10px 0 6px;word-break:keep-all;overflow-wrap:anywhere}
-#sf-lms-app .lms-card__desc{font-size:14px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:12px;min-height:22px}
-
-/* 내 학습 카드 */
-#sf-lms-app .lms-mylist{display:grid;gap:16px}
-#sf-lms-app .lms-mycard{display:grid;grid-template-columns:280px minmax(0,1fr);border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
-#sf-lms-app .lms-mycard .lms-thumb{height:100%;border-radius:0}
-#sf-lms-app .lms-mycard__body{padding:20px 24px}
-#sf-lms-app .lms-mycard .lms-card__title{margin-top:0}
-#sf-lms-app .lms-mycard .lms-btn{min-width:160px}
-#sf-lms-app .lms-guide{margin-top:16px;padding:16px 20px;border:1px solid var(--line);border-radius:12px;background:var(--tint);font-size:15px}
-#sf-lms-app .lms-guide strong{font-size:16px}
-#sf-lms-app .lms-guide nav{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:8px}
+#sf-lms-app .lms-pct{font-size:14px;font-weight:500;color:var(--t2)}
+#sf-lms-app .lms-guide{padding:20px;border-radius:12px;background:#fff;font-size:15px}
+#sf-lms-app .lms-guide nav{display:flex;flex-wrap:wrap;gap:0 16px;margin:4px 0 8px}
 #sf-lms-app .lms-guide a{display:inline-flex;align-items:center;min-height:44px;color:var(--ot);font-weight:700;text-decoration:underline}
+#sf-lms-app .lms-finish{padding:8px 0 0;border-top:1px solid #eaebee;font-size:14px;line-height:20px}
+#sf-lms-app .lms-finish,#sf-lms-app .lms-finish ul{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}
+#sf-lms-app .lms-finish li{min-height:28px;display:flex;align-items:center}
+#sf-lms-app .lms-finish a{display:inline-flex;align-items:center;min-height:44px;color:var(--ot);font-weight:700;text-decoration:underline}
+#sf-lms-app .lms-finish.is-done{gap:4px;color:#267337;font-weight:700}
 
-/* 강좌 상세 */
-#sf-lms-app .lms-detail{display:grid;grid-template-columns:400px minmax(0,1fr);gap:32px;align-items:start}
-#sf-lms-app .lms-detail .lms-thumb{border-radius:12px}
-#sf-lms-app .lms-detail .lms-h1{margin-top:10px}
-#sf-lms-app .lms-detail .lms-btn{margin-top:12px;min-width:180px}
+/* 강좌 상세·레슨 화면 */
+#sf-lms-app .lms-learn{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,36%,508px);gap:20px;align-items:start}
+#sf-lms-app .lms-learn:not(.is-detail){padding-top:40px}
+#sf-lms-app .lms-learn__main{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+#sf-lms-app .lms-learn__head{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)} /* PC 는 커리큘럼에 제목이 있어 읽어주기용으로만(런런과 같음) */
+#sf-lms-app .lms-lesson-title{display:inline;font-size:22px;line-height:1.35;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere}
+#sf-lms-app .lms-doneflag{margin-left:8px;font-size:14px;font-weight:700;color:#267337;white-space:nowrap}
+#sf-lms-app .lms-total{margin-top:4px;font-size:14px;color:var(--t2)}
+#sf-lms-app .lms-video{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden}
+#sf-lms-app .lms-video__frame,#sf-lms-app .lms-video__frame iframe{width:100%;height:100%;border:0;background:#000}
+#sf-lms-app .lms-locked+.lms-seen{display:none}
+#sf-lms-app .lms-seen+*{margin-top:-13px}
+#sf-lms-app .lms-seen{height:7px;margin-top:-20px;background:#d5d9e0;overflow:hidden}
+#sf-lms-app .lms-seen i{display:block;height:100%;background:var(--o)}
+#sf-lms-app .lms-cover{position:absolute;inset:0;z-index:2;width:100%;padding:0;border:0;background:#000}
+#sf-lms-app .lms-cover img{display:block;width:100%;height:100%;object-fit:cover}
+#sf-lms-app .lms-cover:focus-visible{box-shadow:inset 0 0 0 4px #e14d00}
+#sf-lms-app .lms-cover span{position:absolute;left:50%;top:50%;display:flex;align-items:center;justify-content:center;width:64px;height:64px;margin:-32px;border-radius:50%;background:rgba(0,0,0,.5);color:#fff}
+#sf-lms-app .lms-cover .lms-ico{width:36px;height:36px}
+#sf-lms-app .lms-video__end,#sf-lms-app .lms-video__msg{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px 16px;background:rgba(0,0,0,.9);color:#fff;font-size:20px;line-height:1.4;text-align:center;word-break:keep-all;overflow:auto}
+#sf-lms-app .lms-video__msg{background:#1a1a1a;font-size:16px;gap:4px}
+#sf-lms-app .lms-video__msg p+p,#sf-lms-app .lms-video__else p+p,#sf-lms-app .lms-video__skip{font-size:14px}
+#sf-lms-app .lms-video__end div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#sf-lms-app .lms-video__from{background:rgba(0,0,0,.75);font-weight:700;gap:4px}
+#sf-lms-app .lms-video__from p+p{font-size:12px;font-weight:400}
+#sf-lms-app .lms-video__from div{margin-top:28px}
+#sf-lms-app .lms-video__from .lms-btn{border-radius:4px;padding:0 12px;font-weight:500}
+#sf-lms-app .lms-video__from .lms-btn:not(.lms-btn--main){border-color:#fff;background:transparent;color:#fff}
+#sf-lms-app .lms-locked{display:grid;border:1px solid var(--line);background:#eaebee;overflow:visible} /* 글이 길면 16:9 보다 높아져요 */
+#sf-lms-app .lms-lock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:32px;text-align:center;font-size:14px;color:var(--t2);word-break:keep-all}
+#sf-lms-app .lms-lock>.lms-ico{width:40px;height:40px;padding:10px;border-radius:50%;background:#fff;color:var(--t2)}
+#sf-lms-app .lms-lock__t{font-size:16px;font-weight:500;color:var(--t)}
+#sf-lms-app .lms-lock__b{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+#sf-lms-app .lms-tip{padding:12px 16px;border-radius:8px;background:var(--tint);font-size:15px}
+#sf-lms-app .lms-pager{display:flex;justify-content:space-between;gap:8px}
+#sf-lms-app .lms-intro .lms-h3{padding:20px 32px 0}
+#sf-lms-app .lms-intro.is-lesson .lms-h3{padding:0}
+#sf-lms-app .lms-intro.is-lesson{border-radius:8px}
+#sf-lms-app .lms-intro .lms-h3 button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;padding:8px 32px;border:0;border-bottom:1px solid #eaebee;border-radius:8px 8px 0 0;background:none;font-size:16px;font-weight:700;text-align:left}
+#sf-lms-app .lms-intro .lms-h3 small{font-size:14px;font-weight:500;color:var(--t2)}
+#sf-lms-app .lms-intro .lms-h3 small:after{content:"";display:inline-block;width:7px;height:7px;margin:0 2px 0 8px;border:solid;border-width:2px 2px 0 0;transform:rotate(-45deg) translate(-2px,2px)}
+#sf-lms-app .lms-intro .lms-h3 [aria-expanded=false] small:after{transform:rotate(135deg) translate(2px,-1px)}
+#sf-lms-app .lms-intro__c{padding:20px 32px}
+#sf-lms-app .lms-intro__t{font-size:14px;line-height:20px;white-space:pre-line;overflow-wrap:anywhere}
+#sf-lms-app .lms-intro:not(.is-lesson)>p{padding:8px 32px 20px}
+#sf-lms-app .lms-intro:not(.is-lesson)>p+p{padding-top:0}
+#sf-lms-app .lms-files h3{margin-bottom:8px;font-size:14px;font-weight:600}
+#sf-lms-app .lms-intro__t+.lms-files{margin-top:20px;padding-top:20px;border-top:1px solid #eaebee}
+#sf-lms-app .lms-files a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:6px 0}
+#sf-lms-app .lms-files b{display:block;font-size:14px;font-weight:500;line-height:20px;overflow-wrap:anywhere}
+#sf-lms-app .lms-files small{font-size:12px;color:var(--t2)}
+#sf-lms-app .lms-until{margin-bottom:12px}
+#sf-lms-app .lms-side .lms-finish{margin-bottom:12px;padding:12px 14px;border:0;border-radius:8px;background:#fff}
 
-/* 커리큘럼(레슨 목록) */
-#sf-lms-app .lms-lessons{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
-#sf-lms-app .lms-lessons li+li{border-top:1px solid var(--line)}
-#sf-lms-app .lms-lesson{display:grid;grid-template-columns:28px minmax(0,1fr) auto 22px;align-items:center;gap:10px;min-height:56px;padding:8px 16px}
-#sf-lms-app .lms-lesson__no{font-size:15px;color:var(--t3);text-align:center}
-#sf-lms-app .lms-lesson__name{font-size:17px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
-#sf-lms-app .lms-lesson:focus-visible,#sf-lms-app .lms-gnb__link:focus-visible{box-shadow:inset 0 0 0 3px #e14d00}
-#sf-lms-app .lms-lesson__name em{display:block;font-style:normal;font-size:14px;font-weight:700;color:var(--ot)}
-#sf-lms-app .lms-lesson__time{font-size:13px;color:var(--t2)}
-#sf-lms-app .lms-lesson__state{color:var(--ot);display:flex}
-#sf-lms-app .lms-lesson__state .lms-ico[viewBox]{width:20px;height:20px}
-#sf-lms-app .lms-lesson.is-current{background:var(--tint)}
-#sf-lms-app .lms-lesson.is-current .lms-lesson__name{color:var(--ot);font-weight:700}
+/* 탭 카드: 넓은 화면은 탭, 휴대폰 레슨 화면은 접는 칸 */
+#sf-lms-app .lms-tabs{display:flex;padding:32px 32px 0;border-bottom:1px solid var(--line)}
+#sf-lms-app .lms-tabs button{min-width:92px;height:40px;padding:0 12px;border:0;border-radius:4px 4px 0 0;background:none;font-size:16px;font-weight:500;color:var(--t2)}
+#sf-lms-app .lms-tabs b{font-weight:inherit}
+#sf-lms-app .lms-tabs [aria-pressed=true]{background:var(--o);color:var(--on)}
+#sf-lms-app .lms-fold__h{display:none}
+#sf-lms-app .lms-fold__c{display:none;padding:32px}
+#sf-lms-app .lms-fold.is-tab .lms-fold__c{display:block}
 
-/* 레슨 재생 */
-#sf-lms-app .lms-learn{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:32px;align-items:start}
-#sf-lms-app .lms-learn__head{display:flex;justify-content:space-between;gap:12px;margin-bottom:12px}
-#sf-lms-app .lms-learn__head>div{min-width:0}
-#sf-lms-app .lms-lesson-title{font-size:22px;font-weight:700;line-height:1.35;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere}
-#sf-lms-app .lms-video{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9}
-#sf-lms-app .lms-video__frame{width:100%;height:100%}
-#sf-lms-app .lms-video__frame iframe{width:100%;height:100%;border:0}
-#sf-lms-app .lms-video__end,#sf-lms-app .lms-video__msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;background:rgba(0,0,0,.82);color:#fff;font-size:18px;text-align:center}
-#sf-lms-app .lms-video__msg{font-size:16px;gap:4px}
-#sf-lms-app .lms-video__skip{font-size:15px}
-#sf-lms-app .lms-video__end div{display:flex;gap:8px}
-#sf-lms-app .lms-tip{margin-top:10px;padding:12px 16px;border-radius:8px;background:var(--tint);font-size:15px}
-#sf-lms-app .lms-pager{display:flex;justify-content:space-between;gap:8px;margin:16px 0 8px}
-#sf-lms-app .lms-intro{padding:24px 4px;font-size:15px;color:var(--t2)}
-#sf-lms-app .lms-intro .lms-h3{color:var(--t)}
-#sf-lms-app .lms-acc{border-top:1px solid var(--line)}
-#sf-lms-app .lms-acc summary{display:flex;align-items:center;justify-content:space-between;min-height:64px;padding:0 4px;font-size:17px;cursor:pointer;list-style:none}
-#sf-lms-app .lms-acc summary::-webkit-details-marker{display:none}
-#sf-lms-app .lms-acc summary b{font-weight:400;margin-right:auto;margin-left:4px}
-#sf-lms-app .lms-acc[open] summary .lms-ico{transform:rotate(180deg)}
-#sf-lms-app .lms-posts{display:grid;gap:12px;padding:0 4px 12px}
-#sf-lms-app .lms-posts--page{padding:16px 0}
-#sf-lms-app .lms-post{padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:15px;word-break:break-word}
-#sf-lms-app .lms-post__who{font-size:13px;color:var(--t3);margin-bottom:4px}
-#sf-lms-app .lms-post__who a,#sf-lms-app .lms-link{display:inline-flex;align-items:center;min-height:44px;color:var(--ot);font-weight:700;text-decoration:underline}
-#sf-lms-app .lms-post>p:not([class]),#sf-lms-app .lms-post__ans,#sf-lms-app .lms-intro>p{white-space:pre-line}
-#sf-lms-app .lms-post__acts{display:flex;gap:8px;margin-top:8px}
-#sf-lms-app .lms-post__acts .lms-btn{min-height:44px;padding:0 14px;font-size:14px}
-#sf-lms-app .lms-post__ans{margin-top:8px;padding:10px 12px;border-radius:8px;background:var(--bg)}
-#sf-lms-app .lms-composer{display:flex;gap:8px;align-items:flex-end;padding:0 4px 20px}
-#sf-lms-app .lms-composer textarea{flex:1;min-height:48px;padding:12px 14px;border:1px solid var(--edge);border-radius:8px;font-family:inherit;font-size:16px;line-height:1.5;color:var(--t);resize:vertical}
-#sf-lms-app .lms-composer .lms-btn{min-width:72px}
-#sf-lms-app .lms-edit{padding:12px 0 0}
-#sf-lms-app .lms-side__head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-#sf-lms-app .lms-sheet-title{font-size:18px;font-weight:700}
-#sf-lms-app .lms-sheet-open,#sf-lms-app .lms-sheet-close,#sf-lms-app .lms-dim{display:none}
+/* 커리큘럼 */
+#sf-lms-app .lms-lessons{display:grid;gap:8px}
+#sf-lms-app .lms-lesson{display:flex;gap:12px;min-height:106px;padding:14px;border:1px solid transparent;border-radius:8px;background:#fff}
+#sf-lms-app .lms-lesson.is-current{border-color:var(--o);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+#sf-lms-app .lms-lesson:focus-visible{box-shadow:inset 0 0 0 3px #e14d00}
+#sf-lms-app .lms-lesson__pic{position:relative;flex:none;width:135px;height:76px;border-radius:4px;background:#d5d9e0;overflow:hidden}
+#sf-lms-app .is-detail .lms-lesson__pic{width:76px}
+#sf-lms-app .lms-lesson__pic img{display:block;width:100%;height:100%;object-fit:cover}
+#sf-lms-app .lms-lesson__pic .lms-time{right:4px;bottom:9px;padding:0 4px;background:rgba(0,0,0,.8);font-size:13px;line-height:17px}
+#sf-lms-app .lms-lesson__play{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-17px -14px;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;text-align:center;line-height:26px}
+#sf-lms-app .is-detail .lms-lesson__play{display:none}
+#sf-lms-app .lms-lesson__play .lms-ico{width:16px;height:16px}
+#sf-lms-app .lms-lesson__bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(255,255,255,.7)}
+#sf-lms-app .lms-lesson__bar i{display:block;height:100%;background:var(--o)}
+#sf-lms-app .lms-lesson__name{flex:1;min-width:0}
+#sf-lms-app .lms-lesson__no{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:24px;font-size:15px;font-weight:500;color:var(--t2)}
+#sf-lms-app .lms-lesson__no .lms-ico{width:14px;height:14px}
+#sf-lms-app .lms-lesson__t{display:block;margin-top:4px;font-size:16px;font-weight:500;line-height:24px;word-break:keep-all;overflow-wrap:anywhere}
+#sf-lms-app .lms-learn:not(.is-detail) .is-current .lms-lesson__t{color:var(--ot)}
+#sf-lms-app .lms-lesson__pre,#sf-lms-app .lms-lesson__now,#sf-lms-app .lms-side__head,#sf-lms-app .lms-dim{display:none}
 
-/* 빈 화면·잠김·수료증 */
-#sf-lms-app .lms-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:64px 16px;text-align:center;font-size:15px;color:var(--t2)}
-#sf-lms-app .lms-empty__t{font-size:18px;font-weight:700;color:var(--t)}
-#sf-lms-app .lms-empty .lms-btn{margin-top:12px;min-width:200px}
-#sf-lms-app .lms-locked>.lms-ico{width:40px;height:40px;color:var(--t3)}
-#sf-lms-app .lms-certs{display:grid;gap:12px;margin-top:20px}
-#sf-lms-app .lms-cert{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border:1px solid var(--line);border-radius:12px;background:#fff}
-#sf-lms-app .lms-cert .lms-card__title{margin:0 0 2px}
+/* 댓글·Q&A */
+#sf-lms-app .lms-composer{margin-bottom:20px}
+#sf-lms-app .lms-composer__in{position:relative;border:1px solid var(--line);border-radius:8px;background:#fff}
+#sf-lms-app .lms-composer__in:focus-within{border-color:var(--ot)}
+#sf-lms-app .lms-composer textarea{display:block;width:100%;height:104px;padding:12px 16px 34px;border:0;border-radius:8px;background:transparent;font-size:16px;font-weight:500;line-height:24px;resize:vertical}
+#sf-lms-app .lms-composer.is-reply textarea,#sf-lms-app .lms-composer.lms-edit textarea{height:144px}
+#sf-lms-app .lms-composer__n{position:absolute;right:16px;bottom:10px;font-size:13px;line-height:18px;color:var(--t2);background:#fff}
+#sf-lms-app .lms-photo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+#sf-lms-app .lms-photo__b{position:relative;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+#sf-lms-app .lms-photo__b .lms-ico{width:18px;height:18px}
+#sf-lms-app .lms-photo__b:focus-within,#sf-lms-app .lms-dash:focus-within,#sf-lms-app .lms-shotadd:focus-within{box-shadow:0 0 0 2px #fff,0 0 0 4px #e14d00}
+#sf-lms-app .lms-photo__n{flex:1;min-width:0;font-size:13px;color:var(--t2)}
+#sf-lms-app .lms-photo .lms-btn{min-width:64px;min-height:48px;font-size:15px}
+#sf-lms-app .lms-composer .lms-btn--main[disabled]{background:var(--o);color:var(--on);opacity:.5}
+#sf-lms-app .lms-edit__b{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+#sf-lms-app .lms-shots{display:flex;flex-wrap:wrap;gap:8px}
+#sf-lms-app .lms-shots:not(:empty){margin-top:8px}
+#sf-lms-app .lms-shot{position:relative;width:64px;height:64px;border-radius:8px;background:var(--bg);font-size:12px}
+#sf-lms-app .lms-shot>span{display:block;height:100%;padding:4px;overflow:hidden;overflow-wrap:anywhere}
+#sf-lms-app .lms-shot img{display:block;width:100%;height:100%;border-radius:8px;object-fit:cover}
+#sf-lms-app .lms-shot>button:last-child:not(.lms-pic){position:absolute;right:-6px;top:-6px;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:#212124;color:#fff;font-size:11px;line-height:20px}
+#sf-lms-app .lms-shot>button:last-child:not(.lms-pic):before{content:"";position:absolute;inset:-12px} /* 누르는 자리는 44 */
+#sf-lms-app .lms-nowrite{display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px;margin-bottom:20px;padding:8px;border:1px dashed var(--edge);border-radius:8px;font-size:14px;color:var(--t2)}
+#sf-lms-app .lms-nowrite .lms-ico{width:16px;height:16px}
+#sf-lms-app .lms-posts{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#sf-lms-app .lms-post{position:relative;padding:20px;border:1px solid var(--line);border-radius:12px;background:#fff}
+#sf-lms-app .lms-post__t{padding-right:36px;font-size:14px;font-weight:700;line-height:21px;white-space:pre-line;overflow-wrap:anywhere}
+#sf-lms-app .lms-post__who .lms-chip{margin-right:6px}
+#sf-lms-app .lms-post__who{margin-top:8px;font-size:12px;line-height:18px;color:var(--t2);overflow-wrap:anywhere}
+#sf-lms-app .lms-post__who b{font-size:14px;font-weight:500;color:var(--t)}
+#sf-lms-app .lms-post__t,#sf-lms-app .lms-post__ans,#sf-lms-app .lms-myqa__t,#sf-lms-app .lms-intro__t,#sf-lms-app .lms-tf__b,#sf-lms-app .lms-tq__h p{word-break:keep-all}
+#sf-lms-app .lms-post__ans{font-size:14px;line-height:21px;white-space:pre-line;overflow-wrap:anywhere}
+#sf-lms-app .lms-post__pics{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#sf-lms-app .lms-pic{width:64px;height:64px;padding:0;border:0;border-radius:8px;background:var(--bg);overflow:hidden;font-size:12px}
+#sf-lms-app .lms-pic img{display:block;width:100%;height:100%;object-fit:cover}
+#sf-lms-app .lms-more{position:absolute;right:10px;top:10px}
+#sf-lms-app .lms-more>.lms-iconbtn{width:36px;height:36px}
+#sf-lms-app .lms-menu{position:absolute;right:0;top:100%;z-index:10;width:112px;padding:8px;border-radius:12px;background:#fff;box-shadow:0 4px 20px rgba(0,0,0,.16)}
+#sf-lms-app .lms-menu button{display:block;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:none;font-size:14px;text-align:left}
+#sf-lms-app .lms-menu button:hover{background:var(--bg)}
+#sf-lms-app .lms-menu .is-bad{color:#bd2c0f}
+#sf-lms-app .is-edit>.lms-post__t,#sf-lms-app .is-edit>.lms-more,#sf-lms-app .is-edit>.lms-post__who,#sf-lms-app .is-edit>.lms-post__pics,#sf-lms-app .is-edit>.lms-qa__q,#sf-lms-app .is-edit>.lms-qa__b{display:none}
+#sf-lms-app .lms-replyb{min-height:32px;margin:8px 0 -8px;padding:0;border:0;background:none;font-size:13px;font-weight:500;color:var(--t2)}
+#sf-lms-app .lms-post>.is-reply{margin:8px 0 0}
+#sf-lms-app .lms-reply{position:relative;margin-top:12px;padding:16px;border-radius:8px;background:#fafafa}
+#sf-lms-app .lms-reply .lms-post__who{margin:0 0 6px;padding-right:36px}
+#sf-lms-app .lms-reply .lms-post__t{padding-right:0;font-weight:400}
+#sf-lms-app .lms-qa .lms-post__t{margin-top:8px;font-size:16px}
+#sf-lms-app .lms-qa__q{padding-right:44px}
+#sf-lms-app .lms-qa__b{position:absolute;right:10px;bottom:10px}
+#sf-lms-app .lms-qa__b[aria-expanded=true]{bottom:auto;top:56px}
+#sf-lms-app [aria-expanded=true]>.lms-ico:last-child{transform:rotate(180deg)}
+#sf-lms-app .lms-qa__a{margin-top:16px;padding:16px;border-radius:8px;background:#fafafa}
+#sf-lms-app .lms-qa__a .lms-post__who{margin:0 0 8px}
+#sf-lms-app .lms-qa__a .lms-composer{margin:12px 0 0}
+#sf-lms-app .lms-qa__staff{display:flex;gap:8px;margin-top:12px}
+/* 내 Q&A */
+#sf-lms-app .lms-myqas{display:grid;gap:12px}
+#sf-lms-app .lms-myqa{border-radius:12px;background:#fff}
+#sf-lms-app .lms-myqa>button{position:relative;display:block;width:100%;padding:20px 60px 20px 20px;border:0;border-radius:12px;background:none;text-align:left}
+#sf-lms-app .lms-myqa>button>.lms-ico{position:absolute;right:20px;top:50%;width:24px;height:24px;margin-top:-12px}
+#sf-lms-app .lms-myqa .lms-chip{font-weight:700}
+#sf-lms-app .lms-myqa .lms-path{padding:2px 8px;font-size:12px}
+#sf-lms-app .lms-myqa__t{display:block;margin-top:8px;font-size:16px;font-weight:700;line-height:24px;white-space:pre-line;overflow-wrap:anywhere}
+#sf-lms-app .lms-myqa .lms-qa__a{margin:0 20px 20px;padding:12px}
+#sf-lms-app .lms-myqa .lms-post__ans{font-size:12px;line-height:18px}
+
+/* 과제 줄(레슨)·카드(내 과제) */
+#sf-lms-app .lms-taskrows{display:grid;gap:8px}
+#sf-lms-app .lms-taskrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border-radius:12px;background:var(--bg)}
+#sf-lms-app .lms-taskrow__m{min-width:0}
+#sf-lms-app .lms-taskrow b{display:block;margin:6px 0 2px;font-size:16px;font-weight:500;line-height:24px;overflow-wrap:anywhere}
+#sf-lms-app .lms-taskrow small{font-size:12px;color:var(--t2)}
+#sf-lms-app .lms-taskrow .lms-chips small{font-weight:600}
+#sf-lms-app .lms-taskrow .lms-chip:not(.is-on){background:#fff}
+#sf-lms-app .lms-taskrow__r{flex:none;font-size:14px;font-weight:500}
+#sf-lms-app .lms-tasks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+#sf-lms-app .lms-taskcard{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:20px;border-radius:12px;background:#fff}
+#sf-lms-app .lms-taskcard .lms-chip{font-size:14px;font-weight:700}
+#sf-lms-app .lms-taskcard .lms-card__title{font-size:18px;line-height:27px}
+#sf-lms-app .lms-taskcard__d{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;font-weight:500;color:var(--t2)}
+#sf-lms-app .lms-taskcard .lms-btn{width:100%;margin-top:auto}
+#sf-lms-app .lms-taskcard .lms-btn--main{font-size:15px}
+/* 과제 상세 */
+#sf-lms-app .lms-taskform{display:grid;grid-template-columns:400px minmax(0,1fr);gap:20px;align-items:start}
+#sf-lms-app .lms-tp{display:grid;gap:40px;padding:32px;border-radius:12px;background:#fff}
+#sf-lms-app .lms-tp>*{min-width:0}
+#sf-lms-app .lms-tp__t{font-size:20px;line-height:32px;word-break:keep-all;overflow-wrap:anywhere}
+#sf-lms-app .lms-tp__i{display:grid;gap:10px;padding-top:20px;border-top:1px solid var(--line);font-size:15px}
+#sf-lms-app .lms-tp__i li{display:flex;justify-content:space-between;gap:12px}
+#sf-lms-app .lms-tp__i span{color:var(--t2)}
+#sf-lms-app .lms-tp__i b{font-weight:500}
+#sf-lms-app .lms-tp__go{width:100%;min-height:64px;border-radius:12px;font-size:20px;font-weight:500}
+#sf-lms-app .lms-tp__s{margin:8px 0;font-size:14px;line-height:20px;color:var(--t2)}
+#sf-lms-app .lms-tp__s.is-on{color:var(--ot)}
+#sf-lms-app .lms-tp__box{padding:12px 16px;border-radius:8px;background:#e7f4fe;color:#096ab3;font-size:14px;line-height:20px}
+#sf-lms-app .lms-tp__box.is-gray{background:var(--bg);color:var(--t2)}
+#sf-lms-app .lms-tp__r{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:20px;line-height:28px}
+#sf-lms-app .lms-tp__r strong{margin-left:auto;font-weight:700;color:var(--ot)}
+#sf-lms-app .lms-tp__r .is-fail{color:#bd2c0f}
+#sf-lms-app .lms-tp__p{padding:0 10px;border:1px solid #f05f42;border-radius:14px;color:#bd2c0f;font-size:14px;font-weight:500;line-height:26px}
+#sf-lms-app .lms-tp__f{padding:20px;border-radius:12px;background:var(--bg)}
+#sf-lms-app .lms-tp__f b{font-size:16px;font-weight:500;color:var(--t2)}
+#sf-lms-app .lms-tp__f p{margin-top:8px;font-size:20px;font-weight:500;line-height:30px;white-space:pre-line;overflow-wrap:anywhere}
+#sf-lms-app .lms-tb{display:grid;grid-template-columns:minmax(0,1fr);border-radius:12px;background:#fff}
+#sf-lms-app .lms-tq,#sf-lms-app .lms-tf{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:32px}
+#sf-lms-app .lms-tq+*{border-top:2px solid #eaebee}
+#sf-lms-app .lms-tq__h{display:flex;align-items:flex-start;gap:8px;margin-bottom:6px}
+#sf-lms-app .lms-tq__h b{font-size:20px;line-height:24px}
+#sf-lms-app .lms-tq__h p{flex:1;min-width:0;font-weight:500;line-height:24px;white-space:pre-line;overflow-wrap:anywhere}
+#sf-lms-app .lms-tq__p{flex:none;padding:0 10px;border-radius:12px;background:#eaebee;font-size:12px;font-weight:500;line-height:24px}
+#sf-lms-app .lms-ox{flex:none;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--tint);color:var(--ot);font-size:13px;font-weight:700}
+#sf-lms-app .lms-ox .lms-ico{width:16px;height:16px}
+#sf-lms-app .lms-ox.is-x{background:#fdefec;color:#de3412}
+#sf-lms-app .lms-opt{position:relative;display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 14px;border-radius:8px;font-weight:500;cursor:pointer}
+#sf-lms-app .lms-opt input{position:relative;z-index:1;flex:none;width:20px;height:20px;margin:0;accent-color:var(--o)}
+#sf-lms-app .lms-opt i{position:absolute;inset:0;border:1px solid var(--line);border-radius:8px}
+#sf-lms-app .lms-opt span{position:relative;flex:1;min-width:0;overflow-wrap:anywhere}
+#sf-lms-app .lms-opt input:checked~i{border-color:var(--o);background:var(--bg)}
+#sf-lms-app .lms-opt input:focus-visible{box-shadow:none}
+#sf-lms-app .lms-opt input:focus-visible~i{box-shadow:0 0 0 2px #fff,0 0 0 4px #e14d00}
+#sf-lms-app .lms-opt.is-read{cursor:default}
+#sf-lms-app .lms-opt em{position:relative;flex:none;padding:0 8px;border-radius:12px;font-size:12px;font-style:normal;font-weight:700;line-height:24px}
+#sf-lms-app .lms-opt.is-right{color:#096ab3}
+#sf-lms-app .lms-opt.is-right input~i{border-color:#0b78cb;background:#fff}
+#sf-lms-app .lms-opt.is-right em{background:#e7f4fe}
+#sf-lms-app .lms-opt.is-wrong{color:#de3412}
+#sf-lms-app .lms-opt.is-wrong input~i{border-color:#de3412;background:#fff}
+#sf-lms-app .lms-opt.is-wrong em{background:#fdefec;color:#bd2c0f}
+#sf-lms-app .lms-opt.is-dim{opacity:.3}
+#sf-lms-app .lms-taskform textarea,#sf-lms-app .lms-taskform input[type=text]{display:block;width:100%;padding:14px 16px;border:1px solid transparent;border-radius:8px;background:var(--bg);font-size:16px;font-weight:500;line-height:24px}
+#sf-lms-app .lms-taskform input[type=text]{height:48px;padding:0 16px}
+#sf-lms-app .lms-taskform textarea{height:178px;resize:vertical}
+#sf-lms-app .lms-taskform textarea.is-short{height:101px}
+#sf-lms-app .lms-ans{min-height:72px;padding:12px 16px;border:1px solid transparent;border-radius:8px;background:var(--bg)}
+#sf-lms-app .lms-ans.is-essay{min-height:144px}
+#sf-lms-app .lms-ans.is-right{border-color:#0b78cb}
+#sf-lms-app .lms-ans.is-wrong{border-color:#de3412}
+#sf-lms-app .lms-ans small{font-size:12px;color:var(--t2)}
+#sf-lms-app .lms-ans p{font-weight:500;white-space:pre-line;overflow-wrap:anywhere}
+#sf-lms-app .lms-tf h2{font-size:16px;line-height:24px}
+#sf-lms-app .lms-tf h2 small{margin-left:4px;font-size:14px;font-weight:500;color:var(--t2)}
+#sf-lms-app .lms-tf__b{font-size:15px;line-height:24px;white-space:pre-line;overflow-wrap:anywhere}
+#sf-lms-app .lms-tf__d{font-size:13px;line-height:18px;color:var(--t2)}
+#sf-lms-app .lms-tf+.lms-tf{padding-top:0}
+#sf-lms-app .lms-dash,#sf-lms-app .lms-shotadd{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;border:1px dashed var(--edge);border-radius:8px;background:none;font-size:14px;font-weight:500;color:var(--t2);cursor:pointer}
+#sf-lms-app .is-busy{opacity:.6}
+#sf-lms-app .lms-fs{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:8px}
+#sf-lms-app .lms-fs.is-photo{grid-template-columns:repeat(auto-fill,134px);gap:12px;align-items:center}
+#sf-lms-app .lms-fs .lms-shot,#sf-lms-app .lms-shotadd,#sf-lms-app .lms-fs .lms-pic{width:134px;height:134px;flex-direction:column}
+#sf-lms-app .lms-fs .lms-shot>button:last-child:not(.lms-pic){right:6px;top:6px;width:28px;height:28px;line-height:28px;font-size:13px}
+#sf-lms-app .lms-fs .lms-shot>button:last-child:not(.lms-pic):before{inset:-8px}
+#sf-lms-app .lms-frow{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:4px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:14px;text-align:left}
+#sf-lms-app .lms-frow b{flex:1;min-width:0;font-weight:500;overflow-wrap:anywhere}
+#sf-lms-app .lms-frow small{flex:none;font-size:12px;color:var(--t2)}
+
+/* 수료증 */
+#sf-lms-app .lms-certs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:20px}
+#sf-lms-app .lms-sr+.lms-certs{margin-top:0}
+#sf-lms-app .lms-cert{border:1px solid #eaebee;border-radius:12px;background:#fff;overflow:hidden}
+#sf-lms-app .lms-cert__p{display:block;width:100%;padding:0;border:0;background:var(--bg);text-align:center}
+#sf-lms-app .lms-cert__p:focus-visible{box-shadow:inset 0 0 0 4px #e14d00}
+#sf-lms-app .lms-cert__no{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;aspect-ratio:327/245;background:var(--bg);font-size:14px;color:var(--t2)}
+#sf-lms-app .lms-cert__no .lms-ico{width:36px;height:36px}
+#sf-lms-app .lms-cert__b{display:grid;gap:6px;padding:16px;font-size:14px;line-height:20px;color:var(--t2)}
+#sf-lms-app .lms-cert .lms-card__title{line-height:20px;color:var(--t)}
+#sf-lms-app .lms-cert__n{font-size:12px;overflow-wrap:anywhere}
+#sf-lms-app .lms-cert__b>.lms-btn{min-height:44px;margin-top:6px}
+#sf-lms-app .lms-cert__r{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+#sf-lms-app .lms-cert__r .lms-btn{min-height:44px}
 #sf-lms-app .lms-certview{position:fixed;inset:0;z-index:9999;display:flex;overflow:auto;padding:16px;background:rgba(0,0,0,.6)}
-#sf-lms-app .lms-certview__paper{width:100%;max-width:640px;margin:auto;word-break:keep-all;overflow-wrap:anywhere;padding:48px 32px 32px;border:6px double var(--t);border-radius:4px;background:#fff;text-align:center;display:grid;gap:14px}
-#sf-lms-app .lms-certview__k{font-size:30px;font-weight:700;letter-spacing:.3em}
-#sf-lms-app .lms-certview__name{font-size:24px;font-weight:700}
-#sf-lms-app .lms-certview__course{font-size:20px;font-weight:700;color:var(--cc)}
-#sf-lms-app .lms-certview__org{font-size:20px;font-weight:700;margin-top:12px}
+#sf-lms-app .lms-certview__paper{width:100%;max-width:595px;margin:auto}
 #sf-lms-app .lms-certview__btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+#sf-lms-app .lms-certview__btns .lms-btn{min-height:44px}
+/* 종이 595×842(A4 비율). A 두 줄 테두리 · B 위쪽 색 띠 · C 얇은 두 줄. --cc = 대표 색(기본 금색) */
+#sf-lms-app .lms-fit{display:block;overflow:hidden}
+#sf-lms-app .lms-paper{--cc:#c5a55a;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:595px;height:842px;padding:48px;background:#fff;color:#212124;font-family:"Noto Serif KR","Nanum Myeongjo",AppleMyungjo,Batang,serif;text-align:center;letter-spacing:0;transform-origin:0 0}
+#sf-lms-app .lms-paper>span{display:block;max-width:100%;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;line-height:1.4}
+#sf-lms-app .lms-paper:before{content:"";position:absolute;inset:20px;border:3px solid var(--cc)}
+#sf-lms-app .lms-paper:after{content:"";position:absolute;inset:28px;border:1px solid var(--cc)}
+#sf-lms-app .lms-paper--B:before{inset:0 0 auto;height:16px;border:0;background:var(--cc)}
+#sf-lms-app .lms-paper--B:after{display:none}
+#sf-lms-app .lms-paper--C:before{border-width:1.5px}
+#sf-lms-app .lms-paper .p-t{font-size:32px;font-weight:600;color:var(--cc)}
+#sf-lms-app .lms-paper .p-e{margin-top:4px;font-size:20px;color:#a5a5a5}
+#sf-lms-app .lms-paper .p-n{margin-top:56px;font-size:48px;font-weight:600}
+#sf-lms-app .lms-paper .p-l{width:240px;height:1px;margin:12px 0 28px;background:var(--cc)}
+#sf-lms-app .lms-paper .p-c{font-size:20px;font-weight:700;color:var(--cc)}
+#sf-lms-app .lms-paper .p-b{margin-top:20px;font-size:20px;font-weight:600;line-height:2}
+#sf-lms-app .lms-paper .p-d{margin-top:48px;font-size:16px}
+#sf-lms-app .lms-paper .p-o{margin-top:12px;font-size:20px}
+#sf-lms-app .lms-paper .p-no{margin-top:12px;font-size:12px;color:#a5a5a5}
+#sf-lms-app .lms-paper__logo{max-width:200px;max-height:64px;margin-bottom:24px}
+#sf-lms-app .lms-paper__seal{position:absolute;right:72px;bottom:120px;max-width:90px;max-height:90px}
 
-@media (max-width:1023px){
-  #sf-lms-app .lms-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #sf-lms-app .lms-learn{grid-template-columns:minmax(0,1fr)}
-  #sf-lms-app .lms-sheet-open,#sf-lms-app .lms-sheet-close{display:inline-flex}
-  /* 휴대폰·태블릿: 커리큘럼은 아래에서 올라오는 시트 */
-  #sf-lms-app .lms-side{position:fixed;left:0;right:0;bottom:0;z-index:9998;max-height:75vh;overflow-y:auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;background:#fff;transform:translateY(105%);transition:transform .25s;visibility:hidden}
-  #sf-lms-app .lms-learn.is-sheet .lms-side{transform:none;visibility:visible}
-  #sf-lms-app .lms-learn.is-sheet .lms-dim{display:block;position:fixed;inset:0;z-index:9997;background:rgba(0,0,0,.5)}
-}
-@media (max-width:767px){
-  #sf-lms-app{padding:0 16px 96px}
-  #sf-lms-app .lms-gnb{gap:20px;margin:0 -16px 24px;padding:0 16px}
-  #sf-lms-app .lms-grid{grid-template-columns:minmax(0,1fr);gap:16px}
-  #sf-lms-app .lms-mycard{grid-template-columns:minmax(0,1fr)}
-  #sf-lms-app .lms-mycard .lms-thumb{height:auto}
-  #sf-lms-app .lms-mycard__body{padding:16px}
-  #sf-lms-app .lms-mycard .lms-btn,#sf-lms-app .lms-detail .lms-btn{width:100%}
-  #sf-lms-app .lms-detail{grid-template-columns:minmax(0,1fr);gap:16px}
-  #sf-lms-app .lms-video{margin:0 -16px;border-radius:0}
-  #sf-lms-app .lms-cert{flex-direction:column;align-items:stretch}
-  #sf-lms-app .lms-certview__paper{padding:32px 16px 20px}
-}
-@media (prefers-reduced-motion:reduce){#sf-lms-app .lms-side{transition:none}}
-/* 인쇄: 수료증 창이 떠 있을 때(html.lms-cert-on)만 수료증만 나오게 — 다른 화면·상품 화면 인쇄는 건드리지 않아요 */
-@media print{html.lms-cert-on{overflow:visible}html.lms-cert-on body *{visibility:hidden}html.lms-cert-on #sf-lms-app .lms-certview,html.lms-cert-on #sf-lms-app .lms-certview *{visibility:visible}html.lms-cert-on #sf-lms-app .lms-certview{position:absolute;overflow:visible;background:none}html.lms-cert-on #sf-lms-app .lms-certview__btns{display:none}}
+/* 창(알림·확인·채점·사진 크게)·토스트 */
+#sf-lms-app .lms-win{position:fixed;inset:0;z-index:10000;display:flex;overflow:auto;padding:20px;background:rgba(0,0,0,.45)}
+#sf-lms-app .lms-win__box{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;width:100%;max-width:360px;margin:auto;padding:32px;border-radius:16px;background:#fff;text-align:center}
+#sf-lms-app .lms-win.is-ask:not(.is-send) .lms-win__box{max-width:384px}
+#sf-lms-app .lms-win__mark{height:66px;animation:lms-pop .28s ease-out}
+@keyframes lms-pop{from{transform:scale(.5);opacity:0}}
+#sf-lms-app .lms-win__txt{margin-top:-8px;word-break:keep-all;overflow-wrap:anywhere}
+#sf-lms-app .lms-win h2{font-size:20px;line-height:26px;color:#0b0b0e}
+#sf-lms-app .lms-win__txt p{margin-top:8px;font-size:16px;font-weight:500;line-height:24px;color:#5c5c70}
+#sf-lms-app .lms-win__box>.lms-btn{width:100%}
+#sf-lms-app .lms-win__btns{display:flex;align-items:center;justify-content:center;gap:8px}
+#sf-lms-app .lms-win__no{min-width:56px;background:#f3f4f5;font-weight:500}
+#sf-lms-app .lms-win__btns .lms-btn--bad{min-width:96px}
+#sf-lms-app .lms-win__btns.is-wide .lms-btn--lg{flex:1}
+#sf-lms-app .lms-win.is-pic{background:rgba(0,0,0,.8)}
+#sf-lms-app .is-pic .lms-win__box{display:block;width:auto;max-width:100%;padding:0;border-radius:0;background:none}
+#sf-lms-app .is-pic img{display:block;max-width:100%;max-height:calc(100vh - 40px);margin:auto}
+#sf-lms-app .is-pic .lms-iconbtn{position:fixed;right:16px;top:16px;width:44px;height:44px;background:rgba(0,0,0,.6);color:#fff}
+#sf-lms-app .lms-grade{display:grid;gap:16px;text-align:left}
+#sf-lms-app .lms-grade label{font-size:14px;font-weight:500}
+#sf-lms-app .lms-grade input,#sf-lms-app .lms-grade textarea{display:block;width:100%;height:48px;margin-top:6px;padding:10px 14px;border:1px solid var(--edge);border-radius:8px;font-size:16px}
+#sf-lms-app .lms-grade textarea{height:120px}
+#sf-lms-app .lms-toast{position:fixed;left:50%;top:20px;z-index:10001;width:max-content;max-width:calc(100% - 40px);padding:12px 20px;border-radius:8px;background:#212124;color:#fff;font-size:14px;transform:translateX(-50%)}
 
-/* 수료까지 남은 것 · 과제 · 수료 시험 */
-#sf-lms-app .lms-finish{margin:16px 0 0;padding:14px 16px;border:1px solid #e5e7eb;border-radius:12px;background:#fafafa;font-size:16px}
-#sf-lms-app .lms-finish ul{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
-#sf-lms-app .lms-finish.is-done{color:#15803d;font-weight:700}
-#sf-lms-app .lms-finish a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline}
-#sf-lms-app .lms-finish.is-done{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-#sf-lms-app .lms-finish a.lms-btn{text-decoration:none}
-#sf-lms-app .lms-task__body{white-space:pre-line;margin:8px 0}
-#sf-lms-app .lms-task__ok{margin-top:6px;font-weight:700;color:#15803d}
-#sf-lms-app .lms-taskform{display:grid;gap:8px;margin-top:12px}
-#sf-lms-app .lms-taskform label{font-size:15px;font-weight:700}
-#sf-lms-app .lms-taskform textarea,#sf-lms-app .lms-taskform input{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--edge);border-radius:10px;font:inherit;font-size:17px}
-#sf-lms-app .lms-taskform button{justify-self:start}
-#sf-lms-app .lms-q{margin:0 0 16px;padding:16px;border:1px solid #e5e7eb;border-radius:12px}
-/* 문제 글은 상자 안에 둬요(여러 줄일 때 테두리에 걸치지 않게) */
-#sf-lms-app .lms-q legend{float:left;width:100%;margin-bottom:8px;padding:0;font-weight:700;font-size:18px;line-height:1.45}
-#sf-lms-app .lms-q legend+*{clear:both}
-#sf-lms-app .lms-q__bad{color:#b91c1c}
+/* 강사 화면 */
+#sf-lms-app .lms-teach{padding:16px 20px}
+#sf-lms-app .lms-teach+.lms-teach{margin-top:20px}
+#sf-lms-app .lms-acc{border-top:1px solid #eaebee}
+#sf-lms-app .lms-acc summary{display:flex;align-items:center;justify-content:space-between;min-height:56px;font-size:17px;font-weight:500;cursor:pointer;list-style:none}
+#sf-lms-app .lms-acc summary::-webkit-details-marker{display:none}
+#sf-lms-app .lms-acc summary b{margin:0 auto 0 4px;font-weight:400}
+#sf-lms-app .lms-acc[open] summary .lms-ico{transform:rotate(180deg)}
+#sf-lms-app .lms-acc .lms-posts{padding-bottom:16px}
+#sf-lms-app .lms-acc .lms-post{display:grid;gap:6px;font-size:15px}
+
+/* 수료 시험 */
 #sf-lms-app .lms-quiz{margin-top:16px}
-#sf-lms-app .lms-q label{display:flex;gap:10px;align-items:center;min-height:48px;font-size:17px;cursor:pointer}
-#sf-lms-app .lms-q input{width:22px;height:22px;flex:none}
+#sf-lms-app .lms-q{display:grid;gap:10px;min-width:0;margin:0 0 16px;padding:20px;border:1px solid transparent;border-radius:12px;background:#fff}
+#sf-lms-app .lms-q legend{float:left;width:100%;margin-bottom:6px;padding:0;font-weight:700;font-size:18px;line-height:1.45} /* 문제 글은 상자 안에(여러 줄일 때 테두리에 걸치지 않게) */
+#sf-lms-app .lms-q__bad{color:#b91c1c}
 #sf-lms-app .lms-q.is-wrong{border-color:#dc2626;background:#fef2f2}
-#sf-lms-app .lms-quiz__msg{min-height:24px;font-weight:700;color:#b91c1c}
-#sf-lms-app .lms-files ul{margin:8px 0 0;padding:0;list-style:none}
-#sf-lms-app .lms-files a{display:inline-flex;align-items:center;min-height:44px;color:var(--t);text-decoration:underline;font-size:16px}
-
-/* 수료증 템플릿(관리자 › 수료증 템플릿): A 겹줄 테두리 · B 위쪽 색 띠 · C 얇은 두 줄. --cc = 대표 색 */
-#sf-lms-app .lms-certview__paper{--cc:var(--t);border-color:var(--cc)}
-#sf-lms-app .lms-certview__paper--B{border:1px solid var(--line);border-top:20px solid var(--cc)}
-#sf-lms-app .lms-certview__paper--C{border:2px solid var(--cc);outline:1px solid var(--cc);outline-offset:-12px}
-#sf-lms-app .lms-certview__k{color:var(--cc)}
-#sf-lms-app .lms-certview__logo{max-height:64px;max-width:200px;margin:0 auto}
-#sf-lms-app .lms-certview__seal{display:inline-block;max-height:56px;max-width:120px;margin-left:8px;vertical-align:middle}
-/* 강의 아래 과제·댓글·Q&A 탭 */
-#sf-lms-app .lms-tabs{display:flex;margin:20px 0 16px;border-bottom:1px solid var(--line)}
-#sf-lms-app .lms-tabs button{flex:1;min-height:52px;padding:0 8px;border:0;border-bottom:3px solid transparent;background:none;font-family:inherit;font-size:16px;color:var(--t2);cursor:pointer}
-#sf-lms-app .lms-tabs b{margin-left:4px;font-weight:400}
-#sf-lms-app .lms-tabs [aria-pressed=true]{border-color:var(--o);color:var(--t);font-weight:700}
-#sf-lms-app [data-box][hidden],#sf-lms-app .lms-taskform [hidden],#sf-lms-app .lms-auth [hidden]{display:none}
-#sf-lms-app .lms-none{padding:16px 4px}
-#sf-lms-app .lms-nowrite{display:flex;align-items:center;gap:6px;padding:0 4px 16px}
-#sf-lms-app .lms-composer{flex-wrap:wrap}
-#sf-lms-app .lms-photo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;flex-basis:100%}
-#sf-lms-app .lms-photo .lms-btn{position:relative;cursor:pointer}
-#sf-lms-app .lms-photo .lms-btn:focus-within{box-shadow:0 0 0 3px #e14d00}
-#sf-lms-app .lms-post__pics{display:grid;justify-items:start;gap:8px;margin-top:8px}
-#sf-lms-app .lms-post__pics img{display:block;max-width:100%;max-height:480px;border-radius:8px}
+#sf-lms-app .lms-quiz__msg{min-height:24px;margin-bottom:8px;font-weight:700;color:#b91c1c}
 /* 이메일 본인 확인 */
 #sf-lms-app .lms-auth{max-width:440px;margin:36px auto}
 #sf-lms-app .lms-auth label{display:block;margin:16px 0;font-weight:700}
-#sf-lms-app .lms-auth input{display:block;width:100%;min-height:48px;margin-top:6px;padding:8px 12px;border:1px solid var(--edge);border-radius:8px;font-family:inherit;font-size:16px}
+#sf-lms-app .lms-auth input{display:block;width:100%;min-height:48px;margin-top:6px;padding:8px 12px;border:1px solid var(--edge);border-radius:8px;font-size:16px}
+#sf-lms-app .lms-auth .lms-btn{min-height:48px}
 #sf-lms-app .lms-auth__msg{min-height:24px;margin-bottom:8px}
+
+@media (min-width:1536px){#sf-lms-app .lms-certs{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (max-width:1279px){#sf-lms-app .lms-certs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1023px){
+  #sf-lms-app .lms-certs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #sf-lms-app .lms-nums{gap:12px}
+  #sf-lms-app .lms-tasks{gap:12px}
+  #sf-lms-app .lms-taskform,#sf-lms-app .lms-learn{grid-template-columns:minmax(0,1fr)}
+  #sf-lms-app .lms-only-pc{display:none}
+  #sf-lms-app .lms-only-np{display:block}
+  #sf-lms-app .lms-only-np:empty{display:none}
+  #sf-lms-app .lms-only-np>*{padding:12px 20px;border:0;border-radius:12px;background:#fff}
+  #sf-lms-app .lms-only-np .lms-until{margin-bottom:8px}
+  #sf-lms-app .lms-learn:not(.is-detail){padding-top:0}
+  #sf-lms-app .lms-learn__main{gap:12px}
+  #sf-lms-app .lms-seen{margin-top:-12px}
+  #sf-lms-app .lms-seen+*{margin-top:-5px}
+  #sf-lms-app .lms-learn__head{position:static;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;width:auto;height:auto;padding:24px 0 4px;overflow:visible;clip:auto}
+  #sf-lms-app .is-detail .lms-learn__head{padding-top:0}
+  #sf-lms-app .lms-learn__head>div{min-width:0}
+  #sf-lms-app .lms-sheet-open{width:44px;height:44px;margin:-6px -8px 0 0}
+  #sf-lms-app .lms-sheet-open .lms-ico{width:28px;height:28px}
+  /* 커리큘럼은 아래에서 올라오는 시트 */
+  #sf-lms-app .lms-side{position:fixed;left:0;right:0;bottom:0;z-index:9998;max-height:80vh;overflow-y:auto;padding:20px 20px calc(30px + env(safe-area-inset-bottom));border-radius:12px 12px 0 0;background:#fff;transform:translateY(105%);transition:transform .3s,visibility 0s .3s;visibility:hidden}
+  #sf-lms-app .lms-learn.is-sheet .lms-side{transform:none;transition:transform .3s;visibility:visible}
+  #sf-lms-app .lms-learn.is-sheet .lms-dim{display:block;position:fixed;inset:0;z-index:9997;background:rgba(0,0,0,.75)}
+  #sf-lms-app .lms-side__head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  #sf-lms-app .lms-sheet-title{font-size:18px}
+  #sf-lms-app .lms-sheet-close{width:44px;height:44px;margin-right:-10px}
+  #sf-lms-app .lms-lessons{gap:0}
+  #sf-lms-app .lms-lesson,#sf-lms-app .lms-lesson.is-current{align-items:center;min-height:56px;padding:14px 8px;border:0;box-shadow:none}
+  #sf-lms-app .lms-lesson.is-current{background:var(--bg)}
+  #sf-lms-app .lms-lesson:focus-visible{box-shadow:inset 0 0 0 3px #e14d00}
+  #sf-lms-app .lms-lesson__pic,#sf-lms-app .is-detail .lms-lesson__pic,#sf-lms-app .lms-lesson__no{display:none}
+  #sf-lms-app .lms-lesson__t{margin:0}
+  #sf-lms-app .lms-learn:not(.is-detail) .is-current .lms-lesson__t{color:inherit}
+  #sf-lms-app .is-detail .lms-lesson__pre{display:inline}
+  #sf-lms-app .lms-lesson__now{display:block;flex:none;font-size:14px;color:var(--t2)}
+  #sf-lms-app .is-current .lms-lesson__now{font-weight:700;color:var(--ot)}
+  /* 레슨 화면: 탭 대신 접는 칸 */
+  #sf-lms-app .lms-learn:not(.is-detail) .lms-tabcard{display:grid;gap:12px;background:none}
+  #sf-lms-app .lms-learn:not(.is-detail) .lms-tabs{display:none}
+  #sf-lms-app .lms-learn:not(.is-detail) .lms-fold{border-radius:12px;background:#fff}
+  #sf-lms-app .lms-learn:not(.is-detail) .lms-fold.is-none{display:none}
+  #sf-lms-app .lms-learn:not(.is-detail) .lms-fold__h{display:block}
+  #sf-lms-app .lms-fold__h button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:64px;padding:0 20px;border:0;border-radius:12px;background:none;font-size:17px;font-weight:500;text-align:left}
+  #sf-lms-app .lms-fold__h b{font-weight:inherit}
+  #sf-lms-app .lms-learn:not(.is-detail) .lms-fold.is-tab .lms-fold__c{display:none}
+  #sf-lms-app .lms-learn:not(.is-detail) .lms-fold.is-open .lms-fold__c{display:block;padding:0 20px 20px}
+  /* 레슨 화면의 소개는 늘 펼침 */
+  #sf-lms-app .lms-learn:not(.is-detail) .lms-intro .lms-h3 button{min-height:0;padding:20px 20px 0;border:0;pointer-events:none}
+  #sf-lms-app .lms-learn:not(.is-detail) .lms-intro .lms-h3 small{display:none}
+  #sf-lms-app .lms-learn:not(.is-detail) .lms-intro{border-radius:12px}
+  #sf-lms-app .lms-learn:not(.is-detail) .lms-intro__c{display:block!important;padding:8px 20px 20px}
+  #sf-lms-app .lms-learn:not(.is-detail) .lms-intro__t{line-height:24px}
+  #sf-lms-app .lms-learn:not(.is-detail) .lms-files a{flex-direction:row-reverse;justify-content:flex-end;min-height:44px;margin-top:8px;padding:8px 12px;border-radius:4px;background:var(--bg)}
+  #sf-lms-app .lms-learn:not(.is-detail) .lms-files a>span{flex:1;min-width:0}
+}
+@media (max-width:767px){
+  #sf-lms-app{padding:0 20px 96px}
+  #sf-lms-app .lms-only-w{display:none}
+  #sf-lms-app .lms-only-m{display:block}
+  #sf-lms-app .lms-gnb{gap:16px;margin:0 -20px;padding:0 20px}
+  #sf-lms-app .lms-gnb__link{padding:16px 0 0;font-size:14px;line-height:20px}
+  #sf-lms-app .lms-gnb__link span{padding-bottom:16px;border-bottom-width:1px}
+  #sf-lms-app .lms-gnb__teach{padding:0}
+  #sf-lms-app .lms-gnb__teach span{padding:0 10px;border-bottom-width:1px;font-size:13px;line-height:30px}
+  #sf-lms-app .lms-pagehead{margin:0 -20px 20px;padding:20px}
+  #sf-lms-app .lms-crumb{display:none}
+  #sf-lms-app .lms-head{gap:12px}
+  #sf-lms-app .lms-head__r .lms-count,#sf-lms-app .lms-head__r .lms-certbtn{display:none}
+  #sf-lms-app .lms-grid{grid-template-columns:minmax(0,1fr)}
+  #sf-lms-app .lms-pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+  #sf-lms-app .lms-pills li{padding:0 12px;border-radius:12px;background:#fff;font-size:14px;line-height:36px;color:var(--t2);white-space:nowrap}
+  #sf-lms-app .lms-pills b{color:var(--t)}
+  #sf-lms-app .lms-mylist{grid-template-columns:minmax(0,1fr);gap:12px}
+  #sf-lms-app .lms-mycard .lms-thumb{display:none}
+  #sf-lms-app .lms-mycard .lms-meta.lms-only-m,#sf-lms-app .lms-mycard .lms-btn.lms-only-m{display:flex}
+  #sf-lms-app .lms-video__end{gap:6px;font-size:18px}
+  #sf-lms-app .lms-video__else p+p{font-size:13px}
+  #sf-lms-app .lms-video__from div{margin-top:12px}
+  #sf-lms-app .lms-lock{padding:20px 16px}
+  #sf-lms-app .lms-intro .lms-h3,#sf-lms-app .lms-intro .lms-h3 button,#sf-lms-app .lms-intro__c,#sf-lms-app .lms-intro:not(.is-lesson)>p{padding-left:20px;padding-right:20px}
+  #sf-lms-app .lms-intro.is-lesson .lms-h3{padding:0}
+  #sf-lms-app .lms-tabs{padding:20px 20px 0}
+  #sf-lms-app .lms-tabs button{flex:1;min-width:0;height:44px;padding:0 4px}
+  #sf-lms-app .lms-fold__c{padding:20px}
+  #sf-lms-app .lms-post{padding:16px}
+  #sf-lms-app .lms-tasks{grid-template-columns:minmax(0,1fr)}
+  #sf-lms-app .lms-tp,#sf-lms-app .lms-tq,#sf-lms-app .lms-tf{padding:20px}
+  #sf-lms-app .lms-tp{gap:24px}
+  #sf-lms-app .lms-fs.is-photo{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+  #sf-lms-app .lms-fs .lms-shot,#sf-lms-app .lms-shotadd,#sf-lms-app .lms-fs .lms-pic{width:100%;height:auto;aspect-ratio:1}
+  #sf-lms-app .lms-certs{grid-template-columns:minmax(0,1fr)}
+  /* 누르는 높이 44 */
+  #sf-lms-app .lms-btn:not(.lms-btn--lg):not(.lms-tp__go),#sf-lms-app .lms-iconbtn,#sf-lms-app .lms-sec__h button,#sf-lms-app .lms-replyb,#sf-lms-app .lms-more>.lms-iconbtn{min-height:44px}
+  #sf-lms-app .lms-iconbtn,#sf-lms-app .lms-more>.lms-iconbtn{min-width:44px}
+  #sf-lms-app .lms-photo__b{width:44px;height:44px}
+}
+/* 아임웹이 화면을 0.85배로 줄이는 폭(767~1024px): 누르는 곳이 44px 아래로 내려가지 않게(다른 규칙보다 뒤에 있어야 들어요) */
+@media (min-width:767px) and (max-width:1024px){
+  #sf-lms-app .lms-btn:not(.lms-tp__go),#sf-lms-app .lms-iconbtn,#sf-lms-app .lms-more>.lms-iconbtn,#sf-lms-app .lms-pick__b,#sf-lms-app .lms-pick__l li,#sf-lms-app .lms-tabs button,#sf-lms-app .lms-mytabs button,#sf-lms-app .lms-files a,#sf-lms-app .lms-finish a,#sf-lms-app .lms-link,#sf-lms-app .lms-wait a,#sf-lms-app .lms-guide a,#sf-lms-app .lms-menu button,#sf-lms-app .lms-opt,#sf-lms-app .lms-dash,#sf-lms-app .lms-frow,#sf-lms-app .lms-replyb,#sf-lms-app .lms-sec__h button,#sf-lms-app .lms-gnb__teach{min-height:52px}
+  #sf-lms-app .lms-iconbtn,#sf-lms-app .lms-more>.lms-iconbtn,#sf-lms-app .lms-photo__b{min-width:52px;min-height:52px}
+  #sf-lms-app .lms-crumb a{width:52px;height:52px;margin:-18px}
+  #sf-lms-app .lms-crumb span{margin-left:18px}
+}
+@media (prefers-reduced-motion:reduce){#sf-lms-app .lms-side,#sf-lms-app .lms-learn.is-sheet .lms-side{transition:none}#sf-lms-app .lms-win__mark{animation:none}#sf-lms-app .lms-loading i{animation-duration:3s}}
+/* 인쇄(PDF 저장): 수료증 창이 떠 있을 때(html.lms-cert-on)만 종이 한 장만 나오게 — 다른 화면·상품 화면 인쇄는 건드리지 않아요 */
+@media print{
+  html.lms-cert-on{overflow:visible}
+  html.lms-cert-on body *{visibility:hidden}
+  html.lms-cert-on #sf-lms-app .lms-certview,html.lms-cert-on #sf-lms-app .lms-certview *{visibility:visible}
+  html.lms-cert-on #sf-lms-app .lms-certview{position:absolute;overflow:visible;padding:0;background:none}
+  html.lms-cert-on #sf-lms-app .lms-certview__btns{display:none}
+  html.lms-cert-on #sf-lms-app .lms-view{display:none}
+  html.lms-cert-on #sf-lms-app .lms-paper{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
 /* 상품 화면 [수강하기]: 수강 중인 회원에게는 구매 버튼 줄의 다른 버튼을 숨기고 이것만 */
 .buy_btns.lms-enrolled>*:not(.lms-go):not(#sf-lms-x){display:none!important} /* :not(#…) = 사이트 공통 CSS 의 display:flex!important 보다 앞서게 */
 .buy_btns .lms-go{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:8px;background:#ff6f0f;color:#fff;font-size:17px;font-weight:700;text-decoration:none}
 /* 휴대폰: 숨긴 구매 바 대신 화면 아래에 고정 */
 .buy_btns.mobile .lms-go{position:fixed;left:15px;right:15px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:999;width:auto;box-shadow:0 0 0 15px #fff}
-/* 과제 안의 문제: 보기(라디오)는 작게, 답 칸은 넓게 */
-#sf-lms-app .lms-taskform .lms-tq label{font-weight:400}
-#sf-lms-app .lms-taskform .lms-tq input[type=radio]{width:22px;height:22px;padding:0}
-#sf-lms-app .lms-taskform .lms-tq input[type=text],#sf-lms-app .lms-taskform .lms-tq textarea{width:100%;height:auto}
-/* 강좌 목록 위 한 줄: 고르기 | 검색 */
-#sf-lms-app .lms-find{display:flex;align-items:center;gap:4px;margin:16px 0 8px;padding:4px 8px;border:1px solid var(--edge);border-radius:10px;background:#fff}
-#sf-lms-app .lms-find .lms-select select{border:0;background-color:transparent}
-#sf-lms-app .lms-find__q{flex:1;display:flex;align-items:center;gap:8px;min-width:0;padding-left:12px;border-left:1px solid var(--line);color:var(--t2)}
-#sf-lms-app .lms-find__q input{flex:1;min-width:0;min-height:44px;border:0;background:transparent;font-family:inherit;font-size:16px;line-height:1.4;color:var(--t)}
-#sf-lms-app .lms-find__none{min-height:22px;margin-bottom:10px}
-#sf-lms-app .lms-lesson__name .lms-chip,#sf-lms-app .lms-mycard .lms-chip{margin-right:6px}
-/* 아임웹이 화면을 0.85배로 줄이는 폭(767~1024px): 누르는 곳이 44px 아래로 내려가지 않게(다른 규칙보다 뒤에 있어야 들어요) */
-@media (min-width:767px) and (max-width:1024px){
-  #sf-lms-app .lms-btn,#sf-lms-app .lms-iconbtn,#sf-lms-app .lms-select select,#sf-lms-app .lms-find__q input,#sf-lms-app .lms-crumb a,#sf-lms-app .lms-files a,#sf-lms-app .lms-finish a,#sf-lms-app .lms-link,#sf-lms-app .lms-post__who a,#sf-lms-app .lms-guide a,#sf-lms-app .lms-post__acts .lms-btn,#sf-lms-app .lms-q label{min-height:52px}
-  #sf-lms-app .lms-iconbtn,#sf-lms-app .lms-crumb a{min-width:52px}
-}
