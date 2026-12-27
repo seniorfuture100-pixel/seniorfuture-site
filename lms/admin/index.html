@@ -1198,10 +1198,10 @@ async function memberDlg(code) {
   } });
   if (changed) go(curHash, curHash === 'students' ? stuAt : undefined);
 }
-// 수강 한 건의 ⋯ 메뉴: c = { id, courseId, cohort, endsAt, status }
-const enrollMenu = (c, name, redo) => [
-  { t: '수강 기간 바꾸기', f: async () => { const v = await ask('수강 기간 바꾸기', [{ label: '끝나는 날', type: 'date', value: c.endsAt ? day(c.endsAt) : '', hint: '비우면 제한 없음. 그날 밤 12시까지 들을 수 있습니다.' }], '저장', { w: 400 }); if (v === null) return; if (v && v < day(new Date().toISOString()) && !await sure('지난 날짜입니다', '저장하면 바로 만료됩니다. 계속하시겠습니까?', '저장')) return; await api('PATCH', '/admin/enrollments/' + c.id, v ? { ends_at: v + 'T23:59:59+09:00' } : { days: 0 }); redo('수강 기간이 수정되었습니다'); } },
-  { t: '기수 바꾸기', off: !cohortsOf(c.courseId).length && !c.cohort, tip: cohortsOf(c.courseId).length ? '' : '이 강좌에는 기수가 없습니다', f: async () => { const v = await ask('기수 바꾸기', [{ label: '기수', value: c.cohort || '', list: [['', '기수 없음'], ...[...new Set(cohortsOf(c.courseId).concat(c.cohort || []))].map((k) => [k, k])] }], '저장', { w: 400 }); if (v === null) return; await api('PATCH', '/admin/enrollments/' + c.id, { cohort: v }); redo('기수가 수정되었습니다'); } },
+// 수강 한 건의 ⋯ 메뉴: c = { id, courseId, cohort, endsAt, status }. was: 화면이 읽은 값(그사이 다른 사람이 바꿨으면 서버가 409 로 막아요)
+const enrollMenu = (c, name, redo, was = { ends_at: c.endsAt, cohort: c.cohort }) => [
+  { t: '수강 기간 바꾸기', f: async () => { const v = await ask('수강 기간 바꾸기', [{ label: '끝나는 날', type: 'date', value: c.endsAt ? day(c.endsAt) : '', hint: '비우면 제한 없음. 그날 밤 12시까지 들을 수 있습니다.' }], '저장', { w: 400 }); if (v === null) return; if (v && v < day(new Date().toISOString()) && !await sure('지난 날짜입니다', '저장하면 바로 만료됩니다. 계속하시겠습니까?', '저장')) return; await api('PATCH', '/admin/enrollments/' + c.id, { ...(v ? { ends_at: v + 'T23:59:59+09:00' } : { days: 0 }), was }); redo('수강 기간이 수정되었습니다'); } },
+  { t: '기수 바꾸기', off: !cohortsOf(c.courseId).length && !c.cohort, tip: cohortsOf(c.courseId).length ? '' : '이 강좌에는 기수가 없습니다', f: async () => { const v = await ask('기수 바꾸기', [{ label: '기수', value: c.cohort || '', list: [['', '기수 없음'], ...[...new Set(cohortsOf(c.courseId).concat(c.cohort || []))].map((k) => [k, k])] }], '저장', { w: 400 }); if (v === null) return; await api('PATCH', '/admin/enrollments/' + c.id, { cohort: v, was }); redo('기수가 수정되었습니다'); } },
   ...(c.status === 'expired' ? [{ t: '다시 등록', f: async () => { await api('PATCH', '/admin/enrollments/' + c.id, { status: 'active', ends_at: null, reason: '다시 등록' }); redo('다시 등록되었습니다'); } }] : []),
   { t: '진도 초기화', bad: true, f: async () => { if (!await sure('진도를 초기화하시겠습니까?', name + ' 님의 이 강좌 본 시간과 완료 표시가 지워지고 되돌릴 수 없습니다. 시험·과제·수료증은 그대로입니다.', '초기화')) return; await api('POST', '/admin/enrollments/' + c.id + '/reset-progress', {}); redo('진도가 초기화되었습니다'); } }
 ];

@@ -8,7 +8,7 @@ const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const now = () => new Date().toISOString();
 const uid = () => crypto.randomUUID();
-export const VERSION = 'lms-1227s14'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
+export const VERSION = 'lms-1227s15'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
 const MEMBER_RE = /^m[0-9a-zA-Z]{8,40}$/; // 아임웹 회원 코드
 const isId = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 // 글자 하나씩 끝까지 비교(어디서 틀렸는지 시간으로 새지 않게)
@@ -827,7 +827,7 @@ async function admin(store, env, req, path, body, me) {
       if ((vm = path.match(/^\/admin\/videos\/(\d+)\/delete$/)) && m === 'POST') { const used = await store.list('lessons', { vimeo_id: vm[1] }); if (used.length) bad(409, '강의에 쓰는 영상입니다(' + used[0].title + '). 강의에서 먼저 빼주세요'); await vimeo.remove(env, vm[1]); await log(store, 'video.delete', { id: vm[1] }); return { ok: true }; }
     } catch (e) {
       if (!e.vimeo) throw e;
-      bad(502, e.vimeo === 401 ? 'Vimeo 토큰이 틀렸거나 권한(upload·edit)이 없습니다' : e.vimeo === 403 ? '지금 Vimeo 요금제로는 여기서 올릴 수 없습니다. Vimeo 에서 올린 영상은 [영상 선택]에서 골라 쓸 수 있고, Core 이상 요금제로 바꾸면 이 화면에서도 바로 올라갑니다' : '영상 서버(Vimeo) 응답 오류: ' + e.message);
+      bad([403, 404].includes(e.vimeo) ? e.vimeo : 502, e.vimeo === 401 ? 'Vimeo 토큰이 틀렸거나 권한(upload·edit)이 없습니다' : e.vimeo === 403 ? '지금 Vimeo 요금제로는 여기서 올릴 수 없습니다. Vimeo 에서 올린 영상은 [영상 선택]에서 골라 쓸 수 있고, Core 이상 요금제로 바꾸면 이 화면에서도 바로 올라갑니다' : '영상 서버(Vimeo) 응답 오류: ' + e.message);
     }
   }
   if (path === '/admin/config' && m === 'PATCH') {
