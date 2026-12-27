@@ -208,11 +208,12 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
 #sf-lms-app .lms-video__from .lms-btn{border-radius:4px;padding:0 11px;font-weight:500}
 #sf-lms-app .lms-video__from .lms-ico{width:13px;height:13px}
 #sf-lms-app .lms-video__from .lms-btn:not(.lms-btn--main){border-color:#fff;background:transparent;color:#fff}
-#sf-lms-app .lms-locked{display:grid;background:#f2f3f6;overflow:visible} /* 글이 길면 16:9 보다 높아져요 */
+#sf-lms-app .lms-locked{display:grid;border:1px solid #f2f3f6;background:#f2f3f6;overflow:visible} /* 글이 길면 16:9 보다 높아져요 */
 #sf-lms-app .lms-lock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:32px;text-align:center;font-size:15px;line-height:24px;color:#555d6d;word-break:keep-all}
 #sf-lms-app .lms-lock>.lms-ico{width:40px;height:40px;margin-bottom:4px;padding:10px;border-radius:50%;background:#fff;color:var(--t2)}
 #sf-lms-app .lms-lock__t{font-size:18px;font-weight:700;line-height:28.8px;color:var(--t)}
-#sf-lms-app .lms-lock__b{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
+#sf-lms-app .lms-lock__t+p{margin-bottom:16px}
+#sf-lms-app .lms-lock__b{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:-8px} /* 설명 아래 여백 16 만 남게 */
 #sf-lms-app .lms-lock .lms-btn--lg{padding:0 23px}
 #sf-lms-app .lms-learn__main>[data-act=sync]{justify-self:center;margin:-8px 0;background:none;font-weight:500;color:var(--t2);text-decoration:underline}
 #sf-lms-app .lms-lock .lms-btn[disabled]{background:var(--o);color:var(--on);opacity:.5}

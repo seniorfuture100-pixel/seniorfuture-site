@@ -25,6 +25,8 @@ const fresh = async (w, h, opt) => {
   pg.on('pageerror', (e) => errs.push(e.message));
   return { ctx, pg, errs };
 };
+// 잠김 상자: 위에서 제목까지(top)와 상자 높이(high)를 런런 값과 1px 안으로 비교. 런런은 스크롤막대 15px 을 뺀 폭에서 쟀어요 (D23-2)
+const lockSize = async (pg, w, top, high) => { await pg.setViewportSize({ width: w, height: 844 }); await pg.waitForTimeout(300); const [t, h] = await pg.evaluate(() => { const v = document.querySelector('.lms-locked').getBoundingClientRect(); return [document.querySelector('.lms-lock__t').getBoundingClientRect().top - v.top, v.height]; }); assert.ok(Math.abs(t - top) < 1 && Math.abs(h - high) < 1, '잠김 상자 자리 ' + t + ' / 높이 ' + h); };
 const logins = (pg) => { const n = { v: 0 }; pg.on('request', (r) => { if (r.url().endsWith('/api/auth/session')) n.v++; }); return n; };
 
 { // 1) 처음 열 때 로그인은 한 번만 (VB4-X1)
@@ -285,7 +287,7 @@ const logins = (pg) => { const n = { v: 0 }; pg.on('request', (r) => { if (r.url
   await pg.goto(B + '/#/assignments'); await pg.waitForSelector('.lms-taskcard'); await pg.click('.lms-pick__b'); await pg.click('[data-v=need]'); assert.match(await pg.locator('.lms-taskcard', { hasText: '마감 시험' }).innerText(), /마감됨/, '제출필요에 마감된 과제도 보임');
   // 카드에 마우스 0.5초 → 소리 없는 미리보기. 벗어나면 사라짐. 수강 안 하는 강좌에는 없음
   await pg.goto(B + '/#/courses'); await pg.waitForSelector('.lms-card'); await pg.route('https://player.vimeo.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '' })); await pg.locator('.lms-card').nth(0).hover(); await pg.waitForTimeout(250); assert.equal(await pg.locator('.lms-thumb iframe').count(), 0); await pg.waitForSelector('.lms-thumb iframe', { state: 'attached' }); assert.match(await pg.getAttribute('.lms-thumb iframe', 'src'), /muted=1&background=1/); await pg.locator('.lms-card').nth(1).hover(); await pg.waitForTimeout(700); assert.equal(await pg.locator('.lms-thumb iframe').count(), 0);
-  await admin('PATCH', '/courses/' + C1, { opts: { mode: 'seq' } }); await pg.goto(B + '/#/learn/' + C1 + '/' + L(3)); await pg.waitForSelector('.lms-lock'); assert.match(await pg.innerText('.lms-lock'), /순차 수강 강좌입니다\. 이전 강의를 먼저 완료해주세요\./); assert.equal(await pg.locator('.lms-lock svg, .lms-lock .lms-btn, .lms-lesson__no svg').count(), 0, '자물쇠·버튼 없음');
+  await admin('PATCH', '/courses/' + C1, { opts: { mode: 'seq' } }); await pg.goto(B + '/#/learn/' + C1 + '/' + L(3)); await pg.waitForSelector('.lms-lock'); assert.match(await pg.innerText('.lms-lock'), /순차 수강 강좌입니다\. 이전 강의를 먼저 완료해주세요\./); assert.equal(await pg.locator('.lms-lock svg, .lms-lock .lms-btn, .lms-lesson__no svg').count(), 0, '자물쇠·버튼 없음'); await pg.goto(B + '/#/courses/' + C1 + '/' + L(3)); await pg.waitForSelector('.is-detail .lms-lock'); await lockSize(pg, 1425, 183.7, 444.1); await lockSize(pg, 375, 33, 195.6);
   await admin('PATCH', '/courses/' + C1, { opts: { mode: 'free' } }); for (const id of [shutId, lateId]) await admin('PATCH', '/assignments/' + id, { published: false }); await ctx.close();
 }
 { // 11-9) 재생 오류·레슨 읽기 실패·받은 수료증·구매 버튼 깜빡임 (채점 E23·E30·M28·J3)
@@ -404,7 +406,7 @@ const adm = async (m, p, body) => { const r = await fetch(B + '/api/admin/' + p,
   }
   // 그룹 전용 강좌: 그룹 밖 회원에게는 재생 칸에 까닭
   await adm('PATCH', 'courses/' + C2, { groups: ['VIP'], groupsForce: true });
-  for (const w of [1440, 390]) { const { ctx, pg } = await fresh(w, 844); await pg.goto(B + '/#/courses/' + C2 + '/' + L(4)); await pg.waitForSelector('.lms-lock'); await pg.waitForTimeout(400); assert.match(await pg.innerText('.lms-video'), /지정된 회원만 볼 수 있는 강좌입니다\s+이 강좌는 사이트 운영자가 지정한 회원 그룹에게만 공개되어 있어요\.\n수강을 원하시면 사이트 운영자에게 문의해 주세요\.\s*$/); assert.equal(await pg.locator('.lms-lock a, .lms-lock button').count(), 0); assert.equal(await pg.locator('.lms-lock svg').count(), 1); await pg.screenshot({ path: path.join(out, 'w2-' + w + '-group.png'), fullPage: true }); await ctx.close(); }
+  for (const w of [1440, 390]) { const { ctx, pg } = await fresh(w, 844); await pg.goto(B + '/#/courses/' + C2 + '/' + L(4)); await pg.waitForSelector('.lms-lock'); await pg.waitForTimeout(400); await lockSize(pg, w - 15, ...(w === 390 ? [85, 266.8] : [197.7, 444.1])); await pg.setViewportSize({ width: w, height: 844 }); assert.match(await pg.innerText('.lms-video'), /지정된 회원만 볼 수 있는 강좌입니다\s+이 강좌는 사이트 운영자가 지정한 회원 그룹에게만 공개되어 있어요\.\n수강을 원하시면 사이트 운영자에게 문의해 주세요\.\s*$/); assert.equal(await pg.locator('.lms-lock a, .lms-lock button').count(), 0); assert.equal(await pg.locator('.lms-lock svg').count(), 1); await pg.screenshot({ path: path.join(out, 'w2-' + w + '-group.png'), fullPage: true }); await ctx.close(); }
   await adm('PATCH', 'courses/' + C2, { groups: [] }); await adm('PATCH', 'courses/' + C1, { materials: course.materials || [] }); await adm('PATCH', 'config', { rules: { lockTasks: false } }); for (const id of [pick1, photo, link, survey]) await adm('PATCH', 'assignments/' + id, { published: false });
 }
 { // 16) 3회 채점: 사진 과제 확인 창 글(H20) · 강사가 새 창으로 여는 관리 화면(A42)
