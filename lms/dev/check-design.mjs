@@ -18,7 +18,8 @@ for (const [w, h, tag] of [[1440, 900, 'PC'], [390, 844, '휴대폰']]) {
   add('위 메뉴 밑줄 두께', pc ? '6px' : '1px', await css('.lms-gnb__link.is-active span', 'borderBottomWidth'));
   add('위 메뉴 밑줄 색(주황)', 'rgb(255,111,15)', await css('.lms-gnb__link.is-active span', 'borderBottomColor'));
   add('화면 제목', '24px', await css('.lms-h1', 'fontSize'));
-  add('화면 좌우 여백', pc ? '40px' : '20px', await css('#sf-lms-app', 'paddingLeft'));
+  add('화면 좌우 여백', pc ? '40px' : '16px', await css('#sf-lms-app', 'paddingLeft'));
+  add('머리글 높이', pc ? 169 : 117, await box('.lms-pagehead')); // 고르기 상자가 있는 화면은 173
   add('카드 제목', '18px', await css('.lms-mycard .lms-card__title', 'fontSize'));
   add('카드 모서리', '12px', await css('.lms-mycard', 'borderRadius'));
   add('진도 막대 두께', 8, await box('.lms-bar'));
@@ -31,12 +32,14 @@ for (const [w, h, tag] of [[1440, 900, 'PC'], [390, 844, '휴대폰']]) {
   add('강좌 카드 모서리', '12px', await css('.lms-card', 'borderRadius'));
   await open('#/courses/' + C2, '.lms-lock');
   add('잠김 상자 버튼 높이', 48, await box('.lms-lock .lms-btn--main'));
+  if (pc) { add('강좌 상세 머리글 높이', 141, await box('.lms-pagehead')); add('강좌 상세 왼쪽 비율', '0.634', (await box('.lms-learn__main', 'width') / (await box('.lms-learn__main', 'width') + await box('.lms-side', 'width'))).toFixed(3)); }
   await open('#/learn/' + C1 + '/' + L2, '.lms-video');
   if (pc) { add('커리큘럼 카드 높이', 106, await box('.lms-lesson')); add('커리큘럼 그림 폭', 135, await box('.lms-lesson__pic', 'width')); add('탭 높이', 40, await box('.lms-tabs button:not([hidden])')); }
-  else { add('레슨 제목', '22px', await css('.lms-lesson-title', 'fontSize')); add('접는 칸 높이', 64, await box('.lms-fold__h button')); }
+  else { add('레슨 제목', '22px', await css('.lms-lesson-title', 'fontSize')); add('접는 칸 높이', 84, await box('.lms-fold__h button')); }
   await open('#/assignments', '.lms-taskcard');
   add('과제 카드 높이', 260, await box('.lms-taskcard')); add('과제 카드 버튼 높이', 48, await box('.lms-taskcard .lms-btn')); add('과제 카드 꼬리표', '14px', await css('.lms-taskcard .lms-chip', 'fontSize'));
   await open('#/assignments/' + TASK, '.lms-taskform');
+  add('과제 상세 머리글 높이', pc ? 121 : 81, await box('.lms-pagehead'));
   add('제출 버튼 높이', 64, await box('.lms-tp__go')); add('제출 버튼 글자', '15px', await css('.lms-tp__go', 'fontSize')); add('제출 버튼 모서리', '8px', await css('.lms-tp__go', 'borderRadius'));
   if (pc) add('과제 왼쪽 칸 폭', 400, await box('.lms-tp', 'width'));
 }

@@ -26,7 +26,7 @@
       lock: '<path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z"/>',
       list: '<path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/>', down: '<path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2"/>',
       clock: '<path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 2a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm1 2.5v4l3 1.8-1 1.7-4-2.5v-5z"/>', eye: '<path d="M12 5c5 0 8.5 4 10 7-1.5 3-5 7-10 7s-8.5-4-10-7c1.5-3 5-7 10-7zm0 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>',
-      save: '<path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2"/>', out: '<path d="M14 5h5v5m0-5-8 8M10 6H6v12h12v-4" fill="none" stroke="currentColor" stroke-width="2"/>', print: '<path d="M7 3h10v5H7zM5 9h14a2 2 0 0 1 2 2v6h-4v4H7v-4H3v-6a2 2 0 0 1 2-2zm4 6v4h6v-4z"/>', camera: '<path d="M9 5h6l1.5 2H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h3.5zm3 4.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>',
+      up: '<path d="M12 15V4m0 0L8 8m4-4 4 4M5 19h14" fill="none" stroke="currentColor" stroke-width="2"/>', save: '<path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2"/>', out: '<path d="M14 5h5v5m0-5-8 8M10 6H6v12h12v-4" fill="none" stroke="currentColor" stroke-width="2"/>', print: '<path d="M7 3h10v5H7zM5 9h14a2 2 0 0 1 2 2v6h-4v4H7v-4H3v-6a2 2 0 0 1 2-2zm4 6v4h6v-4z"/>', camera: '<path d="M9 5h6l1.5 2H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h3.5zm3 4.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>',
       warn: '<path d="M12 3.5 22 20.5H2zm-1 6v5h2v-5zm0 6.5v2h2v-2z" fill-rule="evenodd"/>', info: '<path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1 5v2h2V7zm0 4v6h2v-6z" fill-rule="evenodd"/>',
       search: '<path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.2 4.3-1.4 1.4-4.3-4.2A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/>', book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zm3 0v10h10V5z"/>', users: '<path d="M8 11a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7zm8 0a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM1.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6zm14.6 0c0-1.9-.6-3.5-1.7-4.7.5-.2 1-.3 1.6-.3 3 0 5.5 2 5.5 5z"/>'
     }[name];
@@ -168,9 +168,9 @@
   // ── 창(알림·확인·사진 크게·채점) ── 한 번에 하나. Esc·바깥 누르기·Tab 가두기는 start() 의 keydown·click 에서 해요
   var winEl = null, winFrom = null, winThen = null, winGo = null;
   var MARK = {
-    ok: '<svg viewBox="0 0 66 66" width="66" height="66" aria-hidden="true"><circle cx="33" cy="33" r="30" fill="#1aa174"/><path d="m20 34 9 9 18-19" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    ok: '<svg viewBox="0 0 66 66" width="66" height="66" aria-hidden="true"><circle cx="33" cy="33" r="33" fill="#eaf6ec"/><path d="m20 34 9 9 18-19" fill="none" stroke="#267337" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     bad: '<svg viewBox="0 0 66 66" width="66" height="66" aria-hidden="true"><path d="M33 8 61 57H5z" fill="#de3412" stroke="#de3412" stroke-width="6" stroke-linejoin="round"/><path d="M33 26v15" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="33" cy="49.5" r="3" fill="#fff"/></svg>',
-    ask: '<svg viewBox="0 0 66 66" width="66" height="66" aria-hidden="true"><circle cx="33" cy="33" r="30" fill="#73738c"/><path d="M25 27a8 8 0 1 1 11.5 7.2C34 35.5 33 37 33 40" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="33" cy="48.5" r="3" fill="#fff"/></svg>'
+    ask: '<svg viewBox="0 0 66 66" width="66" height="66" aria-hidden="true"><circle cx="33" cy="33" r="33" style="fill:var(--tint)"/><path d="M25 27a8 8 0 1 1 11.5 7.2C34 35.5 33 37 33 40" style="fill:none;stroke:var(--o)" stroke-width="5" stroke-linecap="round"/><circle cx="33" cy="48.5" r="3" style="fill:var(--o)"/></svg>'
   };
   function openWin(html, label, cls, then) {
     var b;
@@ -200,7 +200,7 @@
   // 되묻기: go = 실행 버튼 글자('삭제'면 세모 그림) · wide = 실행 버튼이 남는 폭을 다 써요(제출)
   function ask(title, desc, go, ok) {
     var del = go === '삭제';
-    openWin(winText(del ? 'bad' : 'ask', title, desc) + '<div class="lms-win__btns' + (del ? '' : ' is-wide') + '"><button type="button" class="lms-btn lms-win__no" data-act="winclose"' + (del ? ' data-first' : '') + '>취소</button><button type="button" class="lms-btn lms-btn--lg ' + (del ? 'lms-btn--bad' : 'lms-btn--main') + '" data-act="wingo"' + (del ? '' : ' data-first') + '>' + go + '</button></div>', title + '. ' + desc, 'is-ask' + (del ? '' : ' is-send'));
+    openWin(winText(del ? 'bad' : 'ask', title, desc) + '<div class="lms-win__btns' + (del ? '' : ' is-wide') + '"><button type="button" class="lms-btn lms-win__no" data-act="winclose"' + (del ? ' data-first' : '') + '>취소</button><button type="button" class="lms-btn lms-btn--main lms-btn--lg" data-act="wingo"' + (del ? '' : ' data-first') + '>' + go + '</button></div>', title + '. ' + desc, 'is-ask' + (del ? '' : ' is-send'));
     winGo = ok;
   }
   // 토스트: 사진 고르기 오류에만 써요
@@ -212,8 +212,8 @@
   }
 
   // ── 화면 부품 ──
-  function head(title, sub, right) {
-    return '<header class="lms-pagehead"><p class="lms-crumb"><a href="#/courses" aria-label="강좌 목록으로">' + ico('home') + '</a><span aria-hidden="true">›</span></p><div class="lms-head"><div class="lms-head__t"><h1 class="lms-h1">' + esc(title) + '</h1>' + (sub === undefined || sub === '' ? '' : '<p class="lms-head__sub">' + esc(sub) + '</p>') + '</div><div class="lms-head__r">' + (right || '') + '</div></div></header>';
+  function head(title, sub, right, bare) { // bare: 강좌 상세·과제 상세는 집 아이콘 줄이 없어요
+    return '<header class="lms-pagehead">' + (bare ? '' : '<p class="lms-crumb"><a href="#/courses" aria-label="강좌 목록으로">' + ico('home') + '</a><span aria-hidden="true">›</span></p>') + '<div class="lms-head"><div class="lms-head__t"><h1 class="lms-h1">' + esc(title) + '</h1>' + (sub === undefined || sub === '' ? '' : '<p class="lms-head__sub">' + esc(sub) + '</p>') + '</div><div class="lms-head__r">' + (right || '') + '</div></div></header>';
   }
   function empty(title, desc, more) { return '<div class="lms-empty"><p class="lms-empty__t">' + title + '</p>' + (desc ? '<p>' + desc + '</p>' : '') + (more || '') + '</div>'; }
   // 고르기 상자: 서버를 다시 부르지 않고 picks[name](값) 만 불러요
@@ -307,7 +307,7 @@
       if (l.expired && !l.closed) p = l.productNo || l.apply ? '다시 신청하면 이어서 볼 수 있어요.' : '수강 방법은 고객센터로 문의해 주세요.';
       if (l.full) b = '<button type="button" class="lms-btn lms-btn--main lms-btn--lg" disabled>수강 신청 마감</button>';
       else if (l.apply) b = '<button type="button" class="lms-btn lms-btn--main lms-btn--lg" data-act="apply" data-id="' + esc(l.id) + '">수강 신청하기</button>';
-      else if (l.productNo) b = '<a class="lms-btn lms-btn--main lms-btn--lg" data-act="buy" href="/shop_view/?idx=' + (+l.productNo) + '" target="_blank" rel="noopener noreferrer">수강 신청하기</a>' + SYNC;
+      else if (l.productNo) b = '<a class="lms-btn lms-btn--main lms-btn--lg" data-act="buy" href="/shop_view/?idx=' + (+l.productNo) + '" target="_blank" rel="noopener noreferrer">수강 신청하기</a>';
       else b = '<a class="lms-btn" href="/help">고객센터</a>';
     }
     return '<div class="lms-lock">' + ico('lock') + '<p class="lms-lock__t">' + t + '</p><p>' + p + '</p>' + (b ? '<div class="lms-lock__b">' + b + '</div>' : '') + '</div>';
@@ -435,12 +435,12 @@
   // 수료 조건을 채웠으면 머리글에 수료증 버튼(발급하기 → 다운로드)을 보여요
   function certState() {
     var f = cur.c.finish, id = cur.c.id, has = function (l) { for (var i = 0; i < l.length; i++) if (l[i].courseId === id) return true; }, put = function (v) { cur.cert = v; $('.lms-head__r', view).innerHTML = headRight(); };
-    if (cur.learn || !f || !f.done || !f.cert) return;
+    if (cur.learn || !cur.c.enrolled) return;
     get('/student/certificates', function (st, l) {
       if (st !== 200) return;
       certs = l;
-      if (has(l)) return put('have');
-      get('/student/certificates/available', function (s2, a) { if (s2 === 200 && has(a)) put('can'); });
+      if (has(l)) return put('have'); // 받은 뒤 강의가 늘어 진도가 내려가도 그대로 보여요
+      if (f && f.done && f.cert) get('/student/certificates/available', function (s2, a) { if (s2 === 200 && has(a)) put('can'); });
     });
   }
   function side() {
@@ -476,18 +476,18 @@
   function pageLesson(cid, lid, learn) {
     loading();
     get('/student/courses/' + cid, function (st, c) {
-      if (st !== 200) return fail(st, c, '강좌를 찾을 수 없습니다.');
+      if (st !== 200) return fail(st, c, learn && st !== 404 ? '레슨을 불러오지 못했습니다' : '강좌를 찾을 수 없습니다.');
       cur = { c: c, id: lid || '', learn: learn };
       if (lid && lessonAt() < 0) return get('/student/lessons/' + lid, function (s2, l) { // 주소의 강좌와 강의가 어긋나면 맞는 강좌로
         var to = l.courseId || (s2 === 403 && l.id);
         if (to && to !== c.id) return location.replace('#/learn/' + to + '/' + lid);
-        fail(s2 === 200 || s2 === 403 ? 404 : s2, l, '레슨을 찾을 수 없습니다.');
+        s2 = s2 === 200 || s2 === 403 ? 404 : s2; fail(s2, l, s2 === 404 ? '레슨을 찾을 수 없습니다.' : '레슨을 불러오지 못했습니다');
       });
       if (!lid) cur.id = c.resumeLessonId || (c.lessons[0] || {}).id || '';
       if (learn && !c.enrolled) return location.replace('#/courses/' + c.id + '/' + cur.id);
       if (!learn && c.enrolled && cur.id && narrow()) return location.replace('#/learn/' + c.id + '/' + cur.id);
       if (tabs.course !== c.id) tabs = { course: c.id, tab: '', open: {} };
-      set((learn ? '' : head(c.title, (c.lessons[lessonAt()] || {}).title || ' ', headRight())) + '<div class="lms-learn' + (learn ? '' : ' is-detail') + '"><div class="lms-learn__main">' + lessonMain() + '</div><aside class="lms-side" aria-label="커리큘럼">' + side() + '</aside><div class="lms-dim" data-act="sheet"></div></div>');
+      set((learn ? '' : head(c.title, (c.lessons[lessonAt()] || {}).title || ' ', headRight(), true)) + '<div class="lms-learn' + (learn ? '' : ' is-detail') + '"><div class="lms-learn__main">' + lessonMain() + '</div><aside class="lms-side" aria-label="커리큘럼">' + side() + '</aside><div class="lms-dim" data-act="sheet"></div></div>');
       openLesson();
       certState();
     });
@@ -507,7 +507,7 @@
   }
   function videoMsg(t, p, again) { return '<div class="lms-video__msg"><p>' + t + '</p>' + (p ? '<p>' + p + '</p>' : '') + (again ? '<button type="button" class="lms-btn" data-act="reload">다시 시도</button>' : '') + '</div>'; }
   function openLesson() {
-    var id = cur.id, c = cur.c, v = $('.lms-video'), lock = function (l) { v.className = 'lms-video lms-locked' + (l.seq ? ' is-seq' : ''); v.innerHTML = lockBox(l); };
+    var id = cur.id, c = cur.c, v = $('.lms-video'), lock = function (l) { v.className = 'lms-video lms-locked' + (l.seq ? ' is-seq' : ''); v.innerHTML = lockBox(l); if ($('[data-act=buy]', v)) ($('.lms-seen') || v).insertAdjacentHTML('afterend', SYNC); };
     posts = {};
     paintTabs();
     if (!id) { if (!c.enrolled) lock(c); else v.innerHTML = videoMsg('영상이 없습니다'); return; }
@@ -515,7 +515,7 @@
     loadTasks();
     get('/student/lessons/' + id, function (st, l) {
       if (st === 403 && (l.seq || l.locked)) return lock(l);
-      if (st !== 200) return st === 401 || st === 403 ? fail(st, l) : void (v.innerHTML = videoMsg('영상을 재생할 수 없습니다', esc(l.error || '인터넷 연결을 확인하고 다시 시도해 주세요.'), true));
+      if (st !== 200) return st === 401 || st === 403 ? fail(st, l) : void (v.innerHTML = videoMsg(st === 404 ? '영상을 재생할 수 없습니다' : '레슨을 불러오지 못했습니다', esc(l.error || '인터넷 연결을 확인하고 다시 시도해 주세요.'), true));
       var pos = l.position || 0, dur = l.duration || 0; // 끝까지 본 강의·끝(98%나 마지막 3초)에서 멈춘 강의는 처음부터 다시 봐요
       state = { watched: l.watched || 0, last: -1, pos: pos, dur: dur, lesson: id, done: !!l.done, from: l.done || (dur && (pos >= dur * 0.98 || pos > dur - 3)) ? 0 : dur ? Math.max(0, Math.min(pos, dur - 5)) : pos };
       cur.vimeo = l.vimeoId;
@@ -537,10 +537,12 @@
     sdk(function () {
       if (s0 !== seq || state.lesson !== id || player) return; // 그새 다른 화면으로 갔어요(플레이어는 항상 하나)
       var p = player = new window.Vimeo.Player($('.lms-video__frame'), { id: cur.vimeo, responsive: true, title: false, byline: false, portrait: false });
+      var broken = function (why) { var f = $('.lms-video__frame'); state.playing = false; over(''); if (f) f.innerHTML = videoMsg('영상을 재생할 수 없습니다', why, true); };
       p.ready().then(function () {
         if (from) p.setCurrentTime(from);
         if (play) { from = p.play(); if (from && from.then) from.then(null, function () {}); } // 브라우저가 자동 재생을 막으면 플레이어의 재생 버튼을 누르면 돼요
-      }, function () { var f = $('.lms-video__frame'); if (f) f.innerHTML = videoMsg('영상을 재생할 수 없습니다', '다른 브라우저(크롬·사파리)로 열거나 잠시 뒤 다시 시도해 주세요.', true); });
+      }, function () { broken('다른 브라우저(크롬·사파리)로 열거나 잠시 뒤 다시 시도해 주세요.'); });
+      p.on('error', function (d) { if (!d || !d.method) broken(''); }); // method 가 있으면 우리가 부른 명령만 거절된 것(자동 재생 막힘 등)이라 영상은 볼 수 있어요
       p.on('timeupdate', function (d) { tick(d.seconds, d.duration); });
       p.on('seeked', function (d) { state.last = state.pos = d.seconds; save(); });
       p.on('pause', function () { if (state.playing) { state.playing = false; save(); } });
@@ -655,7 +657,7 @@
       '<button type="button" class="lms-iconbtn lms-qa__b" data-act="qaopen" aria-expanded="' + open + '" aria-label="' + (open ? '답변 접기' : '답변 보기') + '">' + ico('down') + '</button><div class="lms-qa__a"' + (open ? '' : ' hidden') + '>' + answerBox(p) +
       (cur.staff ? '<p class="lms-qa__staff"><button type="button" class="lms-btn lms-btn--sm" data-act="answer" data-id="' + p.id + '">' + (p.answer ? '답변 고치기' : '답변 쓰기') + '</button>' + (p.answer ? ' <button type="button" class="lms-btn lms-btn--sm" data-act="adel" data-id="' + p.id + '">답변 지우기</button>' : '') + '</p>' : '') + '</div></li>';
   }
-  function answerBox(p) { return p.answer ? '<p class="lms-post__who">' + chip(ROLE_N[p.answerRole] || '강사', 'is-on') + '<b>' + esc(p.answerBy || '') + '</b> ' + stamp(p.answerAt) + '</p><p class="lms-post__ans">' + esc(p.answer) + '</p>' + picTags(p.id, p.answerImages, true) : '<p class="lms-post__ans">아직 답변이 없습니다.</p>'; }
+  function answerBox(p) { return p.answer ? '<p class="lms-post__who">' + chip('강사', 'is-on') + '<b>' + esc(p.answerBy || '') + '</b> ' + stamp(p.answerAt) + '</p><p class="lms-post__ans">' + esc(p.answer) + '</p>' + picTags(p.id, p.answerImages, true) : '<p class="lms-post__who">아직 답변이 없습니다.</p>'; }
   function comments(list, only) {
     var h = { comment: '', qa: '' }, n = { comment: 0, qa: 0 }, i, j, p, k, r;
     for (i = list.length - 1; i >= 0; i--) { // 최신 글이 맨 위
@@ -793,19 +795,20 @@
       if (edit) btn = '<button type="submit" class="lms-btn lms-btn--main lms-tp__go">' + (s ? '수정해서 다시 제출하기' : qs.length || a.kind === 'photo' ? '답안 제출하기' : '제출하기') + '</button>' + (s && k === 'sent' ? note('제출 완료. 채점 전까지는 내용을 고쳐 다시 제출할 수 있습니다.') : '') + (a.dueAt && new Date(a.dueAt) < new Date() ? note('마감일이 지났습니다. 지금 제출하면 지각 제출로 표시됩니다.') : '');
       else if (k === 'closed') btn = '<p class="lms-tp__box">' + ico('warn') + '마감일이 지나 제출할 수 없습니다.</p>';
       else if (k === 'sent') btn = '<p class="lms-tp__box">' + ico('info') + LOCK_NOTE + '</p>';
-      left = '<h2 class="lms-tp__t">' + esc(a.title) + '</h2>' + (k === 'answered' ? '<div><p class="lms-tp__r"><b>응답 완료</b></p><p class="lms-tp__s">제출일 ' + longStamp(s.at) + '</p></div>' :
+      left = '<h2 class="' + (k === 'done' || k === 'answered' ? 'lms-sr' : 'lms-tp__t') + '">' + esc(a.title) + '</h2>' + (k === 'answered' ? '<div><p class="lms-tp__r is-done"><b>응답 완료</b></p><p class="lms-tp__s">제출일 ' + longStamp(s.at) + '</p></div>' :
         k === 'done' ? '<div><p class="lms-tp__r"><b>채점결과</b>' + (a.grade !== 'pf' && a.total && s.score != null ? '<span class="lms-tp__p">' + s.score + '점/' + a.total + '점</span>' : '') + '<strong' + (s.status === 'passed' ? '' : ' class="is-fail"') + '>' + (s.status === 'passed' ? 'PASS' : 'FAIL') + '</strong></p><p class="lms-tp__s">제출일 ' + longStamp(s.at) + (s.late ? ' (지각)' : '') + '</p></div>' +
           (s.feedback ? '<div class="lms-tp__f"><b>강사 피드백</b><p>' + esc(s.feedback) + '</p></div>' : '') + (btn ? '<div>' + btn + '</div>' : '') : info + (btn ? '<div>' + btn + '</div>' : ''));
       if (k === 'closed') qs = []; // 마감돼 못 내는 과제: 문제 대신 '제출한 내용이 없습니다.'
       for (i = 0; i < qs.length; i++) right += question(a, qs[i], i, edit, k);
       if (qs.length) right = (a.body ? '<section class="lms-tf"><h2>과제 내용</h2><p class="lms-tf__b">' + esc(a.body) + '</p></section>' : '') + right + (survey || a.photos === 0 ? '' : filePart(a, s, edit, true));
       else right = linkForm(a, s, edit);
-      set(head(a.title) + '<form class="lms-taskform" data-id="' + a.id + '" novalidate><aside class="lms-tp">' + left + '</aside><div class="lms-tb">' + right + '</div></form>', keep);
+      set(head(a.title, '', '', true) + '<form class="lms-taskform" data-id="' + a.id + '" novalidate><aside class="lms-tp">' + left + '</aside><div class="lms-tb">' + right + '</div></form>', keep);
       drawFiles(); pics();
     });
   }
   function question(a, q, i, edit, k) {
     var s = a.submission, survey = a.kind === 'survey', mine = s && s.answers ? s.answers[i] || '' : '', r = k === 'done' && s.results ? s.results[i] : null, h = '', j, on, cls, tag, id = 'lms-q' + i;
+    if (r && q.type === 'essay') r = {}; // 서술형은 맞고 틀림을 보여 주지 않아요
     if (q.type === 'choice') for (j = 0; j < q.options.length; j++) {
       on = mine === String(j);
       if (edit) { h += '<label class="lms-opt"><input type="radio" name="q' + i + '" value="' + j + '"' + (on ? ' checked' : '') + '><i></i><span>' + esc(q.options[j]) + '</span></label>'; continue; }
@@ -854,7 +857,7 @@
       h += photo ? '<div class="lms-shot">' + (f.view ? '<img src="' + f.view + '" alt="' + esc(f.name) + '">' : '<span>' + esc(f.name) + '</span>') + '<button type="button" data-act="fdel" data-n="' + i + '" aria-label="' + esc(f.name) + ' 지우기">✕</button></div>'
         : '<div class="lms-frow"><b>' + esc(f.name) + '</b><small>' + size(f.size) + '</small><button type="button" class="lms-iconbtn" data-act="fdel" data-n="' + i + '" aria-label="' + esc(f.name) + ' 지우기">✕</button></div>';
     }
-    if (task.files.length < max) h += '<label class="' + (photo ? 'lms-shotadd' : 'lms-dash') + (task.busy ? ' is-busy' : '') + '">' + (photo ? ico('camera') : '') + '<span>' + (task.busy ? '올리는 중…' : photo ? '사진 추가' : '파일 선택') + '</span><input type="file" class="lms-sr" data-act="taskfile"' + (max > 1 ? ' multiple' : '') + (task.busy ? ' disabled' : '') + ' accept="image/jpeg,image/png,image/webp,image/gif,image/heic,.heic' + (photo ? '' : ',.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx') + '"></label>';
+    if (task.files.length < max) h += '<label class="' + (photo ? 'lms-shotadd' : 'lms-dash') + (task.busy ? ' is-busy' : '') + '">' + ico(photo ? 'camera' : 'up') + '<span>' + (task.busy ? '올리는 중…' : photo ? '사진 추가' : '파일 선택') + '</span><input type="file" class="lms-sr" data-act="taskfile"' + (max > 1 ? ' multiple' : '') + (task.busy ? ' disabled' : '') + ' accept="image/jpeg,image/png,image/webp,image/gif,image/heic,.heic' + (photo ? '' : ',.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx') + '"></label>';
     if (old.length) h += '<button type="button" class="lms-btn lms-btn--sm" data-act="fclear">낸 ' + (photo ? '사진' : '파일') + ' 지우기</button>';
     box.innerHTML = h;
     $('[data-part=file] .lms-tf__n', view).textContent = n + '/' + max + (photo ? '장' : '개');
@@ -980,7 +983,7 @@
     for (i = 0; i < l.length; i++) {
       e = l[i]; s = getComputedStyle(e);
       if (e.tagName === 'IMG') { x.drawImage(e, e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight); continue; }
-      if (e.tagName === 'I') { x.fillStyle = col; x.fillRect(e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight); continue; }
+      if (e.tagName === 'I') { x.fillStyle = s.backgroundColor; x.fillRect(e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight); continue; }
       x.font = s.fontWeight + ' ' + s.fontSize + ' ' + s.fontFamily; x.fillStyle = s.color;
       max = 595 - 96; lines = e.textContent.split('\n'); rows = [];
       for (j = 0; j < lines.length; j++) { w = ''; for (k = 0; k < lines[j].length; k++) { if (x.measureText(w + lines[j].charAt(k)).width > max) { rows.push(w); w = ''; } w += lines[j].charAt(k); } rows.push(w); }
@@ -1096,7 +1099,11 @@
       if (window.MutationObserver) new MutationObserver(put).observe(document.body, { childList: true, subtree: true });
       else { setTimeout(put, 1500); setTimeout(put, 4000); }
     };
+    var show = function () { htmlClass('lms-buy-wait', false); };
+    setTimeout(show, 2500); // 답이 늦어도 구매를 막지 않아요
+    htmlClass('lms-buy-wait', true);
     var done = function (st, d) {
+      show();
       if (st !== 200) return;
       if (d.courseId && (d.button || d.pending || d.startsAt)) return watch(function () { // 승인 대기·개강 전에도 구매 버튼 대신 안내를 보여요(두 번 결제하지 않게)
         var box = document.querySelectorAll(sel);

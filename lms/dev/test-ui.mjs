@@ -115,11 +115,10 @@ const names = () => pg.locator('.les .ln b').allInnerTexts(), pure = async () =>
 const move = async (from, to) => { const g = pg.locator('.les [data-grip]').nth(from); await g.scrollIntoViewIfNeeded(); const a = await g.boundingBox(), z = await pg.locator('.les').nth(to).boundingBox(); await pg.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await pg.mouse.down(); await pg.mouse.move(a.x + 10, z.y + 5, { steps: 12 }); await pg.mouse.up(); };
 await move(1, 0); assert.deepEqual((await pure()).slice(0, 2), [was[1], was[0]]); await pg.click('#osave'); await said(/순서가 저장/); await pg.waitForSelector('#osave', { state: 'hidden' }); assert.deepEqual((await pure()).slice(0, 2), [was[1], was[0]]);
 await move(1, 0); await pg.click('#osave'); await pg.waitForSelector('#osave', { state: 'hidden' }); assert.deepEqual(await pure(), was);
-// 강의에 링크 자료 붙이기 · 강좌 전체 자료 올리기 · 기수 추가
-await pg.locator('[data-le]').first().click(); await pg.click('#l_url'); await pg.fill('#ask0', '1강 자료'); await pg.fill('#ask1', 'https://example.com/x'); await pg.locator('dialog').last().locator('[data-ok]').click(); await pg.locator('#l_ms .mline', { hasText: '1강 자료' }).waitFor(); await pg.locator('dialog [data-x]').last().click(); await pg.waitForSelector('dialog', { state: 'detached' });
-await pg.setInputFiles('#xf', { name: '점검 자료.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await pg.waitForFunction(() => /점검 자료/.test(document.querySelector('#xm').textContent));
+// 강의에 자료 붙이기 · 기수 추가
+await pg.locator('[data-le]').first().click(); await pg.setInputFiles('#l_f', { name: '1강 자료.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await pg.locator('#l_ms .mline', { hasText: '1강 자료' }).waitFor(); await pg.locator('dialog [data-x]').last().click(); await pg.waitForSelector('dialog', { state: 'detached' });
 await pg.click('#co_add'); await pg.fill('#c_n', '1기'); await pg.click('dialog [data-ok]'); await pg.waitForSelector('[data-cp="1기"]'); await snap('2-course');
-await view('materials', '[data-pen]'); assert.match(await pg.innerText('main'), /점검 자료/); await snap('7-materials');
+await view('materials', '[data-pen]'); assert.match(await pg.innerText('main'), /1강 자료/); await snap('7-materials');
 // 강사 추가 → 해제
 await view('staff', '#sadd'); await pg.click('#sadd'); await pg.fill('#scode', '김시'); await pg.click('#sgo'); await pg.locator('.fres button').first().click(); await pg.click('dialog [data-ok]'); await pg.waitForSelector('[data-off]'); await snap('5-staff');
 await pg.locator('[data-off]').first().click(); await yes(/권한을 해제/); await pg.waitForSelector('[data-off]', { state: 'detached' });
@@ -140,10 +139,9 @@ await view('courses', '#catadd'); await pg.click('#catadd'); await pg.fill('#ask
 await view('settings', '#thf'); await pg.click('label:has([name=th][value=green])'); await patched(() => pg.click('.phead [form=thf]')); await snap('9-settings');
 await view('cert', '#pv'); await pg.click('[data-tp=C]'); assert.match(await pg.locator('#pv').getAttribute('class'), /C/); await patched(() => pg.click('.phead [form=tf]')); await snap('10-cert');
 // 수강생 화면에 이어지는지
-await pg.goto(B + '/#/courses/' + C1); await pg.waitForSelector('.lms-files a[data-file]');
+await pg.goto(B + '/#/learn/' + C1 + '/' + L(1)); await pg.waitForSelector('.lms-files a[data-file]');
 await pg.waitForFunction(() => document.getElementById('sf-lms-app').style.getPropertyValue('--o') === '#3fa654'); // 테마 색이 손님 화면에
-const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('.lms-files a[data-file]')]); assert.equal(dl.suggestedFilename(), '점검 자료.pdf'); // 올린 자료는 새 창 없이 원래 이름으로 받아요(런런과 같음)
-assert.match(await pg.locator('.lms-files').innerText(), /1강 자료|점검 자료/);
+const [dl] = await Promise.all([pg.waitForEvent('download'), pg.locator('.lms-files a[data-file]', { hasText: '1강 자료' }).click()]); assert.equal(dl.suggestedFilename(), '1강 자료.pdf'); // 올린 자료는 새 창 없이 원래 이름으로 받아요(런런과 같음)
 await pg.goto(B + '/#/assignments'); await pg.locator('.lms-taskcard', { hasText: '화면에서 만든 과제' }).waitFor();
 await pg.goto(B + '/shop_view/?idx=103'); await pg.waitForSelector('.buy_btns .lms-go');                   // 상품 화면: 수강 중이면 [수강하기]만
 assert.equal(await pg.locator('._btn_buy').isVisible(), false);

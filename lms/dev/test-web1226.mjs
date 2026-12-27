@@ -287,6 +287,25 @@ const logins = (pg) => { const n = { v: 0 }; pg.on('request', (r) => { if (r.url
   await admin('PATCH', '/courses/' + C1, { opts: { mode: 'seq' } }); await pg.goto(B + '/#/learn/' + C1 + '/' + L(3)); await pg.waitForSelector('.lms-lock'); assert.match(await pg.innerText('.lms-lock'), /순차 수강 강좌입니다\. 이전 강의를 먼저 완료해주세요\./); assert.equal(await pg.locator('.lms-lock svg, .lms-lock .lms-btn, .lms-lesson__no svg').count(), 0, '자물쇠·버튼 없음');
   await admin('PATCH', '/courses/' + C1, { opts: { mode: 'free' } }); for (const id of [shutId, lateId]) await admin('PATCH', '/assignments/' + id, { published: false }); await ctx.close();
 }
+{ // 11-9) 재생 오류·레슨 읽기 실패·받은 수료증·구매 버튼 깜빡임 (채점 E23·E30·M28·J3)
+  const { ctx, pg, errs } = await fresh();
+  await pg.goto(B + '/#/learn/' + C1 + '/' + L(2)); await pg.waitForFunction(() => window.__pl === 1);
+  await pg.evaluate(() => window.__fire('error', { method: 'play' })); assert.equal(await pg.locator('.lms-video__msg').count(), 0, '자동 재생이 막힌 것은 오류가 아님');
+  await pg.evaluate(() => window.__fire('error', { name: 'NotFoundError' })); assert.match(await pg.innerText('.lms-video__msg'), /영상을 재생할 수 없습니다[\s\S]*다시 시도/);
+  await pg.click('.lms-video__msg [data-act=reload]'); await pg.waitForFunction(() => window.__pl === 1 && !document.querySelector('.lms-video__msg'));
+  await pg.route('**/api/student/courses/' + C1, (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"잠시 뒤 다시"}' })); await pg.reload(); await pg.waitForSelector('.lms-empty'); assert.match(await pg.innerText('.lms-empty'), /레슨을 불러오지 못했습니다[\s\S]*다시 시도/);
+  await pg.unroute('**/api/student/courses/' + C1);
+  await pg.route('**/api/student/certificates', (r) => r.fulfill(J([{ courseId: C1, title: '시험', doneDay: '2026-12-26', name: '김', no: 'X', cert: {} }]))); // 진도가 모자라도 이미 받은 수료증 버튼은 남음
+  await pg.goto(B + '/#/courses/' + C1); assert.match(await pg.innerText('.lms-certbtn'), /수료증 다운로드/);
+  // 채점된 과제: 이름은 머리글에만, 서술형은 맞고 틀림 표시 없음 (H25·H26)
+  await pg.route('**/api/student/assignments/' + TASK, async (r) => { const x = await r.fetch(), o = { ...(await x.json()), kind: 'text', total: 20, pass: 10, editable: false, questions: [{ type: 'choice', q: '고르기', options: ['가', '나'], points: 10 }, { type: 'essay', q: '느낀 점', points: 10 }], submission: { at: '2026-12-26T00:00:00Z', status: 'returned', score: 3, answers: ['1', '글'], results: [{ correct: false }, { correct: false }], files: [], links: [] } }; r.fulfill(J(o)); });
+  await pg.goto(B + '/#/assignments/' + TASK); await pg.waitForSelector('.lms-tq'); assert.equal(await pg.locator('.lms-tp__t').count(), 0); assert.ok(await pg.locator('.lms-tq').nth(0).locator('.is-wrong, .is-bad, svg').count() > 0); assert.equal(await pg.locator('.lms-tq').nth(1).locator('.is-wrong, .is-right, .is-bad, svg').count(), 0);
+  let go; const hold = new Promise((ok) => { go = ok; }); await pg.route('**/api/student/product/103', async (r) => { await hold; r.fulfill(J({ button: false, text: '' })); });
+  await pg.goto(B + '/shop_view/?idx=103'); await pg.waitForSelector('html.lms-buy-wait', { state: 'attached' }); assert.equal(await pg.locator('._btn_buy').isVisible(), false, '답이 오기 전에는 감춤'); go(); await pg.waitForSelector('._btn_buy', { state: 'visible', timeout: 1500 });
+  await pg.unroute('**/api/student/product/103'); await pg.route('**/api/student/product/103', () => {}); await pg.reload(); await pg.waitForSelector('._btn_buy', { state: 'visible', timeout: 6000 }); // 답이 안 와도 2.5초 뒤에는 살 수 있음
+  assert.deepEqual(errs, []);
+  await ctx.close();
+}
 { // 12) 8개 폭: 옆으로 넘침 0. 누르는 곳은 휴대폰·태블릿(1023 이하) 44px, PC 는 런런 실측 크기(32~40)를 따르되 24px 이상. 390·1440 은 캡처
   const pages = [['my', '#/my', '.lms-mycard'], ['courses', '#/courses', '.lms-card'], ['course', '#/courses/' + C1, '.lms-learn'], ['learn', '#/learn/' + C1 + '/' + L(2), '.lms-video'], ['qna', '#/qna', '.lms-h1'], ['tasks', '#/assignments', '.lms-taskcard'], ['task', '#/assignments/' + TASK, '.lms-taskform'], ['quiz', '#/quiz/' + C1, '.lms-h1, .lms-empty'], ['certs', '#/certificates', '.lms-h1'], ['locked', '#/learn/' + C2 + '/' + L(4), '.lms-locked']];
   const rows = [];

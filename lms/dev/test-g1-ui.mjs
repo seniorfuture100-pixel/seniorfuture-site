@@ -1,4 +1,4 @@
-// 12/26 합치기(G1) 화면 시험: 강의 아래 탭·사진·링크 3개·설문·이메일 본인 확인·수료증 그림·기수 기간·지운 글. 새로 켠 시험 서버에서  node lms/dev/test-g1-ui.mjs [캡처 폴더]
+// 12/26 합치기(G1) 화면 시험: 강의 아래 탭·사진·링크 3개·설문·이메일 본인 확인·수료증 그림·개강 전·지운 글 되살리기. 새로 켠 시험 서버에서  node lms/dev/test-g1-ui.mjs [캡처 폴더]
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)(process.env.PW_PATH || 'playwright');
@@ -14,8 +14,8 @@ const tok = (await req('POST', '/auth/session', { memberCode: MEMBER })).token;
 const b = await chromium.launch({ channel: 'chrome' });
 try {
   for (const [w, tag] of [[1280, 'pc'], [390, 'm']]) {
-    const ctx = await b.newContext({ viewport: { width: w, height: 844 }, isMobile: w === 390, hasTouch: w === 390 }), pg = await ctx.newPage(), errs = [], dlg = [];
-    pg.setDefaultTimeout(8000); pg.on('pageerror', (e) => errs.push(e.message)); pg.on('dialog', (d) => { dlg.push(d.message()); d.accept(); });
+    const ctx = await b.newContext({ viewport: { width: w, height: 844 }, isMobile: w === 390, hasTouch: w === 390 }), pg = await ctx.newPage(), errs = [];
+    pg.setDefaultTimeout(8000); pg.on('pageerror', (e) => errs.push(e.message));
     const shot = (n) => out && pg.screenshot({ path: out + '/g1-' + tag + '-' + n + '.png', fullPage: true });
     const open = async (hash, sel) => { await pg.goto(B + '/' + hash); await pg.reload(); await pg.waitForSelector(sel); };
     const wide = async (n) => assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, tag + ' ' + n + ' 가로 넘침');
@@ -32,61 +32,45 @@ try {
     // 로그인 전에도 테마 색이 나와요
     await adm('PATCH', '/config', { theme: { color: '#0a5c8f' } }); await pg.goto(B + '/guest'); await pg.waitForFunction(() => document.getElementById('sf-lms-app').style.getPropertyValue('--o') === '#0a5c8f'); await adm('PATCH', '/config', { theme: {} });
 
-    // 탭: 한 칸만 보이고, 쓰던 글이 남아요
-    task = await newTask({ title: '링크 과제 ' + tag, kind: 'link', published: true, opts: { questions: [], photos: 2 } });
-    await open('#/learn/' + C1 + '/' + L(1), '[data-box=task] .lms-taskform'); assert.equal(await pg.locator('[data-box]:visible').count(), 1);
-    await pg.click('[data-panel=qa]'); await pg.fill('#lms-in-qa', '쓰던 글'); await pg.click('[data-panel=task]'); await pg.click('[data-panel=qa]'); assert.equal(await pg.inputValue('#lms-in-qa'), '쓰던 글'); assert.equal(await pg.locator('[data-box]:visible').count(), 1);
-    // 사진 붙인 질문 → 사진 보기 → 고치기(수정됨)
+    // 탭: PC 는 한 칸만 보이고(휴대폰은 접는 칸), 쓰던 글이 남아요
+    const tab = (k) => pg.locator('[data-panel=' + k + ']:visible').click(), ok = async (t) => { await pg.locator('.lms-win', { hasText: t }).waitFor(); await pg.click('.lms-win [data-act=winclose]'); await pg.waitForSelector('.lms-win', { state: 'detached' }); };
+    task = await newTask({ title: '링크 과제 ' + tag, kind: 'link', published: true, opts: { questions: [], photos: 2, lesson_id: L(1) } });
+    await open('#/learn/' + C1 + '/' + L(1), '.lms-video'); await pg.locator('.lms-taskrow', { hasText: '링크 과제 ' + tag }).waitFor({ state: 'attached' }); if (tag === 'pc') assert.equal(await pg.locator('[data-box]:visible').count(), 1);
+    await tab('qa'); await pg.fill('#lms-in-qa', '쓰던 글'); await tab('comment'); if (tag === 'pc') { assert.equal(await pg.locator('[data-box]:visible').count(), 1); await tab('qa'); } assert.equal(await pg.inputValue('#lms-in-qa'), '쓰던 글');
+    // 사진 붙인 질문 → 사진이 바로 보임 → ⋯ 에서 고치기
     await pg.locator('[data-kind=qa] input[type=file]').setInputFiles([PNG, PNG]); assert.match(await pg.locator('[data-kind=qa] .lms-photo').innerText(), /사진 2\/3장/);
-    await wide('질문 칸'); await pg.click('[data-kind=qa] [type=submit]'); await pg.locator('[data-kind=qa] .lms-photo').getByText('사진 0/3장').waitFor(); await pg.waitForSelector('[data-box=qa] [data-act=pics]'); assert.match(await pg.locator('[data-panel=qa]').innerText(), /\(\d\)/);
-    await pg.locator('[data-box=qa] [data-act=pics]').first().click(); await pg.waitForFunction(() => document.querySelectorAll('.lms-post__pics img').length === 2);
-    await pg.locator('[data-box=qa] [data-act=cedit]').first().click(); await pg.fill('.lms-edit textarea', '고친 질문'); await pg.click('.lms-edit [type=submit]'); await pg.getByText('(수정됨)').first().waitFor(); await shot('qa');
-    await pg.locator('[data-kind=qa] input[type=file]').setInputFiles([PNG, PNG, PNG, PNG]); await pg.fill('#lms-in-qa', '4장'); await pg.click('[data-kind=qa] [type=submit]'); await pg.waitForTimeout(200); assert.match(dlg.pop(), /3장까지/);
-    // 링크 3개
-    await pg.click('[data-panel=task]'); const add = pg.locator('[data-act=addlink]'); while (await add.count()) await add.click();
+    await wide('질문 칸'); await pg.click('[data-kind=qa] [type=submit]'); await ok('등록했습니다'); await pg.locator('[data-kind=qa] .lms-photo').getByText('사진 0/3장').waitFor();
+    await pg.waitForFunction(() => document.querySelectorAll('[data-box=qa] .lms-qa:first-child .lms-pic img').length === 2);
+    await pg.locator('[data-box=qa] [data-act=menu]').first().click(); await pg.locator('[data-box=qa] [data-act=cedit]:visible').click(); await pg.fill('.lms-edit textarea', '고친 질문'); await pg.click('.lms-edit [type=submit]'); await pg.locator('[data-box=qa] .lms-post__t', { hasText: '고친 질문' }).first().waitFor(); await ok('고쳤습니다'); await shot('qa');
+    await pg.locator('[data-kind=qa] input[type=file]').setInputFiles([PNG, PNG, PNG, PNG]); await pg.getByText('사진은 3장까지 첨부할 수 있습니다.').waitFor(); assert.match(await pg.locator('[data-kind=qa] .lms-photo').innerText(), /사진 3\/3장/);
+    // 과제 줄을 누르면 과제 화면. 링크 3개
+    await tab('task'); await pg.locator('.lms-taskrow', { hasText: '링크 과제 ' + tag }).click(); await pg.waitForSelector('.lms-taskform'); const add = pg.locator('[data-act=addlink]:visible'); while (await add.count()) await add.click();
     for (const i of [0, 1, 2]) await pg.locator('[data-f=link]').nth(i).fill('example.com/' + tag + i);
-    await shot('task'); await wide('과제 탭'); await pg.click('.lms-taskform [type=submit]'); await pg.waitForSelector('[data-box=task] .lms-task__ok'); assert.equal(await pg.locator('[data-f=link]').nth(2).inputValue(), 'https://example.com/' + tag + 2);
-    // 설문형: 점수가 없고 다시 낼 수 있어요
+    const send = async () => { await pg.click('.lms-tp__go'); await pg.click('[data-act=wingo]'); };
+    await wide('과제'); await send(); await ok('과제를 제출했습니다'); await shot('task'); assert.match(await pg.innerText('.lms-tp__go'), /수정해서 다시 제출하기/); assert.equal(await pg.locator('[data-f=link]').nth(2).inputValue(), 'https://example.com/' + tag + 2);
+    // 설문형: 점수가 없고 한 번만 응답해요
     await adm('PATCH', '/assignments/' + task.id, { published: false }); task = await newTask({ title: '설문 ' + tag, kind: 'survey', published: true, opts: { questions: [{ type: 'choice', q: '좋았나요', options: ['네', '아니요'] }] } });
-    await open('#/assignments', '.lms-tq'); assert.doesNotMatch(await pg.locator('.lms-task').innerText(), /점\)|만점|링크/); await pg.locator('.lms-tq input').first().check(); await pg.click('.lms-taskform [type=submit]'); await pg.waitForSelector('.lms-task__ok'); assert.equal(await pg.locator('.lms-taskform').count(), 1); await adm('PATCH', '/assignments/' + task.id, { published: false });
-    // 개강 전 → 개강 예정, 상품 화면도 구매 대신 안내
+    await open('#/assignments/' + task.id, '.lms-tq'); assert.doesNotMatch(await pg.locator('.lms-taskform').innerText(), /만점|링크/); await pg.locator('.lms-tq input').first().check(); await send(); await pg.waitForSelector('.lms-win [data-act=winclose]'); await pg.click('.lms-win [data-act=winclose]'); await pg.waitForSelector('.lms-tp >> text=응답 완료'); assert.equal(await pg.locator('.lms-tp__go').count(), 0); await adm('PATCH', '/assignments/' + task.id, { published: false });
+    // 개강 전 → 언제부터인지, 상품 화면도 구매 대신 안내
     await adm('PATCH', '/courses/' + C2, { cohort: '1기', opts: { cohorts: ['1기'], periods: [{ cohort: '1기', start: day(3), end: day(9) }] } });
     let en = (await adm('GET', '/enrollments?course=' + C2))[0]; if (!en) en = await adm('POST', '/enrollments', { member_code: MEMBER, course_id: C2 }); else await adm('PATCH', '/enrollments/' + en.id, { status: 'active', cohort: '1기' });
-    await open('#/learn/' + C2 + '/' + L(4), '.lms-locked'); assert.match(await pg.locator('.lms-locked').innerText(), /개강 예정/); await shot('before');
-    await open('#/my', '.lms-mycard'); assert.match(await pg.locator('.lms-mylist').innerText(), /개강 예정/);
+    await open('#/learn/' + C2 + '/' + L(4), '.lms-locked'); assert.match(await pg.locator('.lms-locked').innerText(), /부터 수강할 수 있습니다/); await shot('before');
+    await open('#/my', '.lms-wait'); assert.match(await pg.locator('.lms-wait').innerText(), /개강 예정/);
     await pg.goto(B + '/shop_view/?idx=82'); await pg.waitForSelector('.lms-go'); assert.match(await pg.locator('.lms-go').innerText(), /개강 예정/); assert.equal(await pg.locator('._btn_buy').isVisible(), false);
     // 관리자가 제외하면 까닭이 보이고 메모는 안 보여요
-    await adm('PATCH', '/enrollments/' + en.id, { status: 'canceled', reason: '비밀메모' }); await open('#/courses/' + C2, '.lms-detail'); assert.match(await pg.locator('.lms-detail').innerText(), /수강 등록이 해제됐어요/); assert.doesNotMatch(await pg.content(), /비밀메모/);
+    await adm('PATCH', '/enrollments/' + en.id, { status: 'canceled', reason: '비밀메모' }); await open('#/courses/' + C2, '.lms-lock'); assert.match(await pg.locator('.lms-locked').innerText(), /수강 등록이 해제됐어요/); assert.doesNotMatch(await pg.content(), /비밀메모/);
     // 수료증 그림 저장
-    if (tag === 'pc') { for (const n of [1, 2, 3]) await req('POST', '/student/progress', { lessonId: L(n), watched: 62, position: 62 }, tok); await req('POST', '/student/courses/' + C1 + '/quiz', { answers: [0, 0] }, tok); }
-    await open('#/certificates', '[data-act=cert]'); await pg.click('[data-act=cert]'); await wide('수료증'); const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('[data-act=certpng]')]); assert.match(dl.suggestedFilename(), /\.png$/); if (out) await dl.saveAs(out + '/g1-' + tag + '-cert.png');
+    if (tag === 'pc') { await adm('PATCH', '/config', { rules: { certRequest: true } }); for (const n of [1, 2, 3]) await req('POST', '/student/progress', { lessonId: L(n), watched: 62, position: 62 }, tok); await req('POST', '/student/courses/' + C1 + '/quiz', { answers: [0, 0] }, tok); }
+    await open('#/certificates', '.lms-cert'); if (tag === 'pc') { await pg.click('[data-act=issue]'); await pg.waitForSelector('.lms-win'); await pg.click('.lms-win [data-act=winclose]'); } await pg.click('[data-act=cert]'); await wide('수료증'); const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('[data-act=certpng]')]); assert.match(dl.suggestedFilename(), /\.png$/); if (out) await dl.saveAs(out + '/g1-' + tag + '-cert.png');
     assert.deepEqual(errs, []); await ctx.close();
   }
 
-  // 관리 화면
-  const pg = await b.newPage({ viewport: { width: 1280, height: 900 } }), errs = [], dlg = []; let accept = true;
-  pg.setDefaultTimeout(8000); pg.on('pageerror', (e) => errs.push(e.message)); pg.on('dialog', (d) => { dlg.push(d.message()); accept ? d.accept() : d.dismiss(); });
-  const shot = (n) => out && pg.screenshot({ path: out + '/g1-admin-' + n + '.png', fullPage: true }), said = (re) => pg.locator('.msg').filter({ hasText: re }).first().waitFor();
-  const tab = async (k, sel) => { await pg.click('#nav [data-tab=' + k + ']'); await pg.waitForSelector(sel); };
-  await pg.goto(B + '/admin/?api=/api'); await pg.fill('#pw', 'dev-admin'); await pg.click('#login button'); await pg.waitForSelector('.phead'); assert.match(await pg.locator('main').innerText(), /등록 \d+명 ㅣ 완료 \d+명/);
-  // 기수 기간·옵션
-  await tab('courses', '[data-edit]'); await pg.click('[data-edit="' + C2 + '"]'); await pg.waitForSelector('#cobox'); assert.equal(await pg.inputValue('[data-co="1기"] [data-f=start]'), day(3));
-  await pg.fill('[data-co="1기"] [data-f=end]', day(1)); await pg.click('#co_save'); await said(/시작일과 종료일/);
-  await pg.fill('[data-co="1기"] [data-f=end]', day(20)); await pg.fill('[data-co="1기"] [data-f=key]', 'A반'); await pg.click('#co_save'); await said(/저장했어요/); await pg.waitForSelector('#cobox');
-  assert.deepEqual([await pg.inputValue('[data-co="1기"] [data-f=end]'), await pg.inputValue('[data-co="1기"] [data-f=key]')], [day(20), 'A반']); await shot('cohort');
-  await pg.click('[data-codel="1기"]'); await pg.waitForSelector('#co_add'); await pg.waitForFunction(() => !document.getElementById('cobox')); assert.deepEqual((await adm('GET', '/courses')).find((c) => c.id === C2).opts.cohortRules, []);
-  // 처음 보는 그룹: 물어본 뒤에만 저장
-  await pg.fill('#product_no', ''); await pg.evaluate(() => { document.getElementById('groups').hidden = false; }); await pg.fill('#groups', 'g20269999'); accept = false; await pg.click('#cf .btn.main'); await said(/본 적 없는/); accept = true; await pg.click('#cf .btn.main'); await said(/수강생에게 보여요/); assert.match(dlg.pop(), /본 적 없는 그룹/); assert.deepEqual((await adm('GET', '/courses')).find((c) => c.id === C2).groups, ['g20269999']);
-  // 수강생: 수료·점수 칸, 진도 초기화
-  await tab('students', '#cs'); await pg.selectOption('#cs', C1); await pg.waitForSelector('[data-reset]'); assert.match(await pg.locator('main table').first().innerText(), /100%[\s\S]*100점/); await shot('students');
-  await pg.click('[data-reset]'); await said(/되돌렸어요/); await pg.waitForFunction(() => /\b0%/.test(document.querySelector('main table').innerText));
-  // 글: 답변 삭제, 지운 글 되살리기, 사진
-  await tab('qa', '[data-ans]'); await pg.locator('[data-ans]').first().click(); await pg.fill('dialog textarea', '답변이에요'); await pg.click('dialog .main'); await pg.waitForSelector('[data-adel]'); await pg.click('[data-adel]'); await pg.waitForFunction(() => !document.querySelector('[data-adel]')); assert.equal(dlg.pop(), '답변을 삭제하시겠습니까?'); assert.ok(await pg.locator('[data-file]').count() >= 2);
-  const n0 = await pg.locator('[data-del]').count(); await pg.locator('[data-del]').first().click(); await pg.waitForFunction((n) => document.querySelectorAll('[data-del]').length === n - 1, n0); await pg.selectOption('#st', 'gone'); await pg.waitForSelector('[data-res]'); await shot('gone'); await pg.locator('[data-res]').first().click(); await said(/되살렸어요/);
-  // 설문형 과제 만들기
-  await tab('tasks', '#newa'); assert.match(await pg.locator('main').innerText(), /응답 완료/); await pg.click('#newa'); await pg.waitForSelector('#t_title'); await pg.fill('#t_title', '화면 설문'); await pg.selectOption('#t_course', C1); await pg.click('[data-kind=survey]'); assert.equal(await pg.locator('#t_way').isVisible(), false); assert.equal(await pg.locator('#t_photos').isVisible(), false);
-  await pg.click('[data-add=choice]'); assert.equal(await pg.locator('#qp0').isVisible(), false); await pg.fill('#q0', '만족했나요'); await pg.fill('[data-opt="0"]', '네'); await pg.fill('[data-opt="1"]', '아니요'); await shot('survey'); await pg.click('#t_pub'); await said(/출제했어요/); assert.ok((await adm('GET', '/courses')).find((c) => c.id === C1).assignments.some((a) => a.kind === 'survey' && a.title === '화면 설문'));
-  await tab('events', '#osync'); await pg.click('#osync'); await said(/아임웹 연결이 먼저/); await shot('events');
+  // 관리 화면: 지운 글 되살리기(다른 칸은 test-ui.mjs·test-admin1226.mjs, 진도 초기화·기수·그룹 확인은 test-g1.mjs·test-g2.mjs 가 봐요)
+  const pg = await b.newPage({ viewport: { width: 1280, height: 900 } }), errs = [];
+  pg.setDefaultTimeout(8000); pg.on('pageerror', (e) => errs.push(e.message));
+  const q = (await adm('GET', '/comments')).find((c) => c.kind === 'qa'); await adm('POST', '/comments/' + q.id + '/delete', {});
+  await pg.goto(B + '/admin/?api=/api'); await pg.fill('#pw', 'dev-admin'); await pg.click('#login button'); await pg.waitForSelector('.dsite'); await pg.click('#nav [data-tab=qa]');
+  await pg.click('#pgone'); await pg.locator('dialog button[value="' + q.id + '"]').click(); await pg.locator('.msg', { hasText: '되살렸습니다' }).waitFor(); assert.ok((await adm('GET', '/comments')).some((c) => c.id === q.id && c.hidden));
   assert.deepEqual(errs, []);
   console.log('✓ 합치기(G1) 화면 통과');
 } finally { await b.close(); }
