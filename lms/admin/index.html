@@ -103,7 +103,7 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible,.tg input:foc
 .pager{display:flex;align-items:center;justify-content:center;gap:8px;margin:20px 0;font-size:14px;color:var(--t2)}.pager button{min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:14px}.pager button:hover{background:var(--g2)}.pager button:disabled{opacity:.5;cursor:not-allowed}
 /* 창 · 확인 창 · 알림 */
 .dlg{width:min(var(--w,512px),calc(100vw - 32px));max-width:none;max-height:90vh;border:0;border-radius:16px;padding:0;box-shadow:0 4px 16px rgba(0,0,0,.12);color:var(--t);overflow:auto}.dlg::backdrop{background:rgba(0,0,0,.455)}
-.dlg form{padding:32px}.dlg h3{margin:0 0 8px}.dlg h3+label,.dlg h3+.lb{margin-top:16px}.dlg .ds{margin:0 0 16px;color:var(--t2);font-size:14px;white-space:pre-line}
+.dlg form{padding:32px}.dlg h3{margin:0 0 8px;overflow-wrap:anywhere}.dlg h3+label,.dlg h3+.lb{margin-top:16px}.dlg .ds{margin:0 0 16px;color:var(--t2);font-size:14px;white-space:pre-line}
 .dlg input:not([type=checkbox],[type=radio],[type=search]),.dlg .pick{min-height:56px}.dlg .ft{display:flex;justify-content:flex-end;gap:8px;margin:24px 0 0}.dlg .ft .btn{min-width:56px}
 .dlg .x{float:right;margin:-8px -8px 0 0}
 .dlg.w4{max-width:calc(100vw - 40px)}.w4.cat1 input:not([type=checkbox],[type=radio],[type=search]){min-height:48px}.w4.cat1 h3{margin-bottom:24px}.w4.cat1 .ft{margin-top:38px}
@@ -427,7 +427,7 @@ function dress(s) {
 new MutationObserver(() => { document.querySelectorAll('select:not(.vh)').forEach(dress); document.querySelectorAll('thead th:not([scope])').forEach((th) => { th.scope = 'col'; }); document.querySelectorAll('[data-cnt]:empty').forEach(count); }).observe(document.body, { childList: true, subtree: true });
 
 let trash = []; // 지운(보관한) 강좌
-const getCourses = async () => { const all = await api('GET', '/admin/courses'); trash = all.filter((c) => c.opts && c.opts.deleted); return all.filter((c) => !(c.opts && c.opts.deleted)); };
+const getCourses = async (quiet) => { const all = await api('GET', '/admin/courses', null, quiet); trash = all.filter((c) => c.opts && c.opts.deleted); return all.filter((c) => !(c.opts && c.opts.deleted)); };
 // ── 목록 부품 ──
 // 표: heads = ['이름|짧은 이름|폭|왼쪽 정렬'], rows = [{ a: tr 속성, c: [칸] }]. '관리' 칸은 act() 로 만들어요
 const act = (html) => `<span class="acts">${html}</span><button type="button" class="ib more" data-more aria-label="더보기" aria-haspopup="menu" aria-expanded="false">${IC.more}</button>`;
@@ -914,7 +914,7 @@ async function courseView(id) {
     const l = optNames(), n = optPick(), vals = (k) => `값 ${new Set(opts.map((x) => parts(x)[k]).filter(Boolean)).size}개`; if (!l.length) return `<span>${opts.length ? `기수로 쓸 옵션 값 ${opts.length}개` : '기수로 쓸 수 있는 옵션이 없습니다'}</span>`;
     return `<span class="so">기수로 쓸 옵션<select id="oname" aria-label="기수로 쓸 옵션"><option value="">${optWas() && !n ? '다시 선택' : '선택'}</option>${l.map((k) => `<option value="${esc(k)}" data-note="${vals(k)}" ${k === n ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></span>${n ? `<span>${vals(n)}</span>` : ''}`;
   };
-  const payer = (r) => r.name || r.email || r.phone || r.memberCode || '비회원', settle = (r, k, quiet, code) => api('POST', '/admin/unset-orders', { orderNo: r.orderNo, courseId: c.id, cohort: k || undefined, member_code: code }, quiet); // 보류한 결제의 결제자 · 그 결제를 기수 k 에 등록(code = 비회원 결제를 이을 회원)
+  const payer = (r) => r.name || r.email || r.phone || r.memberCode || '비회원', settle = (r, k, quiet, code) => (r.why === 'nopay' ? api('POST', '/admin/enrollments', { course_id: c.id, member_code: r.memberCode, cohort: k || undefined, order_no: r.orderNo }, quiet) : api('POST', '/admin/unset-orders', { orderNo: r.orderNo, courseId: c.id, cohort: k || undefined, member_code: code }, quiet)); // 보류한 결제의 결제자 · 그 결제를 기수 k 에 등록(code = 비회원 결제를 이을 회원). 결제 내역이 빈 주문(nopay)은 서버가 결제로는 받아 주지 않아 관리자가 확인한 손 등록으로 보내고, 주문 번호를 이어 환불하면 함께 빠져요
   // 기수 저장: 이름 목록 · 기간 · 옵션 연결을 한꺼번에(옵션 연결은 바뀔 때만 보내요)
   const saveCo = async (list, now, periods, rules) => { const p = { cohortVer: c.cohortVer, cohort: now, opts: { cohorts: list, periods: periods.filter((x) => list.includes(x.cohort)) } }, r = rules.filter((x) => list.includes(x.cohort)); if (JSON.stringify(r) !== JSON.stringify((c.opts || {}).cohortRules || [])) p.opts.cohortRules = r; await api('PATCH', '/admin/courses/' + c.id, p); };
   function drawCohorts() {
@@ -982,7 +982,7 @@ async function courseView(id) {
         const keep = (r) => (r || []).filter((x) => x.cohort !== k && x.cohort !== n);
         await saveCo(k ? l.map((x) => (x === k ? n : x)) : l.concat(n), k && c.cohort === k ? n : c.cohort || n, keep((c.opts || {}).periods).concat(a ? { cohort: n, start: a, end: b } : []), keep((c.opts || {}).cohortRules).concat(rk ? { key: rk, cohort: n } : []));
         const before = k ? staff.filter((s) => only(s).includes(k)).map((s) => s.code) : [];
-        if (n !== k || before.join() !== who.join()) if (who.length || before.length) await setTeachers(n, who, k || n);
+        if (n !== k || before.join() !== who.join()) if (who.length || before.length) try { await setTeachers(n, who, k || n); } catch (e) { toast('기수는 저장되었습니다. 담당 강사·조교만 기수 수정에서 다시 골라주세요', true); return void reload(); }
         toast(k ? '기수가 수정되었습니다' : '기수가 추가되었습니다');
         // 이은 옵션으로 결제하고 기다리던 사람을 모두 등록해요(같은 회원의 두 번째 결제는 첫 등록으로 목록에서 빠져 404 → 넘어가요)
         const fail = []; let done = 0; if (rk) for (const r of held.filter((x) => !x.why && x.options.length === 1 && x.options[0].key === rk)) await settle(r, n, true).then(() => { done++; }, (e) => { if (e.status !== 404) fail.push(payer(r) + ': ' + (e.message || '')); });
@@ -1075,7 +1075,7 @@ async function courseView(id) {
       ready: (d) => {
         const ok = d.querySelector('[data-ok]'), chk = () => { ok.disabled = !!job || (!l && (!$('l_t').value.trim() || !vm)); }; d.addEventListener('close', () => ac.abort()); $('l_t').oninput = chk; $('l_t').focus(); bindDrop('l_th', 320, 180, 0.8);
         const sel = () => { const x = vids.find((y) => y.id === vm); $('v_sel').innerHTML = vm ? `<span>선택된 영상: ${x ? esc(x.name) + '(' + vm + ')' : vm}</span><button type="button" class="lnk">해제</button>` : ''; if (vm) $('v_sel').querySelector('button').onclick = () => { vm = ''; sel(); list($('v_q') ? $('v_q').value : ''); }; chk(); };
-        const list = (q) => { const h = $('v_l'); if (!h) return; const id = (q.match(/\/videos?\/(\d{6,12})/) || q.match(/(\d{6,12})/) || [])[1], l2 = vids.filter((x) => has(q, x.name, x.id) || x.id === id); h.innerHTML = l2.map((x) => `<button type="button" class="vrow" data-v="${x.id}" aria-pressed="${x.id === vm}">${x.thumb ? `<img alt="" src="${esc(x.thumb)}">` : IC.play}<span><b>${esc(x.name)}</b><small>${x.id} | ${x.state !== 'ready' ? VSTATE[x.state][0] : x.hidden ? VHID : clock(x.duration)}</small></span>${x.id === vm ? '<i class="chip orange">선택됨</i>' : ''}</button>`).join('') + (id && !vids.some((x) => x.id === id) ? `<button type="button" class="vrow" data-v="${id}" aria-pressed="${id === vm}">${IC.play}<span><b>이 주소의 영상 쓰기</b><small>${id}</small></span></button>` : '') || `<p class="muted ctr">${vids.length ? '검색 결과가 없습니다' : '영상 라이브러리에 영상이 없습니다'}</p>`; h.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { vm = b.dataset.v; const x = vids.find((y) => y.id === vm); sel(); list(q); toast('영상 "' + (x ? x.name : vm) + '" 선택됨'); const nb = h.querySelector(`[data-v="${vm}"]`); if (nb) nb.focus(); }; }); };
+        const list = (q) => { const h = $('v_l'); if (!h) return; const id = (q.match(/\/(?:videos?|channels\/\d+)\/(\d{6,12})/) || q.match(/(\d{6,12})/) || [])[1], l2 = vids.filter((x) => has(q, x.name, x.id) || x.id === id); h.innerHTML = l2.map((x) => `<button type="button" class="vrow" data-v="${x.id}" aria-pressed="${x.id === vm}">${x.thumb ? `<img alt="" src="${esc(x.thumb)}">` : IC.play}<span><b>${esc(x.name)}</b><small>${x.id} | ${x.state !== 'ready' ? VSTATE[x.state][0] : x.hidden ? VHID : clock(x.duration)}</small></span>${x.id === vm ? '<i class="chip orange">선택됨</i>' : ''}</button>`).join('') + (id && !vids.some((x) => x.id === id) ? `<button type="button" class="vrow" data-v="${id}" aria-pressed="${id === vm}">${IC.play}<span><b>이 주소의 영상 쓰기</b><small>${id}</small></span></button>` : '') || `<p class="muted ctr">${vids.length ? '검색 결과가 없습니다' : '영상 라이브러리에 영상이 없습니다'}</p>`; h.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { vm = b.dataset.v; const x = vids.find((y) => y.id === vm); sel(); list(q); toast('영상 "' + (x ? x.name : vm) + '" 선택됨'); const nb = h.querySelector(`[data-v="${vm}"]`); if (nb) nb.focus(); }; }); };
         const drawUp = () => {
           const h = $('v_up'); if (!h) return;
           if (job) { h.innerHTML = job.wait ? '<div class="vwait"><i aria-hidden="true"></i>영상 처리 중... 처리 완료 후 길이가 자동 반영됩니다</div>' : `<div class="vjob"><div class="row"><span>${esc(job.name)}</span><b>${job.pct}%</b></div><div class="bar"><i style="width:${job.pct}%"></i></div></div>`; return; }
@@ -1084,13 +1084,13 @@ async function courseView(id) {
           b.ondragover = (e) => { e.preventDefault(); b.classList.add('over'); }; b.ondragleave = () => b.classList.remove('over'); b.ondrop = (e) => { e.preventDefault(); b.classList.remove('over'); if (e.dataTransfer.files[0]) send(e.dataTransfer.files[0]); };
         };
         const send = async (f) => { // 올리기 → 처리가 끝날 때까지 5초마다 확인 → 고른 영상으로
-          if (!isVideo(f)) return; job = { name: f.name, pct: 0 }; err = vm = ''; d.dispatchEvent(new Event('input')); sel(); drawUp(); // input = 적은 글이 있는 창으로(바깥 클릭·Esc 로 전송이 끊기지 않게)
+          if (!isVideo(f)) return; const was = vm; job = { name: f.name, pct: 0 }; err = vm = ''; d.dispatchEvent(new Event('input')); sel(); drawUp(); // input = 적은 글이 있는 창으로(바깥 클릭·Esc 로 전송이 끊기지 않게)
           try {
             const id = await sendVideo(f, (n) => { job.pct = n; drawUp(); }, ac.signal); job.wait = true; drawUp(); let v = {}, miss = 0, tries = 0;
             for (;;) { const r = await raw('GET', '/admin/videos/' + id).catch(() => ({})); if (!d.isConnected) return; if (r.ok) { v = r.d; miss = 0; if (v.state === 'ready' || v.state === 'failed') break; } else if (++miss > 5) break; if (++tries > 12) break; await new Promise((y) => setTimeout(y, 5000)); if (!d.isConnected) return; }
             if (v.state === 'failed') { err = '영상을 처리하지 못했습니다. 영상 라이브러리에서 상태를 확인해주세요'; return toast(err, true); }
             if (v.id) vids = [v].concat(vids.filter((y) => y.id !== id)); if (!vm) vm = id; // 1분이 지나도 처리 중이면 그대로 골라요(길이는 서버가 나중에 채워요)
-          } catch (e) { err = e.status === 401 || ac.signal.aborted ? '' : e.status ? e.message : '업로드가 중단되었습니다. 같은 파일을 다시 선택하면 이어서 업로드합니다'; if (!e.said) console.warn(e); } finally { job = null; if (d.isConnected) { sel(); drawUp(); if ($('v_q')) list($('v_q').value); } }
+          } catch (e) { err = e.status === 401 || ac.signal.aborted ? '' : e.status ? e.message : '업로드가 중단되었습니다. 같은 파일을 다시 선택하면 이어서 업로드합니다'; if (!e.said) console.warn(e); } finally { job = null; if (!vm) vm = was; /* 못 올렸으면 원래 영상 그대로 */ if (d.isConnected) { sel(); drawUp(); if ($('v_q')) list($('v_q').value); } }
         };
         const tab = (s) => { ['u', 's'].forEach((k) => { const on = (k === 's') === s; $('vt_' + k).setAttribute('aria-selected', on); }); $('v_box').innerHTML = s ? `<div class="vpick"><div class="qbox sm"><input id="v_q" autocomplete="off" placeholder="검색어를 입력해주세요." aria-label="영상 검색"><button type="button" class="ib" aria-label="검색">${IC.find}</button></div><div id="v_l"></div></div>` : '<div id="v_up" aria-live="polite"></div>'; if (!s) drawUp(); else { $('v_q').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); list($('v_q').value.trim()); } }; $('v_q').nextSibling.onclick = () => list($('v_q').value.trim()); list(''); raw('GET', '/admin/videos').then((r) => { if (!r.ok || JSON.stringify(r.d.videos) === JSON.stringify(vids)) return; vids = r.d.videos; if ($('v_q')) { sel(); list($('v_q').value.trim()); } }, () => {}); } }; // 창을 연 뒤 올린 영상도 보이게 목록을 다시 읽어요
         d.querySelector('.ft [data-x]').onclick = async (e) => { if (!job || job.wait) return; e.stopPropagation(); if (await sure('영상을 전송하고 있습니다', '창을 닫으면 전송이 멈춥니다. 멈춘 전송은 같은 원본 파일을 다시 선택하면 이어서 올릴 수 있습니다.', '닫기', { no: '계속 전송' })) d.close(); };
@@ -1299,7 +1299,7 @@ const bytes = (n) => (!n ? '-' : n < 1024 ? n + ' B' : n < 1048576 ? Math.round(
 // 비공개 저장소에 올리기: ask = 올릴 자리를 주는 경로 → 파일 경로
 const putFile = async (askPath, file, type = file.type) => { const up = await api('POST', askPath, { type, size: file.size }), r = await fetch(up.url, { method: 'PUT', headers: { 'content-type': type }, body: file }).catch(() => null); if (!r || !r.ok) { toast('파일을 올리지 못했습니다. 다시 시도해주세요', true); throw said(new Error('올리기 실패')); } return up.file; };
 // 엑셀에서 바로 열리는 CSV(한글이 깨지지 않게 BOM). 값 앞의 = + - @ 는 수식으로 읽히지 않게 막아요
-const saveCsv = (name, lines) => { const cell = (v) => { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }, u = URL.createObjectURL(new Blob(['\ufeff' + lines.map((l) => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), l = document.createElement('a'); l.href = u; l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
+const saveCsv = (name, lines) => { const cell = (v) => { v = String(v == null ? '' : v).replace(/^(01\d)(\d{3,4})(\d{4})$/, '$1-$2-$3'); /* 엑셀이 숫자로 읽어 앞 0 을 떼지 않게 */ if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }, u = URL.createObjectURL(new Blob(['\ufeff' + lines.map((l) => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), l = document.createElement('a'); l.href = u; l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
 
 // ── 자료 관리: 누가 받았는지 보는 곳(올리기·지우기는 강좌 편집 › 강의의 첨부 자료) ──
 const MATINFO = `<div class="note gr"><h4>이 화면에서 확인하는 두 가지</h4><p><b>① 업로드한 자료를 모두 볼 수 있습니다</b><br>어느 강좌·강의에 어떤 파일을 언제 올렸는지 한곳에서 봅니다.</p><p><b>② 수강생이 다운 받았는지 확인할 수 있습니다</b><br>자료마다 다운로드 인원이 보이고, 누르면 누가 언제 받았는지 확인합니다.</p></div>
@@ -1763,7 +1763,7 @@ async function videosView() {
   clearTimeout(vidTimer); main.before(UPS); let page = 1, use = {};
   const opts = (l) => l.map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
   main.innerHTML = `${head('영상 라이브러리', `<label class="btn main" style="margin:0">${IC.plus}영상 업로드<input type="file" id="vf" accept="video/*" class="vh"></label>`)}${bar('', '영상 제목·영상번호로 검색', `<select id="vfl" aria-label="사용 여부">${opts(VFILT)}</select><select id="vso" aria-label="정렬">${opts(VSORT)}</select>`)}<div id="vl"></div>`; main.querySelector('.phead').after(UPS);
-  $('vf').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) uploadVideo(f); };
+  const up = $('vf'); up.onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) uploadVideo(f); };
   const hit = (v, f) => !f || (f === 'used' ? use[v.id] : f === 'unused' ? !use[v.id] : v.state !== 'ready');
   const cmp = { new: (a, b) => (a.at < b.at ? 1 : -1), old: (a, b) => (a.at > b.at ? 1 : -1), name: (a, b) => a.name.localeCompare(b.name, 'ko'), long: (a, b) => b.duration - a.duration, short: (a, b) => a.duration - b.duration };
   const card = (v) => { const u = use[v.id], st = VSTATE[v.state], names = u ? [...new Set(u.map((x) => x.course))] : [];
@@ -1779,16 +1779,17 @@ async function videosView() {
         ...(!u.length ? [] : [{ t: '사용 강의 보기', i: IC.play, off: !cs.length, f: () => (cs.length === 1 ? go('course', cs[0][0]) : modal({ title: '사용 중인 강좌', w: 400, foot: '<p class="ft"><button type="button" class="btn" data-x>닫기</button></p>', body: cs.map(([id, t]) => `<button type="button" class="glink" style="margin-top:8px" data-go="${id}">${esc(t)}</button>`).join(''), ready: (d) => { d.querySelectorAll('[data-go]').forEach((x) => { x.onclick = () => { d.close(); go('course', x.dataset.go); }; }); } })) }]),
         { t: '삭제', i: IC.bin, bad: true, off: !!u.length, tip: u.length ? '강의에서 사용 중인 영상은 삭제할 수 없습니다. 강의에서 먼저 해제해 주세요' : '', f: async () => { if (!await sure('영상을 삭제하시겠습니까?', `${v.name}\n삭제한 영상은 되돌릴 수 없습니다.`)) return; await api('POST', '/admin/videos/' + v.id + '/delete'); toast('영상이 삭제되었습니다'); load(); } }], 'vm'); }; });
   };
-  // 처리 중인 영상이 있으면 이 화면을 보는 동안 5초마다 다시 읽어요(메뉴·창이 열려 있거나 올리는 중이면 건너뜀)
-  const load = async () => {
-    clearTimeout(vidTimer); const [d, cs] = await Promise.all([api('GET', '/admin/videos'), getCourses()]); if (!$('vl')) return; vids = d.videos; courses = cs;
+  // 처리 중인 영상이 있거나 목록을 못 읽었으면 이 화면을 보는 동안 5초마다 조용히 다시 읽어요(메뉴·창이 열려 있거나 올리는 중이면 건너뜀)
+  const tick = () => { vidTimer = setTimeout(() => { if (!up.isConnected) return; if (document.hidden || sending.size || pop || document.querySelector('dialog[open]')) return tick(); load(true); }, 5000); };
+  const load = async (quiet) => {
+    clearTimeout(vidTimer); const [d, cs] = await Promise.all([api('GET', '/admin/videos', null, quiet), getCourses(quiet)]).catch((e) => { if (up.isConnected && !(e.status < 500)) { tick(); if (!$('vl').firstChild) $('vl').innerHTML = none('영상 목록을 불러오지 못했습니다', '잠시 뒤 저절로 다시 불러옵니다'); } throw e; }); if (!$('vl')) return; vids = d.videos; courses = cs;
     use = {}; cs.concat(trash).forEach((c) => c.lessons.forEach((l) => { if (l.vimeo_id) (use[l.vimeo_id] = use[l.vimeo_id] || []).push({ id: c.id, course: c.title, gone: trash.includes(c) }); }));
-    draw(); const tick = () => { vidTimer = setTimeout(() => { if (!$('vf')) return; if (document.hidden || sending.size || pop || document.querySelector('dialog[open]')) return tick(); load(); }, 5000); };
+    draw();
     if (vids.some((v) => v.state !== 'ready' && v.state !== 'failed')) tick();
   };
-  onBar(() => draw(1)); await load();
+  up.reload = load; onBar(() => draw(1)); await load();
 }
-const isVideo = (f) => { const no = !(/^video\//.test(f.type) || /\.(mp4|mov|avi|mkv|webm)$/i.test(f.name)) ? '지원하지 않는 파일 형식입니다' : sending.has(fkey(f)) ? '이미 올리는 중입니다' : ''; if (no) toast(no, true); return !no; };
+const isVideo = (f) => { const no = !f.size ? '빈 파일입니다' : !(/^video\//.test(f.type) || /\.(mp4|mov|avi|mkv|webm)$/i.test(f.name)) ? '지원하지 않는 파일 형식입니다' : sending.has(fkey(f)) ? '이미 올리는 중입니다' : ''; if (no) toast(no, true); return !no; };
 // 파일을 나눠 보내고 영상번호를 돌려줘요(영상 라이브러리와 강의 창이 같이 씀). 인터넷이 잠깐 끊기면 서버가 받은 자리부터 저절로 이어 보내고, 멈췄다가 같은 파일을 고르면 이어서, 다 보낸 파일이면 다시 보내지 않아요
 async function sendVideo(file, show, signal) {
   const key = fkey(file); let s = JSON.parse(localStorage.getItem(key) || 'null'), off = 0, fails = 0;
@@ -1805,7 +1806,7 @@ async function sendVideo(file, show, signal) {
   };
   sending.add(key); [...UPS.children].forEach((x) => { if (x.dataset.stop === key) x.remove(); }); // 같은 파일을 다시 골랐으면 멈춰 둔 상자는 치워요
   try {
-    if (s && s.done) { const r = await raw('GET', '/admin/videos/' + s.id); if (r.ok && r.d.state !== 'failed') { toast('이미 올린 영상입니다. ' + file.name); return s.id; } s = null; } // 처리에 실패한 영상이면 새로 올려요
+    if (s && s.done) { const v = await api('GET', '/admin/videos/' + s.id, null, true, true).catch((e) => { if (e.status !== 404 && !/Vimeo 404/.test(e.message)) throw e; return { state: 'failed' }; }); if (v.state !== 'failed') { toast('이미 올린 영상입니다. ' + file.name); return s.id; } s = null; } // 처리에 실패했거나 없어진 영상이면 새로 올려요. 확인을 못 했으면 멈춰요(같은 영상이 2개가 되지 않게)
     if (s) { off = await got(); if (off === null) { s = null; off = 0; } }
     signal.throwIfAborted();
     if (!s) { s = await api('POST', '/admin/videos', { name: file.name, size: file.size }, false, true); localStorage.setItem(key, JSON.stringify(s)); }
@@ -1819,7 +1820,7 @@ async function sendVideo(file, show, signal) {
       if (to > off) fails = 0; off = to;
     }
     show(100); localStorage.setItem(key, JSON.stringify({ id: s.id, done: true })); toast('업로드 완료! ' + file.name); return s.id;
-  } catch (e) { throw said(e); /* 멈춘 까닭은 부른 화면이 남겨 보여요 */ } finally { sending.delete(key); }
+  } catch (e) { if (!signal.aborted && !e.said) toast('업로드가 중단되었습니다. ' + file.name, true); /* 화면을 내려 두었어도 보이게 */ throw said(e); /* 멈춘 까닭은 부른 화면이 남겨 보여요 */ } finally { sending.delete(key); }
 }
 async function uploadVideo(file) {
   if (!isVideo(file)) return;
@@ -1828,13 +1829,13 @@ async function uploadVideo(file) {
   box.querySelector('button').onclick = () => { ac.abort(); toast('업로드를 취소했습니다. 같은 파일을 다시 선택하면 이어서 업로드합니다'); };
   try { await sendVideo(file, (n) => { box.querySelector('b').textContent = n + '%'; box.querySelector('i').style.width = n + '%'; box.lastChild.setAttribute('aria-valuenow', n); }, ac.signal); box.remove(); } catch (e) {
     if (ac.signal.aborted || e.status === 401) box.remove();
-    else { // 멈춘 까닭과 [이어 올리기]를 닫을 때까지 남겨요
+    else { // 멈춘 까닭과 [이어 올리기]를 닫을 때까지 남겨요(다시 눌러도 같은 거절이면 [닫기]만)
       box.dataset.stop = fkey(file);
-      box.innerHTML = `<p role="alert" style="margin:0 0 12px;overflow-wrap:anywhere">${esc(file.name)} — ${esc(e.status ? e.message : '업로드가 중단되었습니다. 이어 올리기를 누르면 멈춘 곳부터 다시 보냅니다')}</p><div class="row" style="justify-content:flex-start;gap:28px"><button type="button">이어 올리기</button><button type="button">닫기</button></div>`;
-      const [go2, x] = box.querySelectorAll('button'); go2.onclick = () => { box.remove(); uploadVideo(file); }; x.onclick = () => box.remove();
+      box.innerHTML = `<p role="alert" style="margin:0 0 12px;overflow-wrap:anywhere">${esc(file.name)} — ${esc(e.status ? e.message : '업로드가 중단되었습니다. 이어 올리기를 누르면 멈춘 곳부터 다시 보냅니다')}</p><div class="row" style="justify-content:flex-start;gap:28px">${e.status < 500 ? '' : '<button type="button">이어 올리기</button>'}<button type="button">닫기</button></div>`;
+      const bs = [...box.querySelectorAll('button')]; bs.pop().onclick = () => box.remove(); if (bs[0]) bs[0].onclick = () => { box.remove(); uploadVideo(file); };
     }
   }
-  if ($('vf')) videosView();
+  if ($('vf')) $('vf').reload(); // 검색·정렬은 그대로 두고 목록만
 }
 // ── 강사·조교 관리: 담당 강좌·기수는 강좌 편집의 「담당 강사」·「기수」에서 정해요 ──
 async function staffView() {

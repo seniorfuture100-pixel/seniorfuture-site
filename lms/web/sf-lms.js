@@ -579,7 +579,6 @@
     f.innerHTML = videoMsg('영상을 불러오는 중입니다');
     sdk(function () {
       if (!here1() || player) return; // 그새 다른 화면으로 갔어요(플레이어는 항상 하나)
-      f.innerHTML = '';
       var p = player = new window.Vimeo.Player(f, { id: cur.vimeo, title: false, byline: false, portrait: false });
       p.getDuration().then(function (d) {
         if (player !== p) return;
@@ -588,10 +587,11 @@
         else if (document.fullscreenEnabled || document.webkitFullscreenEnabled) ($('.lms-seen') || $('.lms-video')).insertAdjacentHTML('afterend', '<button type="button" class="lms-btn lms-btn--line lms-big" data-act="big">크게 보기</button>'); // 휴대폰에서만 보여요(CSS)
       }, function () {});
       p.ready().then(function () {
+        var m = $('.lms-video__msg', f); if (m && !$('button', m)) f.removeChild(m); // '불러오는 중' 글은 재생기가 뜬 뒤에 지워요
         if (from) p.setCurrentTime(from);
         if (play) { from = p.play(); if (from && from.then) from.then(null, function () {}); } // 브라우저가 자동 재생을 막으면 플레이어의 재생 버튼을 누르면 돼요
       }, function () { broken('다른 브라우저(크롬·사파리)로 열거나 잠시 뒤 다시 시도해 주세요.'); });
-      p.on('error', function (d) { if ((!d || !d.method) && !$('.lms-video__msg')) broken('잠시 뒤 다시 시도해 주세요.'); }); // method 가 있으면 우리가 부른 명령만 거절된 것(자동 재생 막힘 등)이라 영상은 볼 수 있어요
+      p.on('error', function (d) { if ((!d || !d.method) && !$('.lms-video__msg [data-act=reload]')) broken('잠시 뒤 다시 시도해 주세요.'); }); // method 가 있으면 우리가 부른 명령만 거절된 것(자동 재생 막힘 등)이라 영상은 볼 수 있어요
       p.on('timeupdate', function (d) { tick(d.seconds, d.duration); });
       p.on('seeked', function (d) { state.last = state.pos = d.seconds; save(); });
       p.on('pause', function () { if (state.playing) { state.playing = false; save(); } });
@@ -618,6 +618,7 @@
     } catch (e) { return ''; }
   }
   function progBody(claim) { return { lessonId: state.lesson, position: Math.floor(state.pos), watched: Math.floor(state.watched), duration: Math.floor(state.dur), device: device(), claim: claim }; }
+  var resave = 0; // 끝난 뒤 저장이 서버 오류로 실패하면 5초마다 다시(재생이 끝나 다음 저장이 없어요)
   // claim: 재생을 누른 순간 '이 기기에서 봐요'라고 알려요
   function save(claim) {
     claim = claim === true;
@@ -631,6 +632,8 @@
         return over('else');
       }
       if (st === 403) { state.lesson = null; stopPlayer(); return openLesson(); } // 보는 중에 환불·만료·제외됐어요 → 영상을 닫고 까닭을 보여요
+      clearTimeout(resave);
+      if (state.ended && (!st || st >= 500)) resave = setTimeout(save, 5000);
       if (st !== 200) return;
       if (d.done && !state.done) { state.done = true; state.fresh = true; markDone(); }
       var k = $('.lms-video__skip'); if (k) k.hidden = !(state.ended && !d.done); // 건너뛰어 끝낸 강의는 완료가 아니라고 알려요
@@ -673,10 +676,11 @@
     state.last = sec; state.pos = sec; if (dur) state.dur = dur;
     if (l) { l.watched = Math.max(l.watched || 0, state.watched); l.duration = l.duration || state.dur; for (i = 0; i < 2; i++) if (e[i]) e[i].style.width = seenPct(l) + '%'; }
   }
+  var sdkTry = 0;
   function sdk(cb) {
     if (window.Vimeo && window.Vimeo.Player) return cb();
     var s = document.createElement('script');
-    s.src = 'https://player.vimeo.com/api/player.js'; s.onload = cb;
+    s.src = 'https://player.vimeo.com/api/player.js' + (sdkTry++ ? '?r=' + +new Date() : ''); s.onload = cb; // 같은 주소면 브라우저가 멈춘 요청을 계속 기다려서 '다시 시도'는 다른 주소로
     s.onerror = function () { var b = $('.lms-video'); if (b) b.innerHTML = videoMsg('영상을 재생할 수 없습니다', '인터넷 연결을 확인하고 다시 시도해 주세요.', true); };
     document.head.appendChild(s);
   }
@@ -1582,6 +1586,7 @@
   window.addEventListener('resize', fit);
     window.addEventListener('hashchange', route);
     window.addEventListener('pagehide', saveLeaving);
+    window.addEventListener('orientationchange', function () { setTimeout(function () { var v = $('.lms-video'); if (v && state.playing && window.innerWidth > window.innerHeight) v.scrollIntoView({ block: 'center' }); }, 300); }); // 보다가 가로로 돌리면 영상 전체가 보이게(돌아간 크기가 잡힌 뒤)
     window.addEventListener('online', save); // 끊긴 채 끝까지 봤으면 다시 연결됐을 때 저장해요
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') saveLeaving();
