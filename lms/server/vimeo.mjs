@@ -15,7 +15,8 @@ async function call(env, method, path, body) {
   }));
   if (!r.ok) {
     const j = await r.json().catch(() => ({}));
-    throw Object.assign(new Error('Vimeo ' + r.status + ' ' + (j.developer_message || j.error || '')), { vimeo: r.status });
+    const bad = (j.invalid_parameters || []).map((x) => x.field).filter(Boolean); // 무료 요금제는 잠금(privacy)을 403 이 아니라 400 으로 거절해요(12/27 실제 응답)
+    throw Object.assign(new Error('Vimeo ' + r.status + ' ' + (j.developer_message || j.error || '') + (bad.length ? ' [' + bad.join(', ') + ']' : '')), { vimeo: r.status === 400 && bad.some((f) => /^privacy/.test(f)) ? 403 : r.status });
   }
   return r.status === 204 ? null : r.json();
 }
