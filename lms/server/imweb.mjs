@@ -117,7 +117,7 @@ export async function allMembers(env, store) {
   const out = [], unitCode = await unit(env, store);
   for (let page = 1; page <= 200; page++) {
     const d = await call(env, store, '/member-info/members?' + new URLSearchParams({ page, limit: 100, unitCode }), false, true);
-    if (!d || !Array.isArray(d.list)) throw new Error('회원 목록을 읽지 못했어요');
+    if (!d || !Array.isArray(d.list)) throw new Error('회원 목록을 읽지 못했습니다');
     out.push(...d.list.filter((m) => m && m.memberCode).map((m) => ({ code: m.memberCode, groups: groupsOf(m) })));
     if (!d.list.length || page >= (d.totalPage || 1)) break;
   }
@@ -180,7 +180,7 @@ async function readPages(env, store, query) {
   const seen = new Map();
   for (let page = 1; page <= 500; page++) {
     const d = await call(env, store, '/orders?' + new URLSearchParams({ page, limit: 50, ...query }), false, true);
-    if (!d || !Array.isArray(d.list)) throw new Error('주문 목록을 읽지 못했어요');
+    if (!d || !Array.isArray(d.list)) throw new Error('주문 목록을 읽지 못했습니다');
     for (const x of d.list) { const o = shape(x, env.IMWEB_COHORT_FIELD); if (o && o.memberCode && !seen.has(o.orderNo)) seen.set(o.orderNo, o); }
     if (!d.list.length || page >= (d.totalPage || 1)) break;
   }

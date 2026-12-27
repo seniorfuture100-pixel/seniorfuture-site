@@ -210,10 +210,10 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.match((await enrollByOrder(st, { orderNo: 'A3', memberCode: NEW, productNos: [103] }))[0], /정원 초과/);
   const v1 = (await c3('GET', '/student/courses/' + C1, null, nw)).data;
   assert.equal(v1.full, true); assert.equal(v1.pending, true); assert.equal(v1.section, '추천 강좌');
-  // 그룹별 공개: 그 그룹 회원과 이미 수강 중인 사람에게만 열리고, 그 밖의 회원에게는 제목만 보여요(12/27 런런과 같게)
+  // 그룹별 공개: 그 그룹 회원과 이미 수강 중인 사람에게만 열리고, 그 밖의 회원에게는 소개와 강의 제목만 보여요(12/27 런런과 같게)
   await adm('PATCH', '/admin/courses/' + C2, { groups: ['VIP', ' '], groupsForce: true }); // 처음 보는 그룹 값은 확인했을 때만 받아요
   assert.equal((await c3('GET', '/student/courses', null, me)).data.find((c) => c.id === C2).locked, 'group');
-  const shut = (await c3('GET', '/student/courses/' + C2, null, me)).data; assert.deepEqual([shut.locked, shut.lessons, shut.materials, shut.productNo], ['group', [], [], null]);
+  const shut = (await c3('GET', '/student/courses/' + C2, null, me)).data; assert.deepEqual([shut.locked, shut.lessons.map((l) => [l.title, l.duration, l.locked]), shut.lessonCount, shut.summary, shut.materials, shut.productNo], ['group', [['1주차. 오리엔테이션', 62, true]], 1, st.db.courses.find((c) => c.id === C2).summary, [], null]); assert.ok(!JSON.stringify(shut).includes(st.db.lessons.find((l) => l.id === L(4)).vimeo_id), '영상 번호는 안 줘요');
   assert.equal((await c3('GET', '/student/courses/' + C2, null, nw)).status, 200);                  // 수강 중
   st.db.members.find((m) => m.code === MEMBER).groups = ['VIP'];
   assert.equal((await c3('GET', '/student/courses', null, me)).data.find((c) => c.id === C2).locked, null);
