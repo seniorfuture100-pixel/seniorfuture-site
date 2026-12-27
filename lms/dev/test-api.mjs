@@ -20,7 +20,7 @@ const { token } = (await call('POST', '/auth/session', { memberCode: MEMBER })).
 assert.ok(token);
 assert.equal((await call('GET', '/student/courses', null, token + 'x')).status, 401); // 서명이 틀린 토큰
 
-// 강좌 목록: 공개 강좌만, 영상 번호는 안 나가요
+// 강좌 목록: 공개 강좌만. 영상 번호는 수강 중인 강좌의 미리보기(previewVideo) 한 칸에만 나가요
 const list = (await call('GET', '/student/courses', null, token)).data;
 assert.equal(list.length, 2);
 assert.ok(list.every((c) => !JSON.stringify({ ...c, previewVideo: c.enrolled ? '' : c.previewVideo }).includes('76979871')));
@@ -29,7 +29,7 @@ assert.deepEqual(mine.map((c) => c.id), [C1]);
 assert.equal(mine[0].percent, 33);
 assert.equal(mine[0].resumeLessonId, L(2));
 const detail = (await call('GET', '/student/courses/' + C1, null, token)).data;
-assert.ok(!JSON.stringify(detail).includes('76979871'));
+assert.ok(!JSON.stringify({ ...detail, previewVideo: '' }).includes('76979871'));
 
 // 수강 중인 레슨만 영상 번호를 받아요
 assert.equal((await call('GET', '/student/lessons/' + L(2), null, token)).data.vimeoId, '76979871');
