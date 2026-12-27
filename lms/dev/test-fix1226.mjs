@@ -395,9 +395,9 @@ for (const pg of [false, true]) {
       assert.deepEqual([(await s.set(s.row(M3).id, { cohort: '옛 기수' })).status, (await s.set(s.row(M3).id, { cohort: '' })).status, (await s.set(e.id, { cohort: '2기' })).status], [200, 200, 200]);
       await s.set(e.id, STOP); const kept = JSON.stringify(s.row(M2)); for (const b of [{ days: 9 }, { ends_at: '2027-12-31' }, { cohort: '1기' }, STOP]) assert.equal((await s.set(e.id, b)).status, 409, tag + '취소된 수강'); assert.equal(JSON.stringify(s.row(M2)), kept); assert.equal((await s.set(e.id, { status: 'active' })).status, 200);
     }
-    { // 8 아임웹에만 있는 이메일 · 9 없는 회원 코드(아임웹이 답이 없으면 예전처럼) · 10 줄표를 넣은 전화번호
+    { // 8 아임웹에만 있는 이메일 · 9 없는 회원 코드(아임웹이 답이 없으면 등록하지 않고 다시 해 달라고 해요) · 10 줄표를 넣은 전화번호
       const s = world(); assert.equal((await s.add({ email: M2.toUpperCase() + '@example.com' })).data.member_code, M2, tag + '아임웹 이메일'); assert.equal(s.db.members.find((m) => m.code === M2).name, '시험회원'); assert.equal((await s.add({ email: 'nobody@example.com' })).status, 400);
-      const NO = 'm20261227nobody00001'; assert.equal((await s.add({ member_code: NO })).status, 400, tag + '없는 회원'); assert.ok(!s.db.members.some((m) => m.code === NO)); s.im.apiFail = 500; assert.equal((await s.add({ member_code: NO })).status, 200); s.im.apiFail = 0;
+      const NO = 'm20261227nobody00001'; assert.equal((await s.add({ member_code: NO })).status, 400, tag + '없는 회원'); assert.ok(!s.db.members.some((m) => m.code === NO)); s.im.apiFail = 503; const no = await s.add({ member_code: NO }); assert.deepEqual([no.status, no.data.error], [502, '지금은 확인할 수 없습니다. 잠시 뒤 다시 해주세요'], tag + '아임웹 무응답'); assert.ok(!s.db.members.some((m) => m.code === NO)); assert.notEqual((await s.add({ member_code: M2 })).status, 502, tag + '이미 있는 회원'); s.im.apiFail = 0;
       const n = async (p, q) => { const d = (await s.adm('GET', p + encodeURIComponent(q))).data; return (d.list || d).map((x) => x.code).sort(); }; for (const p of ['/admin/members?q=', '/admin/members/list?q=']) { assert.deepEqual(await n(p, '010-2222-3333'), [M2, M3, M4], tag + '줄표 전화번호'); assert.deepEqual(await n(p, '김 0102'), []); }
       const [a, k] = [(await s.adm('GET', '/admin/courses')).data.find((c) => c.id === C1).assignments[0].id, await s.login(MEMBER).catch(() => '')]; s.im.members[MEMBER] = { memberCode: MEMBER, name: '김시험', email: 'test@example.com', callnum: '010-7777-8888' }; const t = k || await s.login(); await s.call('POST', '/student/assignments/' + a, { body: '소감' }, t); assert.equal((await s.adm('GET', '/admin/submissions?page=1&q=01077778888')).data.total, 1, tag + '제출물 전화 검색');
     }
@@ -509,6 +509,43 @@ for (const pg of [false, true]) {
       const s = await world(30); await s.buy('E1'); const e = (await s.adm('GET', '/admin/members/' + M2)).data.courses[0], was = { ends_at: e.endsAt, cohort: e.cohort }; await s.buy('E2');
       const r = await s.set(e.id, { days: 10, was }); assert.deepEqual([r.status, r.data.error, left(s.live())], [409, '다른 분이 먼저 바꿨습니다. 새로 고친 뒤 다시 해주세요', 60], tag + '그사이 재구매');
       assert.equal((await s.set(e.id, { days: 10, was: { ends_at: s.live().ends_at, cohort: null } })).status, 200); assert.equal((await s.set(e.id, { days: 12 })).status, 200); assert.equal(left(s.live()), 12);
+      const w2 = { ends_at: s.live().ends_at, cohort: null }, st = (await Promise.all([13, 14, 15, 16, 17, 18].map((days) => s.set(e.id, { days, was: w2 })))).map((x) => x.status).sort(); assert.deepEqual(st, [200, 409, 409, 409, 409, 409], tag + '같은 화면에서 동시에 여섯 번');
+    }
+    { // 중지한 뒤 보류에서 다시 열기: 남은 연장 결제는 새 기간에 더하고, 하나를 환불하면 그 몫만 빠져요
+      const s = await world(30); await s.buy('E1'); await s.buy('E2'); await s.set(s.live().id, STOP); await s.buy('E3'); assert.equal((await s.link('E3')).status, 200); assert.deepEqual([left(s.live()), await s.unset()], [60, []], tag + '남은 연장 결제도 새 기간에');
+      await s.refund('E2'); assert.deepEqual([s.live() && s.live().order_no, s.live() && left(s.live())], ['E3', 30], tag + '연장 결제 환불'); await s.refund('E3'); assert.equal(s.live(), undefined, tag + '새 결제 환불');
+    }
+    { // 연장 결제를 따로 연 뒤 환불하고 처음 결제를 되돌리면 한 건 몫만
+      const s = await world(30); await s.buy('E1'); const id = s.live().id; await s.buy('E2'); await s.set(id, STOP); await s.link('E2'); await s.refund('E2'); assert.equal((await s.set(id, { restore: true })).status, 200); assert.equal(left(s.live()), 30, tag + '두 번 세지 않음');
+    }
+    { // 중지한 사람의 남은 결제는 셋 중 둘을 환불해도, 회원에 이어 둔 비회원 결제여도 보류에 보이고 등록할 수 있어요
+      const s = await world(30); for (const no of ['E1', 'E2', 'E3']) await s.buy(no); await s.set(s.live().id, STOP); await s.refund('E3'); await s.refund('E1'); assert.deepEqual(await s.unset(), [['E2', 'stopped']], tag + '남은 결제가 보류에');
+      const g = await world(30); for (const no of ['N1', 'N2']) { await g.buy(no, ''); await g.link(no, { member_code: M2 }); } await g.set(g.live().id, STOP); await g.refund('N1'); assert.deepEqual(await g.unset(), [['N2', 'stopped']], tag + '남은 비회원 결제가 보류에');
+      const r = await g.link('N2'); assert.deepEqual([r.status, g.live().order_no, left(g.live()), await g.unset()], [200, 'N2', 30, []]); await g.refund('N2'); assert.equal(g.live(), undefined, tag + '비회원 결제 환불');
+    }
+    { // 옵션별 기수: 1기를 두 번 산 사람을 기수에서 빼고 2기를 사면(자동), 1기 둘째 결제를 환불해도 2기는 그대로
+      const s = await world(30, { env: { IMWEB_COHORT_FIELD: 'productInfo.opt' } }), buy = async (no, opt) => { const o = order(no, M2, [82]); o.sections[0].sectionItems[0].productInfo.opt = opt; s.im.orders[no] = o; await s.sync(); }; await s.course({ opts: { cohorts: ['1기', '2기'], cohortRules: [{ key: 'A', cohort: '1기' }, { key: 'B', cohort: '2기' }] } });
+      await buy('K1', 'A'); await buy('K2', 'A'); await s.set(s.live().id, { status: 'canceled', reason: '기수에서 제외' }); await buy('K3', 'B'); assert.deepEqual([s.live().order_no, left(s.live())], ['K3', 30]); await s.refund('K2'); const e = s.live() || {}; assert.deepEqual([e.order_no, e.cohort, left(e)], ['K3', '2기', 30], tag + '1기 환불이 2기를 막지 않음');
+    }
+    for (const how of ['move', 'date']) for (const gone of ['E1', 'E2']) { // 두 번 산 사람을 날짜 있는 기수로 옮기거나 그 기수에 날짜를 정한 뒤 한 건을 환불해도 그 기수 끝까지 봐요. 둘 다 환불하면 닫힘
+      const s = await world(30), P = (k) => ({ cohort: '1기', opts: { cohorts: ['1기', '2기'], periods: k ? [{ cohort: k, start: day(-5), end: day(20) }] : [] } }); await s.course(P(how === 'move' && '2기')); await s.buy('E1'); await s.buy('E2');
+      if (how === 'move') await s.set(s.live().id, { cohort: '2기' }); else await s.course(P('1기')); const { ends_at: end, cohort: k } = s.live(); assert.ok(left(s.live()) < 25);
+      await s.refund(gone); const e = s.live() || {}; assert.deepEqual([e.ends_at, e.cohort], [end, k], tag + how + ' ' + gone + ' 환불'); await s.refund(gone === 'E1' ? 'E2' : 'E1'); assert.equal(s.live(), undefined, tag + '둘 다 환불 ' + how);
+    }
+    { // 끝난 기수: 듣는 동안 겹쳐 산 결제는 조용히, 끝난 뒤에 산 결제는 예전에 들은 사람이어도 보류로 알려요
+      const s = await world(0), P = (a, b) => ({ cohort: '1기', opts: { cohorts: ['1기'], periods: [{ cohort: '1기', start: day(a), end: day(b) }] } }); await s.course(P(-40, 5)); await s.buy('E1'); await s.buy('E2'); for (const no of ['E1', 'E2']) s.im.orders[no].wtime = iso(Date.now() - 20 * DAY);
+      await s.course(P(-40, -3)); await s.sync(); assert.deepEqual([s.live(), await s.unset()], [undefined, []], tag + '겹쳐 산 결제'); await s.buy('E3'); assert.deepEqual(await s.unset(), [['E3', 'ended']], tag + '끝난 뒤 다시 산 결제');
+    }
+    { // 기간을 정해 준 그룹 수강 중에 결제하고 그룹에서 빠지면 그 결제로 이어 봐요. 환불하면 닫힘. 관리자가 중지한 결제는 그룹에서 빠져도 열리지 않아요
+      const start = async () => { const s = await world(30); s.db.courses.find((c) => c.id === C2).groups = ['g1']; return { ...s, grp: async (g) => { await new Promise((r) => setTimeout(r, 5)); s.im.members[M2].group = g; await s.login(M2); await new Promise((r) => setTimeout(r, 5)); } }; }; // 5ms: 그룹 수강과 결제의 앞뒤를 시각으로 가려요
+      const s = await start(); await s.grp(['g1']); await s.set(s.live().id, { days: 20 }); await s.buy('E1'); assert.equal(left(s.live()), 50); await s.grp([]); const e = s.live() || {}; assert.deepEqual([e.order_no, left(e)], ['E1', 30], tag + '그룹에서 빠진 뒤 결제로 봄'); await s.refund('E1'); assert.equal(s.live(), undefined);
+      const t = await start(); await t.buy('E1'); await t.buy('E2'); await t.set(t.live().id, STOP); await t.grp(['g1']); assert.equal(t.live().source, 'group'); await t.grp([]); assert.equal(t.live(), undefined, tag + '중지한 결제는 그대로'); await t.sync(); assert.deepEqual(await t.unset(), [['E2', 'stopped']]);
+    }
+    for (const days of [0, 30]) { // [기간 비우기]: 그 기수의 끝 날을 따르던 사람은 날짜 없는 기수처럼 풀리고, 따로 정해 준 사람은 그대로. 날짜를 다시 넣으면 다시 따라가요
+      const s = await world(days), P = (end) => ({ opts: { cohorts: ['1기'], periods: end ? [{ cohort: '1기', start: day(-9), end }] : [] } }), other = () => s.db.enrollments.find((e) => e.member_code === M3 && e.course_id === C2); s.im.members[M3] = { ...s.im.members[M2], memberCode: M3 };
+      await s.course(P(day(9))); await s.add({ cohort: '1기' }); await s.add({ member_code: M3, cohort: '1기' }); await s.set(other().id, { days: 70 });
+      await s.course(P(day(-2))); assert.equal(s.rows().some((e) => Date.parse(e.ends_at) > Date.now()), false); await s.course(P()); const e = s.live() || {}; assert.deepEqual([e.ends_at && left(e), left(other())], [days || null, 70], tag + '기간 비우기 ' + days);
+      await s.course(P(day(12))); assert.equal(Date.parse(s.live().ends_at), Date.parse(day(12) + 'T00:00:00+09:00') + DAY, tag + '날짜를 다시 넣음');
     }
   }
   { // 설정을 동시에 저장해도 서로 지우지 않아요

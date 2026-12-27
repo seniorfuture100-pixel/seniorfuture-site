@@ -333,6 +333,9 @@ for (const pg of [false, true]) {
     const plan = { free: true }, vf = fakeVimeo('http://x', plan), s = mk({ pg, imweb: true, env: { ALLOW_ORIGINS: 'https://example.org', VIMEO_TOKEN: 'dev-vimeo', VIMEO_FETCH: vf } }), own = async (name) => (await (await vf(new Request('http://v/me/videos', { method: 'POST', headers: { authorization: 'bearer dev-vimeo' }, body: JSON.stringify({ name, upload: { approach: 'tus', size: 1 } }) }))).json()).uri.split('/').pop();
     const a = await own('강의용'), b = await own('홍보용'), cron = async () => (await s.call('POST', '/cron/sync', {}, 'dev-cron')).data.locked, is = async (id) => (await s.adm('GET', '/admin/videos/' + id)).data.locked; await s.adm('POST', '/admin/courses/' + C1 + '/lessons', { title: '강의', vimeo: a });
     assert.equal(await cron(), undefined, T('무료면 잠그지 않음')); plan.free = false; assert.equal(await cron(), 1, T('결제 뒤 자동 잠금')); assert.deepEqual([await is(a), await is(b), await cron()], [true, false, 0]);
+    // 유료가 끊긴 동안 비공개(nobody)로 바뀐 영상: 다시 유료가 되면 강의에 쓰는 것만 점검이 되돌려요
+    const hide = (id) => vf(new Request('http://v/videos/' + id, { method: 'PATCH', headers: { authorization: 'bearer dev-vimeo' }, body: JSON.stringify({ privacy: { view: 'nobody', embed: 'whitelist' } }) })), hid = async (id) => (await s.adm('GET', '/admin/videos/' + id)).data.hidden; await hide(a); await hide(b); plan.free = true; await cron(); assert.equal(await hid(a), true); plan.free = false;
+    assert.deepEqual([await cron(), await hid(a), await is(a), await hid(b), await cron()], [1, false, true, true, 0], T('비공개로 바뀐 강의 영상'));
   }
   { // 잠그는 중에 한 번 실패한 영상은 다음 점검이 허용 도메인을 다시 넣어요(안 그러면 산 사람도 못 봐요). 하나가 실패해도 나머지는 잠그고, 허용 도메인이 없으면 잠그지 않아요
     const { resync } = await import('../server/vimeo.mjs'), fv = fakeVimeo('http://x'), puts = []; let failOn = null, hang = false;
