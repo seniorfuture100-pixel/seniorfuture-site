@@ -181,7 +181,7 @@ for (const pg of [false, true]) {
   }
 
   { // 강사로 관리 화면: 맡은 강좌·기수만
-    const s = mk({ pg }); await enroll(s, M2, C1, { cohort: '2기' }); await enroll(s, M3, C2); s.db.members.push({ code: TEACH, name: '박강사', email: 't@example.com', phone: null, groups: null, created_at: new Date().toISOString() });
+    const s = mk({ pg }); await s.adm('PATCH', '/admin/courses/' + C1, { opts: { cohorts: ['1기', '2기'] } }); await enroll(s, M2, C1, { cohort: '2기' }); await enroll(s, M3, C2); s.db.members.push({ code: TEACH, name: '박강사', email: 't@example.com', phone: null, groups: null, created_at: new Date().toISOString() });
     const me = await at(s), b = await at(s, M2), d = await at(s, M3), say = async (f, n) => (await f('POST', '/student/lessons/' + L(n) + '/comments', { body: '질문', kind: 'qa' })).data.pop(), q1 = await say(me, 1), q2 = await say(b, 1), q3 = await say(d, 4);
     const staff = (x) => s.adm('PATCH', '/admin/config', { staff: [{ code: TEACH, role: 'instructor', name: '박 선생님', courses: [C1], ...x }] }); await staff();
     let tc = await at(s, TEACH); assert.equal((await tc('GET', '/admin/courses')).status, 401, T('스위치를 켜기 전에는 강사도 못 들어옴')); await s.adm('PATCH', '/admin/config', { rules: { teacherAdmin: true } });
@@ -208,7 +208,7 @@ for (const pg of [false, true]) {
 
   { // 강사: 맡은 강좌의 내용·영상·수강생만. 공개 설정·강좌옵션·새 강좌·노출·카테고리·수강 등록과 취소는 범위 제한을 끈 뒤에만(12/27 채점 A42)
     const vf = fakeVimeo('http://x'), s = mk({ pg, env: { VIMEO_TOKEN: 'dev-vimeo', VIMEO_FETCH: vf } }), conf = (b) => s.adm('PATCH', '/admin/config', b), staff = (x) => conf({ staff: [{ code: TEACH, role: 'instructor', name: '박 선생님', courses: [C1], ...x }, { code: M3, role: 'ta', courses: [] }] });
-    await staff(); await conf({ rules: { teacherAdmin: true }, categories: ['가', '나'], sections: [{ id: 's1', name: '추천', courses: [{ id: C2 }, { id: C1 }] }] }); await s.adm('PATCH', '/admin/courses/' + C2, { categories: ['나'] }); await enroll(s, M2, C2); const e2 = s.db.enrollments.find((e) => e.course_id === C2).id;
+    await staff(); await conf({ rules: { teacherAdmin: true }, categories: ['가', '나'], sections: [{ id: 's1', name: '추천', courses: [{ id: C2 }, { id: C1 }] }] }); await s.adm('PATCH', '/admin/courses/' + C2, { categories: ['나'] }); await s.adm('PATCH', '/admin/courses/' + C1, { opts: { cohorts: ['1기', '2기'] } }); await enroll(s, M2, C2); const e2 = s.db.enrollments.find((e) => e.course_id === C2).id;
     const tc = await at(s, TEACH), all = async () => (await s.adm('GET', '/admin/courses')).data; assert.deepEqual([(await tc('GET', '/student/config')).data.teacherAdmin, (await (await at(s))('GET', '/student/config')).data.teacherAdmin], [true, false], T('강사에게만 관리 화면 링크'));
     // 강좌·강의·과제
     const mine = (await s.adm('POST', '/admin/courses', { title: '강사 강좌' })).data; await staff({ courses: [C1, mine.id] }); assert.deepEqual((await tc('GET', '/admin/courses')).data.map((c) => c.id), [C1, mine.id]);

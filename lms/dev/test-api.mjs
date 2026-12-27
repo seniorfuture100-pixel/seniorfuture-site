@@ -279,7 +279,7 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   const a = (method, path, body) => c(method, path, body, 'dev-admin');
   const login = async () => (await c('POST', '/auth/session', { memberCode: MEMBER })).data.token;
   // 그룹: 강좌 2 에 그룹을 걸면 그 그룹 회원은 들어올 때 자동 등록, 그룹에서 빠지면 해제
-  await a('PATCH', '/admin/courses/' + C2, { groups: ['g1'], cohort: '12기', groupsForce: true });
+  await a('PATCH', '/admin/courses/' + C2, { groups: ['g1'], cohort: '12기', opts: { cohorts: ['12기', '13기'] }, groupsForce: true });
   let tk = await login();
   assert.equal((await c('GET', '/student/courses/' + C2, null, tk)).data.locked, 'group'); // 그룹 밖 회원에게는 제목만
   s.db.members[0].groups = ['g1'];

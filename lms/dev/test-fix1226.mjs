@@ -352,6 +352,71 @@ for (const pg of [false, true]) {
       s.im.orders.N4 = dead('N4', M2, { wtime: at(60), cancelAt: at(10) }); await s.quick(); assert.deepEqual(s.rows(M2), [['N4', 'canceled']], tag + '열흘 전 접수한 취소');
     }
   }
+  // ── 12/27 수강생 관리 점검에서 나온 문제(students) ──
+  {
+    const MOVED = '다른 분이 먼저 바꿨습니다. 새로 고친 뒤 다시 해주세요', day = (n) => new Date(Date.now() + n * DAY).toISOString().slice(0, 10), CO = { cohorts: ['1기', '2기'], periods: [{ cohort: '1기', start: day(-9), end: day(9) }, { cohort: '2기', start: day(-5), end: day(20) }] };
+    const world = () => { const s = mk({ pg, imweb: true }); for (const c of [M2, M3, M4]) s.im.members[c] = { memberCode: c, name: '시험회원', email: c + '@example.com', callnum: '01022223333' }; return { ...s, sync: () => s.call('POST', '/cron/sync', {}, 'dev-cron'), row: (c) => s.db.enrollments.filter((e) => e.member_code === c && e.course_id === C2).pop(), set: (id, b) => s.adm('PATCH', '/admin/enrollments/' + id, b), add: (b) => s.adm('POST', '/admin/enrollments', { course_id: C2, ...b }) }; };
+    const dead = (no, c) => order(no, c, [{ no: 82, st: 'CANCEL_COMPLETE' }], 'REFUND_COMPLETE'), STOP = { status: 'canceled', reason: '관리자 취소' };
+    { // 1 취소 되돌리기: 같은 줄·기수·기간·주문 그대로 → 나중에 환불하면 빠지고, 환불된 뒤에는 되돌리지 못해요
+      const s = world(); await s.adm('PATCH', '/admin/courses/' + C2, { cohort: '2기', opts: CO }); s.im.orders.O1 = order('O1', M2, [82]); await s.sync(); await s.adm('PATCH', '/admin/courses/' + C2, { cohort: '1기' });
+      const was = { ...s.row(M2) }, back = () => s.set(was.id, { restore: true }); assert.equal((await back()).status, 409, tag + '수강 중인 줄'); await s.set(was.id, STOP); assert.equal(s.row(M2).locked, true);
+      s.im.apiFail = 500; assert.equal((await back()).status, 502, tag + '환불 여부를 모르면 되돌리지 않음'); s.im.apiFail = 0; assert.equal(s.row(M2).status, 'canceled');
+      assert.equal((await back()).status, 200); const e = s.row(M2); assert.deepEqual([e.id, e.status, e.cohort, Date.parse(e.starts_at), Date.parse(e.ends_at), e.order_no, e.source, e.locked, e.closed, e.reason], [was.id, 'active', '2기', Date.parse(was.starts_at), Date.parse(was.ends_at), 'O1', 'order', false, null, null], tag + '취소 되돌리기');
+      await s.sync(); assert.equal(s.row(M2).status, 'active'); s.im.orders.O1 = dead('O1', M2); await s.sync(); assert.deepEqual([s.row(M2).status, s.row(M2).closed], ['canceled', 'refund'], tag + '되돌린 뒤 환불'); assert.match((await back()).data.error, /환불된 주문/);
+      s.im.orders.O2 = order('O2', M3, [82]); await s.sync(); await s.set(s.row(M3).id, STOP); s.im.orders.O2 = dead('O2', M3); assert.match((await s.set(s.row(M3).id, { restore: true })).data.error, /환불된 주문/, tag + '취소해 둔 사이 환불'); assert.equal(s.row(M3).status, 'canceled');
+    }
+    { // 1 거절한 신청은 대기로, 그룹에서 빠진 수강과 이미 다시 등록한 사람은 까닭을 알려요
+      const s = world(), put = (x) => s.db.enrollments.push({ id: crypto.randomUUID(), course_id: C2, status: 'canceled', starts_at: new Date().toISOString(), ends_at: null, order_no: null, source: 'manual', cohort: null, reason: null, closed: 'removed', locked: null, created_at: new Date().toISOString(), ...x });
+      put({ member_code: M2, source: 'apply', closed: 'rejected' }); put({ member_code: M3, source: 'group', closed: 'group' }); put({ member_code: M4, ends_at: '2026-12-01T00:00:00.000Z' });
+      assert.equal((await s.set(s.row(M2).id, { restore: true })).data.status, 'pending'); assert.match((await s.set(s.row(M3).id, { restore: true })).data.error, /그룹/); assert.equal((await s.set(s.row(M4).id, { restore: true })).data.status, 'expired', tag + '기간이 지난 수강');
+      const old = s.row(M3).id; await s.add({ member_code: M3 }); s.db.enrollments.find((e) => e.id === old).closed = 'removed'; assert.equal((await s.set(old, { restore: true })).status, 409, tag + '이미 다시 등록함');
+    }
+    { // 1 취소한 결제자를 손으로 다시 등록해도 주문이 이어져 환불하면 빠져요. 이미 환불된 주문은 잇지 않아요(관리자가 따로 준 수강)
+      const s = world(); for (const [no, c] of [['P1', M2], ['P2', M3]]) s.im.orders[no] = order(no, c, [82]); await s.sync(); for (const c of [M2, M3]) await s.set(s.row(c).id, STOP);
+      s.im.orders.P2 = dead('P2', M3); assert.deepEqual([(await s.add({ member_code: M2 })).data.order_no, (await s.add({ member_code: M3 })).data.order_no], ['P1', null], tag + '다시 등록'); s.im.orders.P1 = dead('P1', M2); await s.sync(); assert.deepEqual([s.row(M2).status, s.row(M3).status], ['canceled', 'active']);
+    }
+    { // 1 [다시 등록](끝난 수강·취소한 수강)으로 연 결제자도 나중에 환불하면 빠져요. 이미 환불된 주문을 관리자가 일부러 연 것은 남아요
+      const s = world(), open = (c) => s.set(s.row(c).id, { status: 'active', ends_at: null }); for (const [no, c] of [['R1', M2], ['R2', M3], ['R3', M4]]) s.im.orders[no] = order(no, c, [82]); await s.sync();
+      Object.assign(s.row(M2), { status: 'expired', ends_at: '2026-12-01T00:00:00.000Z' }); await s.set(s.row(M3).id, STOP); s.im.orders.R3 = dead('R3', M4); await s.sync(); for (const c of [M2, M3, M4]) assert.equal((await open(c)).data.status, 'active');
+      await s.sync(); assert.deepEqual([M2, M3, M4].map((c) => s.row(c).status), ['active', 'active', 'active']); s.im.orders.R1 = dead('R1', M2); s.im.orders.R2 = dead('R2', M3); await s.sync(); assert.deepEqual([M2, M3, M4].map((c) => s.row(c).status), ['canceled', 'canceled', 'active'], tag + '다시 연 수강의 환불');
+    }
+    { // 2 그사이 다른 사람이 바꾼 설정·기수는 덮지 않아요. 판 값을 안 보내는 옛 요청은 그대로 저장돼요
+      const s = world(), g = (k, name = k) => ({ id: 'lg-' + k.repeat(6), name, members: [] }), save = (b) => s.adm('PATCH', '/admin/config', b), names = async () => (await s.adm('GET', '/admin/config')).data.groups.map((x) => x.name);
+      const v0 = (await s.adm('GET', '/admin/config')).data.ver; assert.equal(v0, ''); const v1 = (await save({ ver: v0, groups: [g('a')] })).data.ver; assert.equal((await s.adm('GET', '/admin/config')).data.ver, v1); assert.equal((await save({ ver: v1, groups: [g('a'), g('b')] })).status, 200);
+      for (const b of [{ groups: [g('a', '고침')] }, { staff: [] }]) { const r = await save({ ver: v1, ...b }); assert.deepEqual([r.status, r.data.error], [409, MOVED], tag + '옛 판'); } assert.equal((await save({ ver: v0, groups: [] })).status, 409); assert.deepEqual(await names(), ['a', 'b']);
+      assert.equal((await save({ groups: [g('a', '긴'.repeat(100))] })).status, 200); assert.deepEqual(await names(), ['긴'.repeat(100)], tag + '그룹 이름 100자'); assert.equal((await save({ groups: [g('a', '긴'.repeat(101))] })).status, 400);
+      const p = '/admin/courses/' + C2, co = async () => (await s.adm('GET', '/admin/courses')).data.find((c) => c.id === C2), k1 = (await co()).cohortVer, r = await s.adm('PATCH', p, { cohortVer: k1, opts: { cohorts: ['1기', '3기'] } }); assert.equal(r.data.cohortVer, (await co()).cohortVer);
+      const late = await s.adm('PATCH', p, { cohortVer: k1, opts: { cohorts: ['1기', '4기'] } }); assert.deepEqual([late.status, late.data.error], [409, MOVED], tag + '기수 옛 판'); await s.add({ member_code: M2, cohort: '3기' });
+      assert.match((await s.adm('PATCH', p, { opts: { cohorts: ['1기'] } })).data.error, /3기에 수강생 1명/, tag + '수강생이 있는 기수'); assert.deepEqual((await co()).opts.cohorts, ['1기', '3기']); await s.set(s.row(M2).id, STOP); assert.equal((await s.adm('PATCH', p, { opts: { cohorts: ['1기'] } })).status, 200);
+    }
+    { // 3 없는 기수로 등록·이동 거절 · 6 취소된 수강의 기간·기수 거절 · 4·5 기수 없는 강좌도 명단이 나와요
+      const s = world(); await s.add({ member_code: M3 }); assert.deepEqual((await s.adm('GET', '/admin/enrollments?course=' + C2)).data.map((e) => [e.member.code, e.member.name, e.live, e.percent]), [[M3, '시험회원', true, 0]], tag + '강좌 전체 명단');
+      s.row(M3).cohort = '옛 기수'; await s.adm('PATCH', '/admin/courses/' + C2, { opts: CO }); const e = (await s.add({ member_code: M2, cohort: '1기' })).data; assert.deepEqual([(await s.set(e.id, { cohort: '2 기' })).status, (await s.add({ member_code: M4, cohort: '2 기' })).status, s.row(M2).cohort], [400, 400, '1기'], tag + '기수 오타');
+      assert.deepEqual([(await s.set(s.row(M3).id, { cohort: '옛 기수' })).status, (await s.set(s.row(M3).id, { cohort: '' })).status, (await s.set(e.id, { cohort: '2기' })).status], [200, 200, 200]);
+      await s.set(e.id, STOP); const kept = JSON.stringify(s.row(M2)); for (const b of [{ days: 9 }, { ends_at: '2027-12-31' }, { cohort: '1기' }, STOP]) assert.equal((await s.set(e.id, b)).status, 409, tag + '취소된 수강'); assert.equal(JSON.stringify(s.row(M2)), kept); assert.equal((await s.set(e.id, { status: 'active' })).status, 200);
+    }
+    { // 8 아임웹에만 있는 이메일 · 9 없는 회원 코드(아임웹이 답이 없으면 예전처럼) · 10 줄표를 넣은 전화번호
+      const s = world(); assert.equal((await s.add({ email: M2.toUpperCase() + '@example.com' })).data.member_code, M2, tag + '아임웹 이메일'); assert.equal(s.db.members.find((m) => m.code === M2).name, '시험회원'); assert.equal((await s.add({ email: 'nobody@example.com' })).status, 400);
+      const NO = 'm20261227nobody00001'; assert.equal((await s.add({ member_code: NO })).status, 400, tag + '없는 회원'); assert.ok(!s.db.members.some((m) => m.code === NO)); s.im.apiFail = 500; assert.equal((await s.add({ member_code: NO })).status, 200); s.im.apiFail = 0;
+      const n = async (p, q) => { const d = (await s.adm('GET', p + encodeURIComponent(q))).data; return (d.list || d).map((x) => x.code).sort(); }; for (const p of ['/admin/members?q=', '/admin/members/list?q=']) { assert.deepEqual(await n(p, '010-2222-3333'), [M2, M3, M4], tag + '줄표 전화번호'); assert.deepEqual(await n(p, '김 0102'), []); }
+      const [a, k] = [(await s.adm('GET', '/admin/courses')).data.find((c) => c.id === C1).assignments[0].id, await s.login(MEMBER).catch(() => '')]; s.im.members[MEMBER] = { memberCode: MEMBER, name: '김시험', email: 'test@example.com', callnum: '010-7777-8888' }; const t = k || await s.login(); await s.call('POST', '/student/assignments/' + a, { body: '소감' }, t); assert.equal((await s.adm('GET', '/admin/submissions?page=1&q=01077778888')).data.total, 1, tag + '제출물 전화 검색');
+    }
+    { // (가) 손님: 열린 강좌의 무료 강의만. 나머지는 모두 401 이고 답에 영상 번호·자료·다른 강의 소개가 섞이지 않아요
+      const s = mk({ pg }), go = (p, m = 'GET', b) => s.call(m, '/student/' + p, b), L4 = L(4); assert.equal((await go('courses')).status, 401, tag + '무료 강의가 없으면 로그인 안내');
+      await s.adm('PATCH', '/admin/courses/' + C1, { materials: [{ title: '비밀자료', url: 'https://example.com/secret' }], opts: { free_count: 2, mode: 'seq' } }); await s.adm('PATCH', '/admin/lessons/' + L(3), { summary: '유료 소개', vimeo_id: '99999999' });
+      const list = await go('courses'), c = await go('courses/' + C1), l = (await go('lessons/' + L(2))).data; assert.deepEqual([list.data.map((x) => x.id), list.data[0].freeCount, list.data[0].lessonCount, 'lessons' in list.data[0]], [[C1], 2, 3, false], tag + '손님 목록');
+      assert.deepEqual([c.data.guest, c.data.enrolled, c.data.materials, c.data.lessons.map((x) => [x.preview, x.locked])], [true, false, [], [[true, false], [true, false], [false, true]]]); assert.deepEqual([l.vimeoId, l.guest, l.courseId, l.done], ['76979871', true, C1, false], tag + '순차 수강이어도 무료 강의는 열림');
+      const seen = JSON.stringify([list.data, c.data]); for (const x of ['비밀자료', 'secret', '유료 소개', '99999999', '76979871']) assert.ok(!seen.includes(x), tag + '새면 안 되는 값 ' + x);
+      const shut = async (x) => { for (const p of x) assert.equal((await go(p)).status, 401, tag + '손님 ' + p); }; await shut(['lessons/' + L(3), 'lessons/' + L4, 'courses/' + C2, 'courses/' + C3, 'me/courses', 'assignments', 'courses/' + C1 + '/notices', 'courses/' + C1 + '/quiz', 'lessons/' + L(1) + '/comments', 'lessons/' + crypto.randomUUID(), 'product/103']);
+      assert.equal((await go('progress', 'POST', { lessonId: L(1), position: 9, watched: 9 })).status, 401); assert.equal((await s.call('GET', '/student/lessons/' + L(1), null, 'bad.token.x')).status, 401, tag + '틀린 토큰은 손님이 아님');
+      for (const b of [{ published: false }, { published: true, open_at: new Date(Date.now() + DAY).toISOString() }, { open_at: null, groups: ['g1'], groupsForce: true }, { groups: [], opts: { deleted: true } }]) { assert.equal((await s.adm('PATCH', '/admin/courses/' + C1, b)).status, 200); await shut(['courses', 'courses/' + C1, 'lessons/' + L(1)]); }
+      await s.adm('PATCH', '/admin/courses/' + C1, { published: true, opts: { deleted: false } }); await s.adm('PATCH', '/admin/courses/' + C1, { published: true }); assert.equal((await go('lessons/' + L(1))).status, 200); await s.adm('PATCH', '/admin/lessons/' + L(1), { published: false }); await shut(['lessons/' + L(1)]);
+    }
+    { // (나) 틀린 회원 코드 1분 20번. 맞는 로그인은 몇 번이든 세지 않고, 막힌 동안에도 왔던 회원과 다른 인터넷은 들어와요
+      const s = world(), ip = pg ? '7.7.7.8' : '7.7.7.7', go = async (c, at = ip) => (await s.call('POST', '/auth/session', { memberCode: c }, null, { headers: { 'cf-connecting-ip': at } })).status; for (let i = 0; i < 40; i++) assert.equal(await go(M2), 200);
+      for (let i = 0; i < 20; i++) assert.equal(await go('m20261227wrong000' + i), 401); assert.deepEqual([await go('m20261227wrong00099'), await go(M2), await go(M3), await go(M3, ip + '1')], [429, 200, 429, 200], tag + '틀린 코드 20번 뒤');
+    }
+  }
   { // 설정을 동시에 저장해도 서로 지우지 않아요
     const s = mk({ pg }); await Promise.all([{ categories: ['가'] }, { productText: '나' }, { rules: { lockTasks: true } }].map((b) => s.adm('PATCH', '/admin/config', b)));
     const c = (await s.adm('GET', '/admin/config')).data; assert.deepEqual([c.categories, c.productText, c.rules.lockTasks], [['가'], '나', true], tag + '동시 저장');

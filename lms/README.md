@@ -57,6 +57,7 @@ node lms/dev/test-ui.mjs <캡처폴더>   # 이어서 test-admin1226 · test-web
 - **그룹 = 자동 수강**: 강좌에 연결한 회원 그룹의 회원은 들어올 때(`/auth/session`) 자동 등록(enrollments.source = group), 그룹에서 빠지면 그 줄만 해제.
 - **수강 신청형**: 강좌 `apply_open` → 손님 [수강 신청] → pending(source = apply) → 관리자 승인. 상품·그룹이 연결된 강좌는 제외.
 - **기수**: courses.cohort(지금 기수)가 새 수강 등록의 enrollments.cohort 로 붙어요.
+- **비로그인 손님**: 토큰 없이 GET 하면 공개 강좌(그룹 전용 제외)의 무료 강의(`free_count`·`preview`)만 볼 수 있고, 나머지는 모두 401.
 - **자료 파일**: 과제 파일과 같은 비공개 버킷의 `materials/강좌ID/` 아래(PDF·사진 10MB). 수강생에게는 누를 때 10분짜리 주소만.
 - **환경설정**: 테마(대표 색·너비·커스텀 CSS)·상품 페이지 수강하기 버튼 → `/student/config`, `/student/product/상품번호`. **수료증 템플릿** 그림은 settings 의 `cert_img` 줄에 따로.
 - 실제 서버에 올릴 때: `schema.sql` 전체 실행 → Edge Function 의 커밋 주소 바꿔 다시 배포.
