@@ -75,7 +75,7 @@ for (const pg of [false, true]) {
       const q1 = (await quick()).data; assert.equal(live(s.db, M4, C2).length, 1, tag + '30초 점검: 새 주문 바로 등록'); assert.match(q1.orders.join(), /Q1: 상품 82: 등록/); assert.equal(s.im.orderReads.length, 3);
       s.im.orders.Q1 = { ...order('Q1', M4, [82], 'REFUND_COMPLETE'), wtime: old, cancelAt: new Date().toISOString() };
       await Promise.all([quick(), quick()]); assert.equal(live(s.db, M4, C2).length, 0, tag + '30초 점검: 오래된 주문의 취소도 바로 중지');
-      s.db.settings.find((x) => x.key === 'order_recheck').value.completedAt = new Date(Date.now() - 3e5).toISOString(); s.im.orderReads = [];
+      s.db.settings.find((x) => x.key === 'order_recheck').value.startedAt = new Date(Date.now() - 3e5).toISOString(); s.im.orderReads = [];
       await quick(); assert.equal(s.im.orderReads.length, 1, tag + '5분이 지나면 전체 점검');
     }
     // 토큰 갱신 실패는 연결 상태에 보여요
@@ -273,6 +273,84 @@ for (const pg of [false, true]) {
     await s.adm('PATCH', '/admin/enrollments/' + row('C').id, { status: 'active' }); assert.match(await cancelByOrder(s.store, 'C'), /손으로 바꾼 수강 1건/);
     await s.adm('PATCH', '/admin/courses/' + C3, { published: true, apply_open: true, approval: true, product_no: 555 }); await s.call('POST', '/student/courses/' + C3 + '/apply', {}, await s.login(M2)); await s.adm('PATCH', '/admin/courses/' + C3, { approval: false });
     await buy('D', 555); assert.deepEqual(s.db.enrollments.filter((e) => e.member_code === M2 && e.course_id === C3).map((e) => [e.order_no, e.source, e.status]), [['D', 'order', 'active']], tag + '신청 대기 중 결제');
+  }
+  // ── 12/27 결제·환불 점검에서 나온 문제(orders-1 ~ 13) ──
+  {
+    const world = (o) => { const s = mk({ pg, imweb: true, ...o }), who = (c) => { s.im.members[c] = s.im.members[c] || { memberCode: c, name: '시험회원', email: c + '@example.com', callnum: '' }; return c; }; [M2, M3, M4].forEach(who);
+      const chk = () => s.db.settings.find((x) => x.key === 'order_recheck').value, rows = (c) => s.db.enrollments.filter((e) => e.member_code === c && e.course_id === C2).map((e) => [e.order_no, e.status]).sort();
+      return { ...s, who, chk, rows, full: async () => (await s.call('POST', '/cron/sync', {}, 'dev-cron')).data, quick: async () => (await s.call('POST', '/cron/sync', { quick: true }, 'dev-cron')).data, watch: async (t) => (await s.call('GET', '/student/lessons/' + L(4), null, t)).status, unset: async () => (await s.adm('GET', '/admin/unset-orders')).data }; };
+    const at = (d) => new Date(Date.now() - d * DAY).toISOString(), dead = (no, c, x) => order(no, c, [{ no: 82, st: 'CANCEL_COMPLETE' }], 'REFUND_COMPLETE', { cancelAt: at(0), ...x });
+    { // 1 비회원 주문: 회원에게 잇거나 주문 번호를 적어 손으로 등록하면, 환불할 때 함께 내려가요
+      const s = world(), put = (b) => s.adm('POST', '/admin/unset-orders', { courseId: C2, ...b }), hand = (c, no) => s.adm('POST', '/admin/enrollments', { course_id: C2, member_code: c, order_no: no });
+      for (const no of ['G1', 'G2', 'G3']) s.im.orders[no] = order(no, 'gu20261227guest', [82]);
+      await hand(M3); await hand(M4, 'G3'); await s.quick(); await s.quick();
+      assert.deepEqual((await s.unset()).map((x) => [x.orderNo, x.why, x.memberCode, x.name]).sort(), [['G1', 'guest', '', '주문자이름'], ['G2', 'guest', '', '주문자이름']], tag + '비회원 보류 목록');
+      assert.equal((await put({ orderNo: 'G1' })).status, 400); assert.equal((await put({ orderNo: 'G1', member_code: 'm20261227nobody00001' })).status, 400, tag + '없는 회원');
+      assert.equal((await put({ orderNo: 'G1', member_code: M2 })).status, 200); assert.equal((await put({ orderNo: 'G2', member_code: M3 })).status, 200);
+      assert.deepEqual([s.rows(M2), s.rows(M3), (await s.unset()).length], [[['G1', 'active']], [['G2', 'active']], 0]);
+      for (const no of ['G1', 'G2', 'G3']) s.im.orders[no] = dead(no, 'gu20261227guest'); await s.quick();
+      assert.deepEqual([M2, M3, M4].map(s.rows), [[['G1', 'canceled']], [['G2', 'canceled']], [['G3', 'canceled']]], tag + '손으로 등록한 비회원 주문의 환불');
+      await s.adm('PATCH', '/admin/enrollments/' + s.db.enrollments.find((e) => e.order_no === 'G3').id, { status: 'active' }); await s.quick(); assert.deepEqual(s.rows(M4), [['G3', 'active']], tag + '환불 뒤 관리자가 다시 연 수강은 그대로');
+    }
+    { // 2 아임웹이 답을 안 주면 기다리다 끊고, 이미 수강 중인 사람은 들여보내요
+      const s = world(); s.im.orders.W1 = order('W1', M2, [82]); await s.login(M2);
+      const real = AbortSignal.timeout; let alive; AbortSignal.timeout = () => real.call(AbortSignal, 30);
+      s.im.handler = (u, i) => new Promise((ok, no) => { if (i.signal) i.signal.addEventListener('abort', () => no(i.signal.reason)); });
+      try { assert.equal(await Promise.race([s.login(M2).then(s.watch), new Promise((ok) => { alive = setTimeout(() => ok('답 없음'), 3000); })]), 200, tag + '아임웹 무응답'); } finally { AbortSignal.timeout = real; clearTimeout(alive); }
+    }
+    { // 3 전체 목록의 한 쪽이 429 여도 읽은 만큼 맞추고 빠른 점검을 이어서 해요. 목록에 없다고 수강을 끊지 않고, 점검이 늦은 것은 관리자에게 보여요
+      const s = world(); s.im.orders.P1 = order('P1', M2, [82]); await s.full(); assert.equal((await s.adm('GET', '/admin/dashboard')).data.syncLate, false);
+      const inner = s.im.handler; let asked = 0;
+      s.im.handler = async (u, i) => { const whole = u.pathname === '/orders' && Date.parse(u.searchParams.get('startWtime')) < Date.now() - 30 * DAY; if (!whole) return inner(u, i); if (u.searchParams.get('page') === '2') { asked++; return new Response('{}', { status: 429 }); } return Response.json({ data: { totalPage: 2, list: [order('P9', M4, [555])] } }); };
+      Object.assign(s.chk(), { startedAt: at(1), completedAt: at(1) }); s.im.orders.P2 = order('P2', M3, [82]); const r = await s.quick(), d = (await s.adm('GET', '/admin/dashboard')).data;
+      assert.ok(r.error); assert.equal(asked, 3, tag + '429 는 두 번 더 물어요'); assert.deepEqual([s.rows(M2), s.rows(M3)], [[['P1', 'active']], [['P2', 'active']]], tag + '일부만 읽은 점검'); assert.deepEqual([d.syncLate, !!d.syncError], [true, true]);
+      s.im.handler = inner; await s.full(); const d2 = (await s.adm('GET', '/admin/imweb')).data; assert.deepEqual([d2.syncLate, d2.syncError], [false, '']);
+    }
+    { // 4 주문 하나의 오류가 뒤 주문을 막지 않아요
+      const s = world(), up = s.store.upsert; await s.full(); s.store.upsert = function (t, row, k) { if (t === 'members' && row.code === M2) throw new Error('일부러 낸 오류'); return up.call(this, t, row, k); };
+      s.im.orders.E1 = order('E1', M2, [82]); s.im.orders.E2 = order('E2', M3, [82]); const r = await s.quick(); await s.quick();
+      assert.deepEqual([r.failed, s.rows(M2), s.rows(M3)], [1, [], [['E2', 'active']]], tag + '오류 난 주문 뒤'); assert.equal(s.db.order_events.filter((e) => /처리하지 못함/.test(e.result)).length, 1);
+      s.store.upsert = up; await s.quick(); assert.deepEqual([s.rows(M2), s.chk().held], [[['E1', 'active']], []]);
+    }
+    { // 5 서버 두 대가 같은 순간 토큰을 갱신해도(옛 토큰은 바로 죽음) 산 토큰이 남아요
+      const { handle } = await import('../server/app.mjs'), s = world(); await Promise.all([M2, M3].map((c) => s.login(c))); const inner = s.im.handler; let n = 0, ref = 'r', acc = '없음';
+      s.im.handler = async (u, i) => { await new Promise((ok) => setTimeout(ok, 5)); if (u.pathname === '/oauth2/token') { if (new URLSearchParams(i.body).get('refreshToken') !== ref) return new Response('{}', { status: 400 }); ref = 'r' + ++n; acc = 'a' + n; return Response.json({ data: { accessToken: acc, refreshToken: ref } }); } return i.headers.authorization === 'Bearer ' + acc ? inner(u, i) : new Response('{}', { status: 401 }); };
+      const other = { ...s.store }, go = (store, c) => handle(new Request('http://x/auth/session', { method: 'POST', body: JSON.stringify({ memberCode: c }) }), s.env, store);
+      const r = await Promise.all([go(s.store, M2), go(s.store, M3), go(other, M2), go(other, M3)]), c = s.db.settings.find((x) => x.key === 'imweb').value;
+      assert.deepEqual([r.map((x) => x.status), c.refreshToken, c.error, n], [[200, 200, 200, 200], ref, '', 1], tag + '토큰 동시 갱신');
+    }
+    { // 6 결제 내역이 빈 주문: 총액이 0원이라고 적혀 있을 때만 등록, 아니면 관리자에게
+      const s = world(); s.im.orders.Z1 = order('Z1', M2, [82], null, { totalPrice: 0 }); s.im.orders.Z2 = order('Z2', M3, [82], null, { totalPrice: 1000 }); s.im.orders.Z3 = order('Z3', M4, [82], null); await s.quick();
+      assert.deepEqual([s.rows(M2), s.rows(M3), s.rows(M4), (await s.unset()).map((x) => [x.orderNo, x.why]).sort()], [[['Z1', 'active']], [], [], [['Z2', 'nopay'], ['Z3', 'nopay']]], tag + '빈 결제 내역');
+      assert.equal((await s.adm('POST', '/admin/unset-orders', { orderNo: 'Z2', courseId: C2 })).status, 409, tag + '결제를 확인하지 못한 주문은 등록 못 함'); assert.equal((await s.call('GET', '/student/product/82', null, await s.login(M3))).data.paidHold, '');
+    }
+    { // 7 결제했는데 기수를 몰라 보류된 사람: 빠른 점검에서 바로 알림, 본인에게는 안내 글
+      const s = world({ env: { IMWEB_COHORT_FIELD: 'productInfo.opt' } }); await s.adm('PATCH', '/admin/courses/' + C2, { opts: { cohorts: ['1기'], cohortRules: [{ key: 'A', cohort: '1기' }] } }); await s.full();
+      s.im.orders.O1 = order('O1', M2, [82]); await s.quick(); assert.equal((await s.adm('GET', '/admin/alerts')).data.unset, 1, tag + '빠른 점검의 보류 알림');
+      const t = await s.login(M2), text = '결제를 확인했어요. 기수를 배정하고 있어요', see = async () => [(await s.call('GET', '/student/lessons/' + L(4), null, t)).data.paidHold, (await s.call('GET', '/student/product/82', null, t)).data.paidHold, (await s.call('POST', '/student/sync', {}, t)).data.paidHold, (await s.call('GET', '/student/courses', null, t)).data.find((c) => c.id === C2).paidHold];
+      assert.deepEqual(await see(), [text, text, text, text]); assert.equal((await s.call('GET', '/student/product/82', null, await s.login(M3))).data.paidHold, '', tag + '다른 회원에게는 안 보여요');
+      await s.adm('POST', '/admin/unset-orders', { orderNo: 'O1', courseId: C2, cohort: '1기' }); assert.deepEqual((await see()).slice(1), ['', '', '']);
+    }
+    { // 8 두 번 산 사람을 관리자가 중지하면 다른 결제로 되살아나지 않고 보류돼요 → 관리자가 등록하면 열려요
+      const s = world(); s.im.orders.H1 = order('H1', M2, [82]); await s.quick(); s.im.orders.H2 = order('H2', M2, [82]); await s.quick();
+      await s.adm('PATCH', '/admin/enrollments/' + s.db.enrollments.find((e) => e.order_no === 'H1').id, { status: 'canceled' }); await s.quick(); await s.full();
+      assert.deepEqual([s.rows(M2), (await s.unset()).map((x) => [x.orderNo, x.why])], [[['H1', 'canceled']], [['H2', 'stopped']]], tag + '관리자 중지 유지');
+      assert.equal((await s.adm('POST', '/admin/unset-orders', { orderNo: 'H2', courseId: C2 })).status, 200); assert.deepEqual(s.rows(M2), [['H1', 'canceled'], ['H2', 'active']]);
+    }
+    { // 9 두 번 사고 하나만 환불: 남은 결제(목록에 없는 90일 전 주문)로 그 점검에서 바로 이어져요
+      const s = world(); s.im.orders.D1 = order('D1', M2, [82], 'PAYMENT_COMPLETE', { wtime: at(100) }); const t = await s.login(M2); s.im.orders.D2 = order('D2', M2, [82], 'PAYMENT_COMPLETE', { wtime: at(130) }); await s.login(M2);
+      s.im.orders.D1 = dead('D1', M2, { wtime: at(100) }); await s.quick(); assert.deepEqual([s.rows(M2), await s.watch(t)], [[['D1', 'canceled'], ['D2', 'active']], 200], tag + '남은 결제로 이어짐');
+    }
+    { // 10 강좌의 상품 번호를 바꾼 뒤에도 예전 번호로 산 주문의 부분 취소가 먹어요
+      const s = world(); s.im.orders.U1 = order('U1', M2, [82, 103]); await s.quick(); await s.adm('PATCH', '/admin/courses/' + C2, { product_no: 900 }); await s.adm('PATCH', '/admin/courses/' + C2, { opts: { mode: 'seq' } });
+      s.im.orders.U1 = order('U1', M2, [{ no: 82, st: 'CANCEL_COMPLETE' }, 103], 'PARTIAL_REFUND_COMPLETE'); await s.quick(); assert.deepEqual([s.rows(M2), live(s.db, M2, C1).length], [[['U1', 'canceled']], 1], tag + '번호를 바꾼 강좌의 부분 취소');
+    }
+    { // 11 강좌와 이어지지 않은 상품의 결제 수 · 12 전체 점검은 겹치지 않아요 · 13 열흘 전에 접수한 취소도 빠른 점검에서
+      const s = world(); s.im.orders.N1 = order('N1', M3, [555]); s.im.orders.N2 = order('N2', M4, [555]); s.im.orders.N3 = order('N3', M4, [556], 'PAYMENT_PREPARATION'); s.im.orders.N4 = order('N4', M2, [82], 'PAYMENT_COMPLETE', { wtime: at(60) }); await s.full();
+      const sold = async () => (await s.adm('GET', '/admin/dashboard')).data.unlinked.map((x) => [x.productNo, x.count]); assert.deepEqual(await sold(), [[555, 2]], tag + '연결 안 된 상품'); await s.adm('PATCH', '/admin/courses/' + C3, { product_no: 555 }); assert.deepEqual(await sold(), []);
+      Object.assign(s.chk(), { startedAt: at(1), completedAt: at(1) }); s.im.orderReads = []; await Promise.all([s.quick(), s.quick(), s.quick()]); assert.equal(s.im.orderReads.filter((q) => Date.parse(new URLSearchParams(q).get('startWtime')) < Date.now() - 30 * DAY).length, 1, tag + '전체 점검은 하나만');
+      s.im.orders.N4 = dead('N4', M2, { wtime: at(60), cancelAt: at(10) }); await s.quick(); assert.deepEqual(s.rows(M2), [['N4', 'canceled']], tag + '열흘 전 접수한 취소');
+    }
   }
   { // 설정을 동시에 저장해도 서로 지우지 않아요
     const s = mk({ pg }); await Promise.all([{ categories: ['가'] }, { productText: '나' }, { rules: { lockTasks: true } }].map((b) => s.adm('PATCH', '/admin/config', b)));

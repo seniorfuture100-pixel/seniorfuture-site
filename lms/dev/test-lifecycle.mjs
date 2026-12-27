@@ -68,7 +68,7 @@ current=make('124','PAYMENT_COMPLETE');await cron();assert.equal(await read(),20
 missing=true;assert.equal((await hook()).status,503);assert.equal(await read(),200);missing=false;
 current=make('124','REFUND_COMPLETE');await cron();assert.equal(await read(),403);
 current=make('125','PAYMENT_COMPLETE');await hook();
-const manual={...st.db.enrollments.find(e=>e.order_no==='125'),source:'manual',id:'manual'};
+const manual={...st.db.enrollments.find(e=>e.order_no==='125'),source:'manual',order_no:null,id:'manual'}; // 주문 번호 없이 손으로 준 수강은 환불과 상관없이 그대로
 st.db.enrollments.push(manual);
 current=make('125','PARTIAL_REFUND_COMPLETE','RETURN_COMPLETE');await hook();
 assert.equal(manual.status,'active');assert.equal(await read(),200);
