@@ -362,6 +362,49 @@ const adm = async (m, p, body) => { const r = await fetch(B + '/api/admin/' + p,
   assert.deepEqual(errs, []);
   await ctx.close();
 }
+{ // 15) 2회 채점에서 모자란 것: 글자색 #17171c·빈 글 15px·답글 고치기 칸·시트 높이·첨부 줄·그룹 전용 안내·과제 버튼 글자·수료증 모서리 (런런 실측)
+  const DARK = 'rgb(23, 23, 28)', me = (await (await fetch(B + '/api/auth/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ memberCode: 'm20261205testmember001' }) })).json()).token;
+  const mine = async (m, p, body) => { const r = await fetch(B + '/api/student/' + p, { method: m, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + me }, body: body && JSON.stringify(body) }), d = await r.json(); assert.equal(r.status, 200, p + ' ' + JSON.stringify(d)); return d; };
+  const mk = async (x) => { const id = (await adm('POST', 'courses/' + C1 + '/assignments', { title: x.title })).id; await adm('PATCH', 'assignments/' + id, { published: true, ...x }); return id; };
+  const pick1 = await mk({ title: '객관식만', opts: { questions: [{ type: 'choice', q: '고르기', options: ['가', '나'], answer: 0, points: 10 }], photos: 0, pass: 10 } }), photo = await mk({ title: '사진 과제', kind: 'photo' }), link = await mk({ title: '링크 과제', kind: 'link', body: '과제 설명' }), survey = await mk({ title: '설문', kind: 'survey', opts: { questions: [{ type: 'choice', q: '좋았나요', options: ['네', '아니요'] }] } });
+  await mine('POST', 'assignments/' + link, { links: ['https://example.com/a'], body: '남긴 말' }); await mine('POST', 'assignments/' + survey, { answers: ['0'] }); await adm('PATCH', 'submissions/' + link + '/m20261205testmember001', { status: 'passed' });
+  await adm('PATCH', 'config', { rules: { lockTasks: true } }); // 런런과 같은 설정: 객관식만 있는 과제는 채점 전까지 고치고, 사진 과제는 낸 뒤 닫혀요
+  await mine('POST', 'assignments/' + pick1, { answers: ['1'] }); await mine('POST', 'assignments/' + photo, { files: [{ file: 'tasks/' + photo + '/m20261205testmember001/a.jpg', name: 'a.jpg', size: 1000 }] });
+  const course = (await adm('GET', 'courses')).find((c) => c.id === C1), les = 'lessons/' + L(1) + '/comments';
+  await adm('PATCH', 'courses/' + C1, { materials: [{ title: '첨부', file: 'materials/' + C1 + '/a.pdf', size: 1000, lesson_id: L(1) }] });
+  await mine('POST', les, { kind: 'comment', body: '원래 댓글' }); const top = (await mine('GET', les)).find((c) => c.body === '원래 댓글'); await mine('POST', les, { kind: 'comment', body: '내 답글', parent: top.id });
+  for (const w of [1440, 390]) {
+    const pc = w === 1440, { ctx, pg, errs } = await fresh(w, 844), snap = (n) => pg.screenshot({ path: path.join(out, 'w2-' + w + '-' + n + '.png'), fullPage: true });
+    const css = (s, p) => pg.locator(s).first().evaluate((e, k) => getComputedStyle(e)[k], p), box = (s) => pg.locator(s).first().evaluate((e) => { const q = e.getBoundingClientRect(); return { x: q.x, y: q.y, w: q.width, h: q.height, b: q.bottom }; }), near = (a, z, t) => assert.ok(Math.abs(a - z) <= 1, w + ' ' + t + ' ' + a + ' ≠ ' + z);
+    await pg.goto(B + '/#/' + (pc ? 'courses/' : 'learn/') + C1 + '/' + L(1)); await pg.waitForSelector('.lms-files a'); await pg.waitForTimeout(300);
+    assert.equal(await css('.lms-intro.is-lesson .lms-h3 button', 'color'), DARK); await pg.locator('[data-panel=comment]:visible').click(); await pg.locator('.lms-reply').waitFor();
+    if (pc) assert.match(await pg.innerText('.lms-files'), /PDFㅣ1KB/);
+    else {
+      assert.match(await pg.innerText('.lms-files a'), /첨부\s*1KB/); assert.doesNotMatch(await pg.innerText('.lms-files a'), /PDF/); assert.equal(await css('.lms-files b', 'color'), 'rgb(27, 29, 31)');
+      near(await pg.evaluate(() => document.querySelector('.lms-video').nextElementSibling.getBoundingClientRect().y - document.querySelector('.lms-video').getBoundingClientRect().bottom), 20, '재생 칸 아래');
+      await snap('learn'); await pg.click('.lms-sheet-open'); await pg.waitForTimeout(400); const n = await pg.locator('.lms-lesson').count(), s = await box('.lms-side'), x = await box('.lms-sheet-close'); near(s.h, 190 + (n - 2) * 56, '시트 높이'); assert.ok(x.w >= 44 && x.h >= 44 && x.y >= s.y, '닫기 44'); await pg.screenshot({ path: path.join(out, 'w2-390-sheet.png') }); await pg.click('.lms-sheet-close');
+    }
+    await pg.locator('.lms-reply [data-act=menu]').click(); assert.equal(await css('.lms-menu:not([hidden]) [data-act=cedit]', 'color'), DARK); assert.equal(await css('.lms-menu .is-bad', 'color'), 'rgb(189, 44, 15)'); await pg.locator('.lms-reply [data-act=cedit]').click();
+    const ed = await box('.lms-reply .lms-composer__in'); near(ed.h, 144, '답글 고치기 높이'); if (pc) near((await box('.lms-post')).w - ed.w, 726 - 636, '댓글 덩이와 답글 고치기 칸의 폭 차이'); await snap('reply-edit');
+    await pg.goto(B + '/#/' + (pc ? 'courses/' : 'learn/') + C1 + '/' + L(3)); await pg.locator('.lms-lesson-title', { hasText: '3강' }).waitFor({ state: 'attached' }); await pg.waitForTimeout(300);
+    for (const k of ['comment', 'qa']) { if (pc || k === 'qa') await pg.locator('[data-panel=' + k + ']:visible').click(); assert.equal(await css('[data-box=' + k + '] .lms-none', 'fontSize'), '15px'); assert.equal(await css('[data-box=' + k + '] .lms-none', 'color'), 'rgb(85, 93, 109)'); }
+    const task = async (id, n) => { await pg.goto(B + '/#/assignments/' + id); await pg.waitForFunction((t) => (document.querySelector('.lms-taskform') || { getAttribute() {} }).getAttribute('data-id') === t, id); await snap('task-' + n); };
+    await task(pick1, 'pick'); assert.equal(await pg.innerText('.lms-tp__go'), '답안 수정하기'); assert.equal(await css('.lms-tp__t', 'color'), DARK);
+    await task(photo, 'photo'); assert.match(await pg.innerText('.lms-tp__box'), /제출 완료\. 채점 결과를 기다려주세요\./); assert.equal(await pg.locator('.lms-tp__go').count(), 0); assert.equal(await css('.lms-tf h2', 'color'), DARK);
+    await task(link, 'link'); assert.deepEqual([await css('.lms-tp__r', 'color'), await css('.lms-tf h2', 'color'), await css('.lms-tf__b', 'color'), await css('.lms-frow b', 'color')], [DARK, DARK, DARK, DARK]);
+    await task(survey, 'survey'); assert.equal(await css('.lms-tp__r', 'color'), DARK);
+    // 수료증: 화면은 SVG, 받는 파일은 캔버스. 둘 다 모서리가 비고(파임) 선은 24 안쪽에서 시작해요
+    await pg.route('**/api/student/certificates', (r) => r.fulfill(J([{ courseId: C1, title: '시험 강좌', doneDay: '2026-12-26', name: '김시험', no: 'X', cert: {} }]))); await pg.goto(B + '/#/certificates'); await pg.waitForSelector('.lms-cert'); assert.equal(await css('.lms-cert .lms-card__title', 'color'), DARK); await snap('certs');
+    await pg.click('[data-act=cert]'); await pg.screenshot({ path: path.join(out, 'w2-' + w + '-cert.png') }); const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('[data-act=certpng]')]), png = fsm.readFileSync(await dl.path()); fsm.writeFileSync(path.join(out, 'w2-' + w + '-cert-file.png'), png);
+    const dots = await pg.evaluate(async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = i.width; c.height = i.height; x.drawImage(i, 0, 0); return [[43, 43], [77, 77], [200, 43], [1190 - 43, 1684 - 43], [1190 - 77, 1684 - 77]].map((p) => x.getImageData(p[0], p[1], 1, 1).data[2] < 200); }, png.toString('base64'));
+    assert.deepEqual(dots, [false, true, true, false, true], '모서리는 비고 파인 선이 그려짐');
+    assert.deepEqual(errs, []); await ctx.close();
+  }
+  // 그룹 전용 강좌: 그룹 밖 회원에게는 재생 칸에 까닭
+  await adm('PATCH', 'courses/' + C2, { groups: ['VIP'], groupsForce: true });
+  for (const w of [1440, 390]) { const { ctx, pg } = await fresh(w, 844); await pg.goto(B + '/#/courses/' + C2 + '/' + L(4)); await pg.waitForSelector('.lms-lock'); await pg.waitForTimeout(400); assert.match(await pg.innerText('.lms-video'), /지정된 회원만 볼 수 있는 강좌입니다/); await pg.screenshot({ path: path.join(out, 'w2-' + w + '-group.png'), fullPage: true }); await ctx.close(); }
+  await adm('PATCH', 'courses/' + C2, { groups: [] }); await adm('PATCH', 'courses/' + C1, { materials: course.materials || [] }); await adm('PATCH', 'config', { rules: { lockTasks: false } }); for (const id of [pick1, photo, link, survey]) await adm('PATCH', 'assignments/' + id, { published: false });
+}
 { // 12) 8개 폭: 옆으로 넘침 0. 누르는 곳은 휴대폰·태블릿(1023 이하) 44px, PC 는 런런 실측 크기(32~40)를 따르되 24px 이상. 390·1440 은 캡처
   const pages = [['my', '#/my', '.lms-mycard'], ['courses', '#/courses', '.lms-card'], ['course', '#/courses/' + C1, '.lms-learn'], ['learn', '#/learn/' + C1 + '/' + L(2), '.lms-video'], ['qna', '#/qna', '.lms-h1'], ['tasks', '#/assignments', '.lms-taskcard'], ['task', '#/assignments/' + TASK, '.lms-taskform'], ['quiz', '#/quiz/' + C1, '.lms-h1, .lms-empty'], ['certs', '#/certificates', '.lms-h1'], ['locked', '#/learn/' + C2 + '/' + L(4), '.lms-locked']];
   const rows = [];

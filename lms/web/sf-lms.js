@@ -533,6 +533,7 @@
     if (!id) { if (!c.enrolled) lock(c); else v.innerHTML = videoMsg('영상이 없습니다'); return; }
     loadComments();
     loadTasks();
+    if (c.locked === 'group') return lock(c); // 그룹 밖 회원에게 서버는 레슨을 404 로 답해요
     get('/student/lessons/' + id, function (st, l) {
       if (st === 403 && (l.seq || l.locked)) return lock(l);
       if (st !== 200) return st === 401 || st === 403 ? fail(st, l) : void (v.innerHTML = videoMsg(st === 404 ? '영상을 재생할 수 없습니다' : '레슨을 불러오지 못했습니다', esc(l.error || '인터넷 연결을 확인하고 다시 시도해 주세요.'), true));
@@ -632,7 +633,7 @@
   function ext(name) { var m = /\.([a-z0-9]{2,5})$/i.exec(name || ''); return m ? m[1].toUpperCase() : ''; }
   function materials(c, lessonId) {
     var h = '', m, i, l = c.materials || [];
-    for (i = 0; i < l.length; i++) if (m = l[i], !(lessonId && m.lessonId && m.lessonId !== lessonId)) h += '<li><a data-c="' + c.id + '" data-t="' + esc(m.title) + '"' + (m.file ? ' data-file="1" href="#"' : ' href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer"') + '><span><b>' + esc(m.title) + '</b><small>' + (m.file ? (m.type ? esc(String(m.type).toUpperCase()) + 'ㅣ' : '') + size(m.size) : '링크') + '</small></span>' + ico(m.file ? 'save' : 'out') + '</a></li>';
+    for (i = 0; i < l.length; i++) if (m = l[i], !(lessonId && m.lessonId && m.lessonId !== lessonId)) h += '<li><a data-c="' + c.id + '" data-t="' + esc(m.title) + '"' + (m.file ? ' data-file="1" href="#"' : ' href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer"') + '><span><b>' + esc(m.title) + '</b><small>' + (m.file ? (m.type ? '<span>' + esc(String(m.type).toUpperCase()) + 'ㅣ</span>' : '') + size(m.size) : '링크') + '</small></span>' + ico(m.file ? 'save' : 'out') + '</a></li>';
     return h ? '<div class="lms-files"><h3>첨부파일</h3><ul>' + h + '</ul></div>' : '';
   }
   // 실제 본 시간 세기: 이어서 재생된 구간(0~2초 차이)만 더해요. 건너뛴 구간은 세지 않아요.
@@ -813,7 +814,7 @@
       var s = a.submission, k = taskState(a), qs = a.questions || [], survey = a.kind === 'survey', edit = a.editable && !(survey && s), info, btn = '', left, right = '', i, note = function (t) { return '<p class="lms-tp__s is-note">' + t + '</p>'; }, inf = function (t, v) { return '<li><span>' + t + '</span><b>' + v + '</b></li>'; };
       task = { a: a, files: [], busy: 0, clear: false };
       info = '<ul class="lms-tp__i">' + inf('유형', taskKind(a)) + inf('채점', survey ? '설문 (점수 없음)' : a.grade === 'pf' || !a.total ? 'P/F' : a.total + '점 만점') + inf('마감일', a.dueAt ? stamp(a.dueAt) : '없음') + '</ul>';
-      if (edit) btn = '<button type="submit" class="lms-btn lms-btn--main lms-tp__go">' + (s ? '수정해서 다시 제출하기' : qs.length || a.kind === 'photo' ? '답안 제출하기' : '제출하기') + '</button>' + (s && k === 'sent' ? note('제출 완료. 채점 전까지는 내용을 고쳐 다시 제출할 수 있습니다.') : '') + (a.dueAt && new Date(a.dueAt) < new Date() ? note('마감일이 지났습니다. 지금 제출하면 지각 제출로 표시됩니다.') : '');
+      if (edit) btn = '<button type="submit" class="lms-btn lms-btn--main lms-tp__go">' + (qs.length || a.kind === 'photo' ? s ? '답안 수정하기' : '답안 제출하기' : s ? '수정해서 다시 제출하기' : '제출하기') + '</button>' + (s && k === 'sent' ? note('제출 완료. 채점 전까지는 내용을 고쳐 다시 제출할 수 있습니다.') : '') + (a.dueAt && new Date(a.dueAt) < new Date() ? note('마감일이 지났습니다. 지금 제출하면 지각 제출로 표시됩니다.') : '');
       else if (k === 'closed') btn = '<p class="lms-tp__box">' + ico('warn') + '마감일이 지나 제출할 수 없습니다.</p>';
       else if (k === 'sent') btn = '<p class="lms-tp__box">' + ico('info') + LOCK_NOTE + '</p>';
       left = '<h2 class="' + (k === 'done' || k === 'answered' ? 'lms-sr' : 'lms-tp__t') + '">' + esc(a.title) + '</h2>' + (k === 'answered' ? '<div><p class="lms-tp__r is-done"><b>응답 완료</b></p><p class="lms-tp__s">제출일 ' + longStamp(s.at) + '</p></div>' :
@@ -968,11 +969,13 @@
     });
   }
   // 수료증 종이(595×842). 카드 미리보기·크게 보기·인쇄가 모두 이것 하나를 줄여서 써요
+  // 템플릿 A 테두리: 네 모서리가 반지름 24 로 안으로 파인 네모(m = 종이 끝에서 선 가운데까지). 화면(SVG)과 PDF·이미지(캔버스)가 같이 써요
+  function scoop(m) { var a = m + 24, r = 595 - m, b = 842 - m, c = 'A24 24 0 0 0 '; return 'M' + m + ' ' + a + c + a + ' ' + m + 'H' + (r - 24) + c + r + ' ' + a + 'V' + (b - 24) + c + (r - 24) + ' ' + b + 'H' + a + c + m + ' ' + (b - 24) + 'Z'; }
   function paper(c) {
     var k = c.cert || {}, d = String(c.doneDay || c.doneAt || ''), t = /^[ABC]$/.test(k.template) ? k.template : 'A', b = k.body || '위 사람은 성실히 이수하였으므로,\n그 성과를 인정하여 이 증서를 수여합니다';
     var img = function (v, cls, alt) { return /^data:image\//.test(v || '') ? '<img class="' + cls + '" src="' + esc(v) + '" alt="' + alt + '">' : ''; };
     d = kst(d) ? day(d).split('.') : ['', '', ''];
-    return '<span class="lms-fit"><span class="lms-paper lms-paper--' + t + '"' + (/^#[0-9a-fA-F]{6}$/.test(k.color || '') ? ' style="--cc:' + k.color + '"' : '') + '>' + img(k.logo, 'lms-paper__logo', '로고') + '<span class="p-t">' + esc(k.title || '수료증') + '</span><span class="p-e">CERTIFICATE OF COMPLETION</span><span class="p-n">' + esc(c.name || '수강생') + '</span><i class="p-l"></i><span class="p-c">' + esc(c.title) + '</span><span class="p-b">' + esc(b) + '</span>' +
+    return '<span class="lms-fit"><span class="lms-paper lms-paper--' + t + '"' + (/^#[0-9a-fA-F]{6}$/.test(k.color || '') ? ' style="--cc:' + k.color + '"' : '') + '>' + (t === 'A' ? '<svg class="lms-paper__edge" viewBox="0 0 595 842" aria-hidden="true"><path stroke-width="3" d="' + scoop(21.5) + '"/><path d="' + scoop(28.5) + '"/></svg>' : '') + img(k.logo, 'lms-paper__logo', '로고') + '<span class="p-t">' + esc(k.title || '수료증') + '</span><span class="p-e">CERTIFICATE OF COMPLETION</span><span class="p-n">' + esc(c.name || '수강생') + '</span><i class="p-l"></i><span class="p-c">' + esc(c.title) + '</span><span class="p-b">' + esc(b) + '</span>' +
       '<span class="p-d">' + d[0] + '년 ' + (+d[1]) + '월 ' + (+d[2]) + '일</span><span class="p-o">발급기관: ' + esc(k.org || '시니어퓨처') + '</span>' + (c.no ? '<span class="p-no">수료증 번호: ' + esc(c.no) + '</span>' : '') + img(k.seal, 'lms-paper__seal', '직인') + '</span></span>';
   }
   function fit() { // 종이를 칸 폭에 맞춰 줄여요
@@ -999,10 +1002,12 @@
     x.fillStyle = '#fff'; x.fillRect(0, 0, 595, 842);
     x.strokeStyle = x.fillStyle = col;
     if (p.className.indexOf('--B') > 0) x.fillRect(0, 0, 595, 16);
-    else { x.lineWidth = p.className.indexOf('--C') > 0 ? 1.5 : 3; x.strokeRect(20, 20, 555, 802); x.lineWidth = 1; x.strokeRect(28, 28, 539, 786); }
+    else if (p.className.indexOf('--A') > 0) { x.lineWidth = 3; x.stroke(new Path2D(scoop(21.5))); x.lineWidth = 1; x.stroke(new Path2D(scoop(28.5))); }
+    else { x.lineWidth = 1.5; x.strokeRect(20, 20, 555, 802); x.lineWidth = 1; x.strokeRect(28, 28, 539, 786); }
     x.textAlign = 'center'; x.textBaseline = 'middle';
     for (i = 0; i < l.length; i++) {
       e = l[i]; s = getComputedStyle(e);
+      if (e.tagName === 'svg') continue; // 테두리는 위에서 그렸어요
       if (e.tagName === 'IMG') { x.drawImage(e, e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight); continue; }
       if (e.tagName === 'I') { x.fillStyle = s.backgroundColor; x.fillRect(e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight); continue; }
       x.font = s.fontWeight + ' ' + s.fontSize + ' ' + s.fontFamily; x.fillStyle = s.color;
