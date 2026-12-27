@@ -274,6 +274,61 @@ update storage.buckets set file_size_limit = 52428800, allowed_mime_types = arra
   'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'] where id = 'lms-tasks';
 
+-- ── 12/27 공지·웨비나·메시지 ──
+-- 강좌 공지. cohort 가 비어 있으면 강좌 전체, 있으면 그 기수 수강생에게만. 지우면 deleted_at 만 적혀요
+create table if not exists notices (
+  id uuid primary key,
+  course_id uuid not null references courses(id),
+  cohort text,
+  title text not null,
+  body text not null,
+  pinned boolean not null default false,
+  author text not null default '',     -- 화면에 보이는 쓴 사람
+  author_code text,                    -- 강사·조교가 쓴 것이면 회원 코드(운영자는 비어 있음)
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+create index if not exists notices_course on notices(course_id);
+alter table notices enable row level security;
+grant all on notices to service_role;
+-- 무료 웨비나. opts = 서브텍스트·분야·장소·안내 페이지·라이브 입장 링크·채팅방(링크·비밀번호)·유튜브·완주 코드
+create table if not exists webinars (
+  id uuid primary key,
+  title text not null,
+  instructor text not null,
+  starts_at timestamptz not null,
+  ends_at timestamptz,
+  entry_minutes int not null default 15, -- 시작 몇 분 전부터 입장
+  capacity int,                          -- 비어 있으면 제한 없음
+  open boolean not null default true,    -- 신청 받기
+  thumb text not null default '',
+  onepaper text not null default '',
+  opts jsonb,
+  created_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+alter table webinars enable row level security;
+grant all on webinars to service_role;
+-- 웨비나 신청자(비회원 포함). 개인정보를 파기하거나 웨비나를 지우면 이름·번호·동의가 비워지고 빈 줄만 남아요
+create table if not exists webinar_applicants (
+  id uuid primary key,
+  webinar_id uuid not null references webinars(id),
+  name text,
+  phone text,                          -- 숫자만
+  agree jsonb,                         -- { age14, privacy, marketing, ad }
+  consent_version text,                -- 동의한 동의문 판(settings 의 webinar_consent)
+  attended boolean,                    -- 비어 있음 = 아직 정하지 않음
+  canceled_at timestamptz,
+  created_at timestamptz not null default now(),
+  applied_at timestamptz not null default now() -- 마지막으로 신청을 누른 때
+);
+-- 같은 번호는 한 웨비나에 한 줄만(동시에 눌러도). 비운 줄(null)은 여러 개여도 돼요
+create unique index if not exists webinar_applicants_one on webinar_applicants(webinar_id, phone);
+alter table webinar_applicants enable row level security;
+grant all on webinar_applicants to service_role;
+-- 메시지 설정과 신청 동의문은 settings 표의 'messaging' · 'webinar_consent' 줄에 있어요(새 표 없음)
+
 -- ── 확인(읽기만 해요). 아래 칸이 모두 true 면 새 서버 코드를 올려도 돼요 ──
 -- 예약 작업(5분 점검)은 따로 확인: cron.job 의 net.http_post 에 timeout_milliseconds := 60000 을 넣어야 주문이 많을 때 중간에 끊기지 않아요
 select
@@ -282,5 +337,6 @@ select
   (select is_nullable = 'YES' from information_schema.columns where table_schema = 'public' and table_name = 'comments' and column_name = 'member_code') as replies_ready,
   (select file_size_limit = 52428800 from storage.buckets where id = 'lms-tasks') as files_ready,
   to_regclass('public.certificates') is not null as certificates_ready,
+  (select count(*) = 3 from pg_class where relnamespace = 'public'::regnamespace and relname in ('notices', 'webinars', 'webinar_applicants') and relrowsecurity) as webinars_ready,
   (select count(*) = 4 from pg_indexes where schemaname = 'public' and indexname in ('enroll_one_live', 'enroll_order_once', 'courses_product_one', 'certificates_no_one')) as indexes_ready,
   exists (select 1 from pg_trigger where tgname = 'enroll_capacity' and not tgisinternal) as capacity_ready;

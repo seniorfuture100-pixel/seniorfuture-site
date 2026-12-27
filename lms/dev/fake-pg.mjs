@@ -25,10 +25,14 @@ export const SCHEMA = {
   assignments: { pk: ['id'], cols: { id: id(), course_id: c('uuid', true, undefined, 'courses.id'), sort: c('int', true, 0), title: c('text', true), body: c('text', true, ''), published: c('bool', true, true), created_at: ts(), kind: c('text', true, 'text'), due_at: c('ts'), opts: c('jsonb'), deleted_at: c('ts') } },
   submissions: { pk: ['assignment_id', 'member_code'], cols: { assignment_id: c('uuid', true, undefined, 'assignments.id'), member_code: c('text', true, undefined, 'members.code'), body: c('text', true, ''), link: c('text', true, ''), status: c('text', true, 'submitted'), feedback: c('text'), created_at: ts(), updated_at: ts(), late: c('bool', true, false), file: c('text'), answers: c('jsonb'), score: c('int'), scores: c('jsonb'), files: c('jsonb') } },
   certificates: { pk: ['member_code', 'course_id'], cols: { member_code: c('text', true, undefined, 'members.code'), course_id: c('uuid', true, undefined, 'courses.id'), no: c('text', true), title: c('text', true, ''), issued_at: c('ts', true), created_at: ts() } },
+  notices: { pk: ['id'], cols: { id: id(), course_id: c('uuid', true, undefined, 'courses.id'), cohort: c('text'), title: c('text', true), body: c('text', true), pinned: c('bool', true, false), author: c('text', true, ''), author_code: c('text'), created_at: ts(), updated_at: ts(), deleted_at: c('ts') } },
+  webinars: { pk: ['id'], cols: { id: id(), title: c('text', true), instructor: c('text', true), starts_at: c('ts', true), ends_at: c('ts'), entry_minutes: c('int', true, 15), capacity: c('int'), open: c('bool', true, true), thumb: c('text', true, ''), onepaper: c('text', true, ''), opts: c('jsonb'), created_at: ts(), deleted_at: c('ts') } },
+  webinar_applicants: { pk: ['id'], cols: { id: id(), webinar_id: c('uuid', true, undefined, 'webinars.id'), name: c('text'), phone: c('text'), agree: c('jsonb'), consent_version: c('text'), attended: c('bool'), canceled_at: c('ts'), created_at: ts(), applied_at: ts() } },
   settings: { pk: ['key'], cols: { key: c('text', true), value: c('jsonb', true), updated_at: ts() } }
 };
 // schema.sql 의 부분 고유 색인
 const UNIQ = {
+  webinar_applicants: [{ name: 'webinar_applicants_one', keys: ['webinar_id', 'phone'], when: (r) => r.phone !== null }],
   enrollments: [{ name: 'enroll_one_live', keys: ['member_code', 'course_id'], when: (r) => r.status === 'active' || r.status === 'pending' }, { name: 'enroll_order_once', keys: ['order_no', 'course_id'], when: (r) => r.source === 'order' && r.order_no != null }],
   certificates: [{ name: 'certificates_no_one', keys: ['no'], when: (r) => /^CERT-/.test(r.no) }],
   courses: [{ name: 'courses_product_one', keys: ['product_no'], when: (r) => r.product_no != null && !(r.opts && r.opts.deleted) }]

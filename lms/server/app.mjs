@@ -8,7 +8,7 @@ const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const now = () => new Date().toISOString();
 const uid = () => crypto.randomUUID();
-export const VERSION = 'lms-1227g3'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
+export const VERSION = 'lms-1227n1'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
 const MEMBER_RE = /^m[0-9a-zA-Z]{8,40}$/; // 아임웹 회원 코드
 const isId = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 // 글자 하나씩 끝까지 비교(어디서 틀렸는지 시간으로 새지 않게)
@@ -41,9 +41,9 @@ export async function readToken(env, token) {
 class Err extends Error { constructor(status, msg, extra) { super(msg); this.status = status; this.extra = extra; } }
 const bad = (s, m, x) => { throw new Err(s, m, x); };
 
+const allowed = (env) => String(env.ALLOW_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
 function cors(env, req) {
-  const o = req.headers.get('origin') || '';
-  const allow = String(env.ALLOW_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const o = req.headers.get('origin') || '', allow = allowed(env);
   return {
     'access-control-allow-origin': allow.includes(o) ? o : (allow[0] || ''),
     'access-control-allow-headers': 'authorization,content-type',
@@ -439,6 +439,8 @@ const kst = (iso) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString(); // �
 const TEACHER_CAN = [/^GET \/admin\/(me|alerts|dashboard|config|courses|submissions|enrollments|comments|file)$/, /^GET \/admin\/members\/(list|m[0-9a-zA-Z]{8,40})$/, /^GET \/admin\/courses\/[\w-]{36}\/materials\/opens$/, /^PATCH \/admin\/submissions\/[\w-]{36}\/\w+$/, /^PATCH \/admin\/(comments|enrollments)\/[\w-]{36}$/, /^POST \/admin\/comments\/([\w-]{36}\/(replies|image|delete)|read)$/, /^POST \/admin\/enrollments(\/[\w-]{36}\/reset-progress)?$/];
 // 강좌를 통째로 맡은 강사만(기수만 맡은 강사는 다른 기수 수강생에게도 보이는 것을 바꾸지 않아요)
 const TEACHER_COURSE = [/^POST \/admin\/courses(\/[\w-]{36}\/(lessons|assignments|materials\/(upload|rename)))?$/, /^PATCH \/admin\/(courses|lessons|assignments)\/[\w-]{36}$/, /^POST \/admin\/(lessons|assignments)\/[\w-]{36}\/delete$/, /^GET \/admin\/courses\/[\w-]{36}\/cert$/, /^GET \/admin\/videos(\/\d+)?$/, /^POST \/admin\/(videos|categories\/(rename|delete))$/, /^PATCH \/admin\/config$/];
+// 공지: 강사는 기수만 맡았어도 쓸 수 있고, 조교가 관리 화면에서 쓰는 것은 공지뿐이에요
+const NOTICES = [/^(GET|POST) \/admin\/notices$/, /^PATCH \/admin\/notices\/[\w-]{36}$/, /^POST \/admin\/notices\/[\w-]{36}\/delete$/], TA_CAN = [/^GET \/admin\/me$/, ...NOTICES];
 const readKey = (me) => 'comments_read' + (me ? ':' + me.code : '');
 // 강사가 볼 수 있는 줄만 나오고 맡은 줄만 바뀌는 DB. 관리 화면 경로가 모두 이것을 거치므로 경로마다 따로 막지 않아도 범위 밖 자료가 새지 않아요(전체를 봐야 하는 몇 곳만 me.store 를 써요)
 async function teacherStore(store, me) {
@@ -451,15 +453,16 @@ async function teacherStore(store, me) {
   const ok = {
     courses: (x) => courses.has(x.id), lessons: (x) => may(x.course_id), assignments: (x) => may(x.course_id), enrollments: seatRow, members: (x) => people.has(x.code),
     progress: (x) => may(ofLesson(x.lesson_id), x.member_code), comments: (x) => may(ofLesson(x.lesson_id), x.member_code), submissions: (x) => may(ofTask(x.assignment_id), x.member_code),
-    material_opens: (x) => may(x.course_id, x.member_code), quiz_results: (x) => may(x.course_id, x.member_code), certificates: (x) => may(x.course_id, x.member_code)
+    material_opens: (x) => may(x.course_id, x.member_code), quiz_results: (x) => may(x.course_id, x.member_code), certificates: (x) => may(x.course_id, x.member_code),
+    notices: (x) => courses.has(x.course_id) && noticeFor(me, x)
   };
   const no = () => bad(403, '운영자만 할 수 있습니다'), ownCert = (k) => /^cert_img:/.test(k) && !lim && courses.has(k.slice(9)), WHOLE = ['courses', 'lessons', 'assignments', 'material_opens'], list = async (t, where, opt) => (ok[t] ? (await store.list(t, where, opt && { order: opt.order })).filter(ok[t]) : []);
   const get = async (t, where) => (t !== 'settings' ? (await list(t, where))[0] || null : ['config', 'cert_img', readKey(me)].includes(where.key) || ownCert(where.key) ? store.get(t, where) : null);
   return {
     list, get, signUpload: store.signUpload, signDownload: store.signDownload,
-    insert: (t, row) => (t === 'admin_log' || (['comments', 'enrollments'].includes(t) || (['lessons', 'assignments'].includes(t) && !lim)) && ok[t](row) ? store.insert(t, row) : no()),
+    insert: (t, row) => (t === 'admin_log' || (['comments', 'enrollments', 'notices'].includes(t) || (['lessons', 'assignments'].includes(t) && !lim)) && ok[t](row) ? store.insert(t, row) : no()),
     update: async (t, where, patch) => {
-      if (!['comments', 'submissions', 'enrollments', 'progress'].includes(t) && !(WHOLE.includes(t) && !lim)) no();
+      if (!['comments', 'submissions', 'enrollments', 'progress', 'notices'].includes(t) && !(WHOLE.includes(t) && !lim)) no();
       const rows = await store.list(t, where); if (!rows.some(ok[t])) return [];
       if (!rows.every(ok[t]) || (t === 'enrollments' && lim && 'cohort' in patch && !lim.includes(patch.cohort))) no(); // 맡지 않은 기수로 옮기지 못해요
       return store.update(t, where, patch);
@@ -480,13 +483,68 @@ function alertCounts(t, readAt, unset) {
 // 기수를 정하지 못한 결제: 마지막 점검 때 남은 것 중 아직 등록되지 않은 것만
 const unsetRows = (chk, courses, enrolls) => (((chk || {}).value || {}).unset || []).filter((x) => courses.some((c) => c.id === x.courseId && !gone(c)) && !enrolls.some((e) => e.course_id === x.courseId && (e.order_no === x.orderNo || (e.member_code === x.memberCode && (reserved(e) || e.status === 'pending')))));
 
+// ── 공지 · 웨비나 · 메시지(12/27, 런런 기록 기준) ──
+// 맡은 기수가 정해진 운영진(강사·조교)은 그 기수 공지와 강좌 전체 공지만 보고, 쓰는 것은 그 기수에만
+const noticeCohorts = (who) => (who && who.staff && who.staff.role !== 'admin' && !who.staff.all && (who.staff.cohorts || []).length ? who.staff.cohorts : null);
+const noticeFor = (who, x) => { const lim = noticeCohorts(who); return !lim || !x.cohort || lim.includes(x.cohort); };
+const byNotice = (a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || Date.parse(b.created_at) - Date.parse(a.created_at) || (a.id < b.id ? -1 : 1); // 고정 먼저, 그다음 최신순
+
+// 시각: 시간대가 없는 값(datetime-local)은 한국 시각으로 읽어요
+const timeOf = (v) => { if (!v) return null; const s = String(v), t = Date.parse(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(s) ? s + ':00+09:00' : s); return isNaN(t) ? bad(400, '일시를 다시 확인해주세요') : iso(t); };
+const httpsOf = (v) => { const s = String(v == null ? '' : v).trim(); if (s && (s.length > 500 || !/^https:\/\/[^\s"'<>]+$/.test(s))) bad(400, '주소는 https://로 시작해야 합니다(500자까지)'); return s; };
+const WEB_PIC = /^webinars\/[0-9a-f-]{36}\.(jpg|png)$/; // 우리 저장소에 올린 그림 자리(볼 때마다 10분짜리 주소로 바꿔 줘요)
+const picOf = (v) => (WEB_PIC.test(v || '') ? v : httpsOf(v));
+const picUrl = async (store, v) => (WEB_PIC.test(v || '') ? store.signDownload(v).catch(() => '') : v || '');
+const WEB_TEXT = { subtitle: 200, category: 40, place: 100, chat_password: 100, completion_code: 100 }, WEB_URL = ['info_url', 'live_url', 'chat_url', 'youtube_url'];
+// 웨비나 만들기(old 없음)·고치기: 보낸 칸만 바꿔요
+function webinarIn(b, old) {
+  const has = (k) => !old || k in b, need = '강의명·강사명·일시는 꼭 넣어 주세요.', row = {}, o = { ...((old || {}).opts || {}) };
+  if (has('title')) row.title = txt(b.title, 200, need);
+  if (has('instructor')) row.instructor = txt(b.instructor, 100, need);
+  if (has('starts_at')) row.starts_at = timeOf(b.starts_at) || bad(400, need);
+  if (has('ends_at')) row.ends_at = timeOf(b.ends_at);
+  const s = row.starts_at || old.starts_at, e = 'ends_at' in row ? row.ends_at : old.ends_at;
+  if (e && Date.parse(e) <= Date.parse(s)) bad(400, '끝 시각은 시작보다 뒤여야 합니다.');
+  if (has('entry_minutes')) { const n = intOr(b.entry_minutes, 0, 1440, '입장 가능 시간은 0 ~ 1440분 사이로 입력해주세요'); row.entry_minutes = n === null ? 15 : n; }
+  if (has('capacity')) row.capacity = intOr(b.capacity, 1, 100000, '정원은 1명 이상으로 입력해주세요(비우면 제한 없음)');
+  if (has('open')) row.open = b.open !== false;
+  for (const k of ['thumb', 'onepaper']) if (has(k)) row[k] = picOf(b[k]);
+  for (const k of Object.keys(WEB_TEXT)) if (has(k)) o[k] = txt(k === 'place' && b[k] === undefined ? '온라인 라이브' : b[k], WEB_TEXT[k]);
+  for (const k of WEB_URL) if (has(k)) o[k] = httpsOf(b[k]);
+  return { ...row, opts: o };
+}
+const applied = (rows) => rows.filter((a) => a.phone && !a.canceled_at); // 지금 신청한 사람(취소·파기 제외)
+// 상태 셋: ended 종료(시작 시각이 지남) · open 신청 받는 중 · closed 신청 마감(끔 또는 정원이 참)
+const webinarState = (w, n) => (Date.parse(w.starts_at) <= Date.now() ? 'ended' : w.open && !(w.capacity > 0 && n >= w.capacity) ? 'open' : 'closed');
+const webinarRow = ({ opts, deleted_at, ...w }, n) => ({ ...w, ...(opts || {}), applicants: n, state: webinarState(w, n) });
+const BLANK = () => ({ name: null, phone: null, agree: null, consent_version: null, attended: null, canceled_at: now() }); // 개인정보 파기: 이름·번호·동의를 지우고 빈 줄만 남겨요(되돌릴 수 없어요)
+
+// 신청 동의문: settings 의 webinar_consent 한 줄에 판마다 쌓아요(맨 뒤가 지금 쓰는 판). 신청 기록에는 동의한 판 번호가 남아요
+const CONSENTS = [['age14', true, '만 14세 이상'], ['privacy', true, '개인정보 수집·이용'], ['marketing', false, '마케팅 활용'], ['ad', false, '광고성 정보 수신']];
+const consents = async (store) => ((await store.get('settings', { key: 'webinar_consent' })) || { value: {} }).value.versions || [];
+
+// 메시지 관리: 설정 저장·미리보기까지만이에요. 카카오·문자·메일을 보내는 코드는 없어요(연결하기 전까지 아무것도 나가지 않고, 보낸 기록도 만들지 않아요)
+const NOT_SENT = '아직 발송이 연결되지 않아 보내지 않습니다';
+// 런런 화면에서 확인된 항목만. no 는 번호까지 확인된 것만 적었고, 미리보기 글은 카카오 승인을 받지 않은 초안이에요
+const msg = (key, no, group, label, audience, when, body, button, x) => ({ key, no, group, label, audience, when, mode: 'auto', note: '', ...x, preview: { title: label, body, button: button || '' }, approved: false });
+const MESSAGES = [
+  msg('webinar_applied', '', '웨비나', '신청 완료', '신청자', '신청하면 바로', '#{이름}님, 웨비나 신청이 완료되었습니다.\n\n강의명: #{강의명}\n일시: #{일시}', '안내 보기'),
+  msg('webinar_d1', '', '웨비나', 'D-1 안내', '신청자', '시작 하루 전에', '#{이름}님, 신청하신 웨비나가 내일 열립니다.\n\n강의명: #{강의명}\n일시: #{일시}', '안내 보기'),
+  msg('webinar_1h', '', '웨비나', '1시간 전 안내', '신청자', '시작 1시간 전에', '#{이름}님, 신청하신 웨비나가 1시간 뒤에 시작합니다.\n\n강의명: #{강의명}\n일시: #{일시}', '입장하기'),
+  msg('webinar_thanks', '08', '웨비나', '참여 감사', '참석자', '운영자가 [참여 감사 보내기]를 누르면', '#{이름}님, 웨비나에 참여해 주셔서 감사합니다.\n\n강의명: #{강의명}', '안내 보기', { mode: 'manual' }),
+  msg('class_start', '04', '수업', '수업 시작 전', '수강생', '각 회차 2시간 전에', '#{이름}님, 오늘 수업이 2시간 뒤에 시작합니다.\n\n강좌: #{강좌명}\n일시: #{일시}', '강의실 가기'),
+  msg('enroll_end_d5', '', '수강', '수강 종료 5일 전', '수강생', '수강 만료 5일 전에', '#{이름}님, 수강 기간이 5일 남았습니다.\n\n강좌: #{강좌명}\n만료일: #{만료일}', '강의실 가기', { note: '만료일이 있는 수강에만 해당합니다.' }),
+  msg('pay_request', '', '수강', '입금 안내', '주문자', '무통장 입금 · 가상계좌로 주문하면', '#{이름}님, 주문하신 강좌의 입금을 기다리고 있습니다.\n\n상품: #{상품명}\n금액: #{금액}', '', { note: '무통장 입금 · 가상계좌 주문에만 해당합니다.' })
+];
+const MAX_PHONES = 5, PHONE = /^01[016789]\d{7,8}$/, digits = (v) => String(v == null ? '' : v).replace(/\D/g, '');
+
 // me: 강사로 들어왔으면 { code, name, staff, store: 거르지 않은 DB }, 운영자(암호)면 없음
 async function admin(store, env, req, path, body, me) {
   const m = req.method, sp = new URL(req.url).searchParams, by = me ? { name: me.name, role: me.staff.role } : { name: '시니어퓨처', role: 'admin' }, full = me ? me.store : store;
   { const c = me && path.match(/^\/admin\/courses\/([\w-]{36})(\/|$)/); if (c && !(await store.get('courses', { id: c[1] }))) bad(403, '맡은 강좌가 아닙니다'); }
   // 강사에게 주는 설정: 카테고리·맡은 강좌의 노출 자리·수료증 양식만(운영진 연락처·그룹 회원·테마 등은 빼요)
   const teacherCfg = async (c) => { const ids = new Set((await store.list('courses')).map((x) => x.id)); return { categories: c.categories || [], sections: (c.sections || []).map((x) => ({ ...x, courses: x.courses.filter((y) => ids.has(y.id)) })), rules: rulesOf(c), instructorScope: c.instructorScope !== false, staff: [], groups: [], cert: { ...(c.cert || {}), ...(await certImg(store)) }, domains: vimeo.domains(env) }; };
-  if (path === '/admin/me' && m === 'GET') return { ...by, role: me ? 'instructor' : 'owner', scoped: !!me && !me.staff.all, courses: me ? (await store.list('courses')).map((c) => c.id) : null };
+  if (path === '/admin/me' && m === 'GET') return { ...by, role: me ? me.staff.role : 'owner', scoped: !!me && !me.staff.all, courses: me ? (await store.list('courses')).map((c) => c.id) : null };
   if (path === '/admin/alerts' && m === 'GET') {
     const names = ['courses', 'lessons', 'assignments', 'comments', 'submissions', 'enrollments'], rows = await Promise.all(names.map((t) => store.list(t))), t = Object.fromEntries(names.map((k, i) => [k, rows[i]]));
     const [seen, chk] = await Promise.all([store.get('settings', { key: readKey(me) }), store.get('settings', { key: 'order_recheck' })]);
@@ -1033,6 +1091,124 @@ async function admin(store, env, req, path, body, me) {
     if (!imweb.configured(env) || !env.IMWEB_REDIRECT_URI) bad(400, '서버에 아임웹 앱 정보(IMWEB_CLIENT_ID 등)가 아직 없습니다');
     return { url: imweb.authorizeUrl(env, await signToken(env, 'imweb-connect', 0.25)) };
   }
+  // 공지 관리
+  if (/^\/admin\/notices(\/|$)/.test(path)) {
+    const cs = (await store.list('courses')).filter((c) => !gone(c)).sort(bySort), lim = noticeCohorts(me), of = (id) => cs.find((c) => c.id === id);
+    const view = (x) => ({ id: x.id, course_id: x.course_id, course: of(x.course_id).title, cohort: x.cohort || '', title: x.title, body: x.body, pinned: x.pinned, author: x.author, created_at: x.created_at, updated_at: x.updated_at, editable: !lim || lim.includes(x.cohort) });
+    const cohorts = (c) => ((c.opts || {}).cohorts || []).filter((k) => !lim || lim.includes(k));
+    const words = (v, max) => { const s = txt(v, max + 1, '제목과 내용을 넣어 주세요.'); return s.length > max ? bad(400, (max > 200 ? '내용은 ' : '제목은 ') + max + '자까지 쓸 수 있습니다') : s; };
+    const cohortOf = (c, v) => { const k = txt(v, 30); if (k ? !cohorts(c).includes(k) : lim) bad(lim && k ? 403 : 400, lim && k ? '맡은 기수에만 쓸 수 있습니다' : '받는 기수를 골라 주세요.'); return k || null; };
+    if (path === '/admin/notices' && m === 'GET') { // ?course=강좌ID&page=. courses: 쓰기 창의 강좌·기수 고르기(whole = '강좌 전체'로 쓸 수 있음)
+      const p = paged((await store.list('notices', sp.get('course') ? { course_id: sp.get('course') } : {})).filter((x) => !x.deleted_at && of(x.course_id)).sort(byNotice), sp, 20);
+      return { ...p, list: p.list.map(view), courses: cs.map((c) => ({ id: c.id, title: c.title, cohorts: cohorts(c), whole: !lim })) };
+    }
+    if (path === '/admin/notices' && m === 'POST') {
+      if (!body.course_id) bad(400, '강좌를 골라 주세요.');
+      const c = of(body.course_id) || bad(me ? 403 : 404, me ? '맡은 강좌가 아닙니다' : '강좌를 찾지 못했습니다');
+      const x = await store.insert('notices', { id: uid(), course_id: c.id, cohort: cohortOf(c, body.cohort), title: words(body.title, 200), body: words(body.body, 5000), pinned: !!body.pinned, author: by.name, author_code: me ? me.code : null, created_at: now(), updated_at: now(), deleted_at: null });
+      await log(store, 'notice.add', { id: x.id, course: c.id, by: by.name });
+      return view(x);
+    }
+    const k = path.match(/^\/admin\/notices\/([\w-]{36})(\/delete)?$/), old = k && await store.get('notices', { id: k[1] });
+    if (k && (k[2] ? m === 'POST' : m === 'PATCH')) {
+      if (!old || old.deleted_at || !of(old.course_id)) bad(404, '공지를 찾지 못했습니다');
+      if (!view(old).editable) bad(403, '맡은 기수의 공지만 고칠 수 있습니다');
+      if (k[2]) { await store.update('notices', { id: old.id }, { deleted_at: now() }); await log(store, 'notice.delete', { id: old.id, course: old.course_id, by: by.name }); return { ok: true }; }
+      const patch = { updated_at: now() };
+      if ('title' in body) patch.title = words(body.title, 200);
+      if ('body' in body) patch.body = words(body.body, 5000);
+      if ('pinned' in body) patch.pinned = !!body.pinned;
+      if ('cohort' in body && (body.cohort || null) !== old.cohort) patch.cohort = cohortOf(of(old.course_id), body.cohort); // 기수가 강좌에서 빠졌어도 그대로 두면 다른 칸은 고칠 수 있어요
+      return view((await store.update('notices', { id: old.id }, patch))[0]);
+    }
+  }
+  // 웨비나 관리(운영자만)
+  if (/^\/admin\/webinars(\/|$)/.test(path)) {
+    if (path === '/admin/webinars' && m === 'GET') {
+      const [ws, as] = await Promise.all([store.list('webinars'), store.list('webinar_applicants')]), on = applied(as);
+      return ws.filter((w) => !w.deleted_at).sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at)).map((w) => { const n = on.filter((a) => a.webinar_id === w.id).length; return { id: w.id, title: w.title, instructor: w.instructor, starts_at: w.starts_at, ends_at: w.ends_at, capacity: w.capacity, applicants: n, state: webinarState(w, n) }; });
+    }
+    if (path === '/admin/webinars' && m === 'POST') { const w = await store.insert('webinars', { id: uid(), ...webinarIn(body), created_at: now(), deleted_at: null }); await log(store, 'webinar.add', { id: w.id }); return webinarRow(w, 0); }
+    if (path === '/admin/webinars/upload' && m === 'POST') { // 썸네일·원페이퍼 올릴 자리: 돌려준 url 로 PUT 한 뒤 file 을 thumb·onepaper 칸에 넣어 저장해요
+      const ext = { 'image/jpeg': 'jpg', 'image/png': 'png' }[String(body.type)];
+      if (!ext || !(+body.size > 0 && +body.size <= 10485760)) bad(400, 'JPG·PNG 10MB까지 올릴 수 있습니다');
+      const file = 'webinars/' + uid() + '.' + ext; return { file, url: await store.signUpload(file) };
+    }
+    if (path === '/admin/webinars/consent') {
+      const vs = await consents(store), cur = vs[vs.length - 1] || null, view = (l, made) => ({ ...(made === undefined ? {} : { created: made }), current: l[l.length - 1] || null, items: (l[l.length - 1] || { items: CONSENTS.map(([key, required, label]) => ({ key, label, summary: '', detail: '', required })) }).items, versions: l.map((v, i) => ({ id: v.id, from: v.from, to: l[i + 1] ? l[i + 1].from : null, items: v.items })).reverse() });
+      if (m === 'GET') return view(vs);
+      if (m === 'PATCH') {
+        const items = CONSENTS.map(([key, required]) => {
+          const x = (Array.isArray(body.items) ? body.items : []).find((y) => y && y.key === key) || {}, need = '항목 이름과 전문을 모두 넣어 주세요.';
+          if (String(x.label || '').trim().length > 100 || String(x.summary || '').trim().length > 100 || String(x.detail || '').trim().length > 5000) bad(400, '항목 이름·요약은 100자, 전문은 5000자까지 쓸 수 있습니다');
+          return { key, label: txt(x.label, 100, need), summary: txt(x.summary, 100), detail: txt(x.detail, 5000, need), required };
+        });
+        const sig = (l) => JSON.stringify(l.map((x) => [x.key, x.label, x.summary, x.detail])); // DB(jsonb)가 칸 순서를 바꿔 줘도 같은 글은 같게
+        if (cur && sig(cur.items) === sig(items)) return view(vs, false);
+        const next = vs.concat({ id: uid(), from: now(), items });
+        await store.upsert('settings', { key: 'webinar_consent', value: { versions: next }, updated_at: now() }, ['key']);
+        await log(store, 'webinar.consent', { version: next[next.length - 1].id });
+        return view(next, true);
+      }
+    }
+    const k = path.match(/^\/admin\/webinars\/([\w-]{36})(?:\/(delete|thanks|applicants))?(?:\/(csv|[\w-]{36})(?:\/(cancel|purge))?)?$/), w = k && await store.get('webinars', { id: k[1] });
+    if (k && (!w || w.deleted_at)) bad(404, '웨비나를 찾지 못했습니다');
+    const rows = w ? (await store.list('webinar_applicants', { webinar_id: w.id })).filter((a) => a.phone) : [], n = applied(rows).length;
+    const full1 = async (x) => ({ ...webinarRow(x, n), thumb_url: await picUrl(store, x.thumb), onepaper_url: await picUrl(store, x.onepaper) });
+    if (k && !k[2] && !k[3]) {
+      if (m === 'GET') return full1(w);
+      if (m === 'PATCH') { const r = (await store.update('webinars', { id: w.id }, webinarIn(body, w)))[0]; await log(store, 'webinar.edit', { id: w.id }); return full1(r); }
+    }
+    if (k && k[2] === 'thanks' && m === 'POST') bad(409, NOT_SENT, { connected: false });
+    if (k && k[2] === 'delete' && m === 'POST') { // 신청자 기록(이름·번호·동의)도 함께 지워요
+      await store.update('webinar_applicants', { webinar_id: w.id }, BLANK()); await store.update('webinars', { id: w.id }, { deleted_at: now() });
+      await log(store, 'webinar.delete', { id: w.id, applicants: rows.length }); return { ok: true };
+    }
+    if (k && k[2] === 'applicants') {
+      const phones = new Set((await store.list('members')).map((x) => digits(x.phone)).filter(Boolean));
+      const view = (a) => ({ id: a.id, name: a.name, phone: a.phone, member: phones.has(a.phone), agree: a.agree || {}, consent_version: a.consent_version, created_at: a.created_at, applied_at: a.applied_at, canceled_at: a.canceled_at, attended: a.attended });
+      const sorted = rows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || (a.id < b.id ? -1 : 1));
+      if (!k[3] && m === 'GET') { // ?q=이름·휴대폰&page=
+        const q = (sp.get('q') || '').trim(), num = digits(q), on = applied(rows), p = paged(sorted.filter((a) => !q || a.name.includes(q) || (num && a.phone.includes(num))), sp, 20);
+        return { ...p, list: p.list.map(view), summary: { applicants: on.length, members: on.filter((a) => phones.has(a.phone)).length, attended: on.filter((a) => a.attended).length, canceled: rows.length - on.length } };
+      }
+      if (k[3] === 'csv' && !k[4] && m === 'GET') { // 화면의 saveCsv(name, lines) 에 그대로 넣어요. 받은 기록은 남겨요
+        await log(store, 'webinar.csv', { id: w.id, rows: rows.length });
+        const t = (v) => (v ? kst(v).slice(0, 16).replace('T', ' ') : ''), yes = (a, key) => ((a.agree || {})[key] ? '동의' : '');
+        return { name: '웨비나신청자_' + cleanName(w.title) + '.csv', lines: [['이름', '휴대폰', '회원', '신청 일시', '상태', '참석', ...CONSENTS.map((x) => x[2])], ...sorted.map((a) => [a.name, a.phone, phones.has(a.phone) ? '회원' : '비회원', t(a.created_at), a.canceled_at ? '취소' : '신청', a.attended === true ? '참석' : a.attended === false ? '불참' : '', ...CONSENTS.map((x) => yes(a, x[0]))])] };
+      }
+      const a = k[3] && rows.find((x) => x.id === k[3]);
+      if (k[3] && k[3] !== 'csv') {
+        if (!a) bad(404, '신청자를 찾지 못했습니다');
+        const save = async (patch) => (await store.update('webinar_applicants', { id: a.id }, patch))[0];
+        if (!k[4] && m === 'PATCH') return [true, false, null].includes(body.attended) ? view(await save({ attended: body.attended })) : bad(400, '참석 값이 올바르지 않습니다');
+        if (k[4] === 'cancel' && m === 'POST') { const r = await save({ canceled_at: a.canceled_at || now() }); await log(store, 'webinar.cancel', { id: w.id, applicant: a.id }); return view(r); }
+        if (k[4] === 'purge' && m === 'POST') { await save(BLANK()); await log(store, 'webinar.purge', { id: w.id, applicant: a.id }); return { ok: true }; }
+      }
+    }
+  }
+  // 메시지 관리(운영자만): 설정 저장·미리보기·발송 내역 화면까지. 보내는 자리는 모두 409 와 안내만 돌려줘요
+  if (/^\/admin\/messaging(\/|$)/.test(path)) {
+    if (path === '/admin/messaging') {
+      const keys = MESSAGES.map((x) => x.key), cur = { adminPhones: [], requireSmsAgree: true, enabled: [], fallback: [], ...((await store.get('settings', { key: 'messaging' })) || {}).value }, some = (v) => keys.filter((x) => Array.isArray(v) && v.includes(x));
+      const view = (settings) => ({ connected: false, message: NOT_SENT, status: { ready: false, sender: null, kakaoReady: false }, maxPhones: MAX_PHONES, catalog: MESSAGES, settings });
+      if (m === 'GET') return view(cur);
+      if (m === 'PATCH') {
+        if ('adminPhones' in body) {
+          const l = [...new Set((Array.isArray(body.adminPhones) ? body.adminPhones : []).map(digits).filter(Boolean))];
+          if (l.length > MAX_PHONES) bad(400, '테스트 수신 번호는 ' + MAX_PHONES + '개까지 등록할 수 있습니다'); if (l.some((p) => !PHONE.test(p))) bad(400, '휴대폰 번호를 확인해 주세요.');
+          cur.adminPhones = l;
+        }
+        if ('requireSmsAgree' in body) cur.requireSmsAgree = !!body.requireSmsAgree;
+        for (const x of ['enabled', 'fallback']) if (x in body) cur[x] = some(body[x]);
+        await store.upsert('settings', { key: 'messaging', value: cur, updated_at: now() }, ['key']); await log(store, 'messaging.edit', { enabled: cur.enabled });
+        return view(cur);
+      }
+    }
+    if (path === '/admin/messaging/logs' && m === 'GET') return { connected: false, message: NOT_SENT, summary: { days: 7, total: 0, delivered: 0, failed: 0 }, list: [], total: 0, page: 1, pages: 1 };
+    if (path === '/admin/messaging/credit' && m === 'GET') return { connected: false, message: NOT_SENT };
+    if (path === '/admin/messaging/test' && m === 'POST') bad(409, NOT_SENT, { connected: false });
+  }
   // 점검용: 최근 주문을 아임웹에서 받아 '상태 값·상품 번호·우리가 읽은 결과'만 보여 줘요(이름·연락처는 안 내려가요). ?member=회원코드 를 주면 그 회원 것만
   if (path === '/admin/order-check' && m === 'GET') {
     const sp = new URL(req.url).searchParams, q = { page: 1, limit: 50 };
@@ -1056,7 +1232,7 @@ export async function handle(req, env, store) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   try {
     const url = new URL(req.url);
-    const path = url.pathname.replace(/^.*?(?=\/(auth|student|admin|webhooks|cron|oauth|health)(\/|$))/, '');
+    const path = url.pathname.replace(/^.*?(?=\/(auth|student|admin|public|webhooks|cron|oauth|health)(\/|$))/, '');
     // 본문: 크기 상한(관리자 1.5MB — 500KB 로고·직인 두 장이 함께 들어가게, 수강생 256KB, 그 밖 64KB)을 넘으면 거절하고, JSON 객체가 아니면 빈 값으로 다뤄요
     let body = {};
     if (/POST|PATCH/.test(req.method)) {
@@ -1141,16 +1317,43 @@ export async function handle(req, env, store) {
       return out(res);
     }
 
+    // 3-1) 웨비나 신청 카드(로그인 없음): 허용 도메인에서 온 요청만. 입장 링크·채팅방·비밀번호·완주 코드·신청자 수는 내려 주지 않아요
+    const web = path.match(/^\/public\/webinars\/([\w-]{36})(\/apply)?$/);
+    if (web && req.method === (web[2] ? 'POST' : 'GET')) {
+      const from = req.headers.get('origin'); if (from ? !allowed(env).includes(from) : web[2]) bad(403, '이 사이트에서는 신청할 수 없어요'); // 같은 사이트 안의 GET 은 브라우저가 origin 을 안 붙여요
+      if (web[2] ? (ip && over('apply:' + ip, 20, 600000)) || over('apply', 300, 60000) : ip && over('webinar:' + ip, 60, 60000)) bad(429, '잠시 뒤 다시 시도해 주세요.');
+      const w = await store.get('webinars', { id: web[1] }); if (!w || w.deleted_at) bad(404, '웨비나를 찾지 못했어요');
+      const vs = await consents(store), cur = vs[vs.length - 1], n = w.capacity > 0 ? applied(await store.list('webinar_applicants', { webinar_id: w.id })).length : 0, state = webinarState(w, n), o = w.opts || {};
+      if (!web[2]) return out({ id: w.id, title: w.title, subtitle: o.subtitle || '', category: o.category || '', place: o.place || '', instructor: w.instructor, startsAt: w.starts_at, endsAt: w.ends_at, thumb: await picUrl(store, w.thumb), onepaper: await picUrl(store, w.onepaper), infoUrl: o.info_url || '', ready: !!cur, state, isOpen: !!cur && state === 'open', consent: cur ? { version: cur.id, items: cur.items } : null });
+      // 정원·마감은 번호를 보기 전에 확인하고, 이미 신청한 번호에도 새 신청과 똑같이 답해요 — 누가 신청했는지 밖에서 알 수 없게
+      // shortcut: 정원은 넣기 전에 한 번만 세요. 마지막 자리에 여러 명이 같은 순간에 오면 한두 명 넘을 수 있어요 — 꼭 막아야 하면 enroll_capacity 같은 트리거로
+      if (!cur) bad(409, '신청 준비 중입니다. 잠시 뒤 다시 확인해 주세요.');
+      if (state !== 'open') bad(409, '신청이 마감되었습니다.');
+      const name = String(body.name || '').replace(/\s+/g, ' ').trim(), phone = digits(body.phone), agree = body.agree && typeof body.agree === 'object' ? body.agree : {};
+      if (name.length < 2 || name.length > 50) bad(400, '이름을 두 글자 이상 입력해 주세요.');
+      if (!PHONE.test(phone)) bad(400, '휴대전화 번호를 확인해 주세요.');
+      if (body.consentVersion !== cur.id) bad(409, '동의 내용이 바뀌었어요. 화면을 새로 고친 뒤 다시 확인해 주세요.');
+      const miss = cur.items.find((x) => x.required && agree[x.key] !== true); if (miss) bad(400, '필수 항목 「' + miss.label + '」에 동의해 주세요.');
+      const row = { name, agree: Object.fromEntries(cur.items.map((x) => [x.key, agree[x.key] === true])), consent_version: cur.id, applied_at: now() };
+      try { await store.insert('webinar_applicants', { id: uid(), webinar_id: w.id, phone, ...row, attended: null, canceled_at: null, created_at: now() }); } catch (e) {
+        if (!e.dup) throw e; // 이미 신청한 번호: 취소했던 사람만 되살리고, 신청 중이면 남이 이름·동의를 바꾸지 못하게 그대로 둬요
+        const old = await store.get('webinar_applicants', { webinar_id: w.id, phone });
+        if (old) await store.update('webinar_applicants', { id: old.id }, old.canceled_at ? { ...row, canceled_at: null } : { applied_at: row.applied_at });
+      }
+      return out({ ok: true, message: '신청이 완료되었습니다.' });
+    }
+
     // 4) 관리자. 암호를 1분에 10번 넘게 틀린 곳(IP)은 1분 동안 받지 않아요
     if (path.startsWith('/admin/')) {
       if (over('admin:' + ip, 10, 60000, true)) bad(429, '암호를 여러 번 틀렸습니다. 1분 뒤에 다시 시도해주세요');
       if (!env.ADMIN_TOKEN || !same(bearer, env.ADMIN_TOKEN)) {
         // rules.teacherAdmin 을 켜면 강사 회원의 강의실 토큰으로도 들어와요(기본 꺼짐). 회원 코드만으로는 본인인지 알 수 없어서, 본인 확인(LMS_AUTH_MODE)을 켠 서버에서만 열어요(시험 서버 DEV_LOGIN 은 예외)
         const code = await readToken(env, bearer), cfg = code && MEMBER_RE.test(code) ? await config(store) : null, staff = cfg && rulesOf(cfg).teacherAdmin ? staffIn(cfg, code) : null;
-        if (!staff || staff.role !== 'instructor') { if (bearer) over('admin:' + ip, 10, 60000); bad(401, '관리자 로그인이 필요합니다'); }
+        const ta = !!staff && staff.role === 'ta' && (staff.courses || []).length > 0; if (ta) staff.all = false; // 조교: 맡은 강좌의 공지만(모든 강의 열람을 켜도 쓰기는 맡은 강좌에만)
+        if (!staff || (staff.role !== 'instructor' && !ta)) { if (bearer) over('admin:' + ip, 10, 60000); bad(401, '관리자 로그인이 필요합니다'); }
         if (!env.LMS_AUTH_MODE && env.DEV_LOGIN !== '1') bad(403, '강사 로그인은 본인 확인을 켠 뒤에 쓸 수 있습니다');
-        const what = req.method + ' ' + path; if (!TEACHER_CAN.concat(cohortLimit(staff) ? [] : TEACHER_COURSE).some((r) => r.test(what))) bad(403, '운영자만 할 수 있습니다');
-        const me = { code, staff, store, name: staff.name || ((await store.get('members', { code })) || {}).name || '강사' };
+        const what = req.method + ' ' + path; if (!(ta ? TA_CAN : TEACHER_CAN.concat(NOTICES, cohortLimit(staff) ? [] : TEACHER_COURSE)).some((r) => r.test(what))) bad(403, '운영자만 할 수 있습니다');
+        const me = { code, staff, store, name: staff.name || ((await store.get('members', { code })) || {}).name || (ta ? '조교' : '강사') };
         return out(await admin(await teacherStore(store, me), env, req, path, body, me));
       }
       return out(await admin(store, env, req, path, body));
@@ -1195,7 +1398,14 @@ export async function handle(req, env, store) {
       const talkText = (v, qa, was) => { const s = String(v || '').trim(), max = qa ? 2000 : Math.max(100, String(was || '').length); if (!s) bad(400, '내용을 적어 주세요'); if (s.length > max) bad(400, (qa ? '질문은 2000자' : '댓글은 100자') + '까지 적을 수 있어요'); return s; };
       const photoDir = async (lessonId) => 'comments/' + lessonId + '/' + await hmac(env.SESSION_SECRET, 'comment:' + lessonId + ':' + code) + '/'; // 내가 이 강의에 올린 사진 자리(회원 코드가 주소에 드러나지 않게)
       let mm;
-      if (path === '/student/config') return out({ theme: cfg.theme || {}, teach: !!who.staff && who.staff.role !== 'ta', teacherAdmin: !!who.staff && who.staff.role === 'instructor' && rules.teacherAdmin && !!(env.LMS_AUTH_MODE || env.DEV_LOGIN === '1') }); // teacherAdmin: 이 토큰으로 관리 화면에 들어갈 수 있는 강사
+      if (path === '/student/config') return out({ theme: cfg.theme || {}, teach: !!who.staff && who.staff.role !== 'ta', teacherAdmin: !!who.staff && (who.staff.role === 'instructor' || (who.staff.role === 'ta' && (who.staff.courses || []).length > 0)) && rules.teacherAdmin && !!(env.LMS_AUTH_MODE || env.DEV_LOGIN === '1') }); // teacherAdmin: 이 토큰으로 관리 화면에 들어갈 수 있는 강사(조교는 공지 관리만)
+      if ((mm = path.match(/^\/student\/courses\/([0-9a-fA-F-]{36})\/notices$/)) && req.method === 'GET') { // 강좌 공지: 수강 중인 사람과 운영진만. 기수 공지는 그 기수에게만
+        const c = await store.get('courses', { id: mm[1] });
+        if (!c || !vis(c)) bad(404, '강좌를 찾지 못했어요');
+        if (!(await access(c.id))) bad(403, '수강 등록이 필요합니다');
+        const mine = my.filter((e) => e.course_id === c.id && isActive(e)).map((e) => e.cohort), to = (x) => !x.cohort || mine.includes(x.cohort) || (canStaff(who, c.id) && noticeFor(who, x));
+        return out((await store.list('notices', { course_id: c.id })).filter((x) => !x.deleted_at && to(x)).sort(byNotice).map((x) => ({ id: x.id, title: x.title, body: x.body, pinned: x.pinned, author: x.author, cohort: x.cohort || '', at: x.created_at })));
+      }
       // 강의 관리(강사·조교): 관리자 암호 없이 회원 로그인만으로, 맡은 강좌의 과제 확인과 수강생 진도만 봐요. 이메일·전화는 내려 주지 않아요
       // shortcut: 세션은 화면이 보낸 회원 코드를 아임웹 회원 조회로만 확인해요(본인 증명 아님). 강사 회원 코드를 아는 사람은 이 화면을 볼 수 있으니, 아임웹 로그인(OAuth) 확인을 붙이면 그때 바꿔요
       if (path.startsWith('/student/teach')) {

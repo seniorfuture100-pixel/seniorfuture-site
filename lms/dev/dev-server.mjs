@@ -13,7 +13,7 @@ const PORT = +process.env.PORT || 4610; // 4610 을 다른 창이 쓰고 있으�
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const store = memoryStore(seed());
 const vimeoFake = fakeVimeo('http://localhost:' + PORT + '/dev-vimeo'); // 영상 라이브러리 시험용 가짜 Vimeo
-const env = { ...ENV, IMWEB_COHORT_FIELD: 'productInfo.testOption', VIMEO_TOKEN: 'dev-vimeo', VIMEO_API: 'http://localhost:' + PORT + '/dev-vimeo', VIMEO_FETCH: vimeoFake };
+const env = { ...ENV, ALLOW_ORIGINS: 'http://localhost:' + PORT, IMWEB_COHORT_FIELD: 'productInfo.testOption', VIMEO_TOKEN: 'dev-vimeo', VIMEO_API: 'http://localhost:' + PORT + '/dev-vimeo', VIMEO_FETCH: vimeoFake };
 const toRequest = async (req, url) => { const chunks = []; for await (const c of req) chunks.push(c); return new Request(url, { method: req.method, headers: req.headers, body: chunks.length ? Buffer.concat(chunks) : undefined }); };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 // 아임웹 /learn-run 화면 흉내: 로그인 회원 코드가 적힌 스크립트 + 런런 자리(#learnrun-app)

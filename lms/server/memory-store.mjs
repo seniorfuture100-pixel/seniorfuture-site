@@ -6,6 +6,7 @@ const UNIQUE = {
   members: [{ keys: ['code'] }], settings: [{ keys: ['key'] }], progress: [{ keys: ['member_code', 'lesson_id'] }], quiz_results: [{ keys: ['member_code', 'course_id'] }],
   submissions: [{ keys: ['assignment_id', 'member_code'] }], material_opens: [{ keys: ['member_code', 'course_id', 'title'] }], certificates: [{ keys: ['member_code', 'course_id'] }, { keys: ['no'], when: (r) => /^CERT-/.test(r.no) }],
   enrollments: [{ keys: ['member_code', 'course_id'], when: live }, { keys: ['order_no', 'course_id'], when: (r) => r.source === 'order' && r.order_no != null }],
+  webinar_applicants: [{ keys: ['webinar_id', 'phone'], when: (r) => r.phone != null }],
   courses: [{ keys: ['product_no'], when: (r) => r.product_no != null && !(r.opts && r.opts.deleted) }]
 };
 // schema.sql 의 lms_capacity 트리거와 같은 규칙: 주문 등록을 넣는 순간 정원이 찼으면 '승인 대기'로
