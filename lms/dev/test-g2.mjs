@@ -334,6 +334,13 @@ for (const pg of [false, true]) {
     const a = await own('강의용'), b = await own('홍보용'), cron = async () => (await s.call('POST', '/cron/sync', {}, 'dev-cron')).data.locked, is = async (id) => (await s.adm('GET', '/admin/videos/' + id)).data.locked; await s.adm('POST', '/admin/courses/' + C1 + '/lessons', { title: '강의', vimeo: a });
     assert.equal(await cron(), undefined, T('무료면 잠그지 않음')); plan.free = false; assert.equal(await cron(), 1, T('결제 뒤 자동 잠금')); assert.deepEqual([await is(a), await is(b), await cron()], [true, false, 0]);
   }
+  { // 처리 중에 붙인 영상의 길이는 정기 점검이 채우고, 비공개로 바뀐 영상은 관리자에게 알려요
+    const plan = { free: true }, vf = fakeVimeo('http://x', plan), s = mk({ pg, imweb: true, env: { VIMEO_TOKEN: 'dev-vimeo', VIMEO_FETCH: vf } }), send = (m, p, b, h) => vf(new Request('http://v' + p, { method: m, headers: { authorization: 'bearer dev-vimeo', ...h }, body: b }));
+    const j = await (await send('POST', '/me/videos', JSON.stringify({ name: '긴 강의', privacy: { view: 'nobody', embed: 'private' }, upload: { approach: 'tus', size: 1 } }))).json(), id = j.uri.split('/').pop();
+    const L = (await s.adm('POST', '/admin/courses/' + C1 + '/lessons', { title: '처리 중', vimeo: id })).data; assert.equal(L.duration || 0, 0);
+    await vf(new Request(j.upload.upload_link, { method: 'PATCH', headers: { 'Upload-Offset': '0', 'Tus-Resumable': '1.0.0' }, body: 'x' })); await s.call('POST', '/cron/sync', { quick: true }, 'dev-cron'); await s.call('POST', '/cron/sync', {}, 'dev-cron');
+    assert.equal((await s.store.get('lessons', { id: L.id })).duration, 62, T('처리 끝난 길이')); const ac = (await s.adm('GET', '/admin/videos/account')).data; assert.deepEqual([ac.open, ac.hidden.map((x) => x.id)], [[], [id]]);
+  }
   if (pg) console.log('실제형 DB 까지 통과');
 }
 console.log('test-g2 통과');

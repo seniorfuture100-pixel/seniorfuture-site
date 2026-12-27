@@ -782,7 +782,7 @@ async function admin(store, env, req, path, body, me) {
         await log(store, 'video', { id: v.id, name, size, ...(me ? { by: me.name, code: me.code } : {}) });
         return v;
       }
-      if (path === '/admin/videos/account' && m === 'GET') { const [a, vids, used] = await Promise.all([vimeo.account(env), vimeo.list(env), usedIds()]); return { connected: true, ...a, open: vids.filter((x) => used.has(x.id) && !x.locked).map((x) => ({ id: x.id, name: x.name })), domains: vimeo.domains(env) }; }
+      if (path === '/admin/videos/account' && m === 'GET') { const [a, vids, used] = await Promise.all([vimeo.account(env), vimeo.list(env), usedIds()]); return { connected: true, ...a, open: vids.filter((x) => used.has(x.id) && !x.locked && !x.hidden).map((x) => ({ id: x.id, name: x.name })), hidden: vids.filter((x) => used.has(x.id) && x.hidden).map((x) => ({ id: x.id, name: x.name })), domains: vimeo.domains(env) }; }
       if (path === '/admin/videos/domains' && m === 'POST') { const r = await vimeo.resync(env, await usedIds()); await log(store, 'video.domains', { locked: r.locked, blocked: r.blocked }); return r; }
       let vm;
       if ((vm = path.match(/^\/admin\/videos\/(\d+)$/)) && m === 'GET') return me && !(await seeVideo(await uploads()))(vm[1]) ? bad(404, '영상을 찾지 못했습니다') : await vimeo.one(env, vm[1]); // 올린 영상 하나의 처리 상태(강의 추가 창이 처리가 끝날 때까지 물어봐요)
@@ -1493,7 +1493,10 @@ export async function handle(req, env, store) {
       // 전체 점검이 다 끝나지 못했으면 까닭을 적고, 새 결제·환불은 빠른 점검으로 이어서 맞춰요
       if (!quick && res.error) { await recheck(store, (v) => ({ ...v, error: res.error })); const r = await run(true); res.orders = res.orders.concat(r.orders || []); }
       // 유료 Vimeo 면 강의에 쓰는 영상을 저절로 우리 사이트 전용으로 잠가요(결제한 뒤 5분 안에. 무료면 그대로 둬요)
-      if (!quick && vimeo.configured(env)) try { if (!(await vimeo.account(env)).free) res.locked = (await vimeo.resync(env, new Set((await store.list('lessons')).map((l) => l.vimeo_id).filter(Boolean)), true)).locked; } catch (e) { console.error('영상 잠금 실패', e); }      return out(res);
+      if (!quick && vimeo.configured(env)) try { if (!(await vimeo.account(env)).free) res.locked = (await vimeo.resync(env, new Set((await store.list('lessons')).map((l) => l.vimeo_id).filter(Boolean)), true)).locked; } catch (e) { console.error('영상 잠금 실패', e); }
+      // 처리 중에 붙인 영상: 처리가 끝나면 길이·썸네일을 채워요(한 번에 10개까지)
+      if (!quick && vimeo.configured(env)) try { for (const l of (await store.list('lessons')).filter((x) => x.vimeo_id && !x.duration && !x.deleted_at).slice(0, 10)) { const v = await fillVideo(env, { vimeo_id: l.vimeo_id }, l); if (v.duration) { await store.update('lessons', { id: l.id }, v); await settle(store, { ...l, ...v }); } } } catch (e) { console.error('영상 길이 채우기 실패', e); }
+      return out(res);
     }
 
     // 3-1) 웨비나 신청 카드(로그인 없음): 허용 도메인에서 온 요청만. 입장 링크·채팅방·비밀번호·완주 코드·신청자 수는 내려 주지 않아요
