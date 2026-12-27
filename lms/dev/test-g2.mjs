@@ -195,6 +195,17 @@ for (const pg of [false, true]) {
     let id; for (let i = 0; i < 103; i++) id = (await s.adm('POST', '/admin/videos', { name: '영상' + i, size: 100 + i })).data.id;
     const vids = (await s.adm('GET', '/admin/videos')).data.videos; assert.equal(vids.length, 103, T('100개 넘게')); assert.deepEqual([vids.find((x) => x.id === id).size, vids[0].by], [202, '시니어퓨처']);
   }
+  { // 영상 올리기 → 처리 상태 → 강의에 붙이면 길이·그림이 저절로, 강좌 그림이 비면 강의 그림, 미리보기 영상은 수강 중인 사람에게만
+    const vf = fakeVimeo('http://x'), s = mk({ pg, env: { VIMEO_TOKEN: 'dev-vimeo', VIMEO_FETCH: vf } }), me = await at(s), other = await at(s, M2);
+    const up = async (name) => { const v = (await s.adm('POST', '/admin/videos', { name, size: 3 })).data; assert.equal((await s.adm('GET', '/admin/videos/' + v.id)).data.state, 'uploading'); await vf(new Request(v.uploadLink, { method: 'PATCH', headers: { 'upload-offset': '0' }, body: 'abc' })); return v.id; };
+    const a = await up('a.mp4'), b = await up('b.mp4'); assert.equal((await s.adm('GET', '/admin/videos/' + a)).data.state, 'encoding'); await s.adm('GET', '/admin/videos'); assert.equal((await s.adm('GET', '/admin/videos/' + a)).data.state, 'ready', T('처리 끝')); assert.equal((await s.adm('GET', '/admin/videos/123456')).status, 502);
+    const pic = (id) => 'https://i.vimeocdn.com/video/' + id + '_640x360', l = (await s.adm('POST', '/admin/courses/' + C1 + '/lessons', { title: '올린 강의', vimeo: a })).data; assert.deepEqual([l.duration, l.thumb], [62, pic(a)], T('길이·그림 자동'));
+    const swap = (await s.adm('PATCH', '/admin/lessons/' + l.id, { vimeo: b, duration: 0 })).data; assert.deepEqual([swap.duration, swap.thumb], [62, pic(b)], T('영상을 바꾸면 그림도'));
+    await s.adm('PATCH', '/admin/lessons/' + l.id, { thumb: 'https://example.com/my.jpg' }); assert.equal((await s.adm('PATCH', '/admin/lessons/' + l.id, { vimeo: a })).data.thumb, 'https://example.com/my.jpg', T('직접 넣은 그림은 그대로'));
+    await s.adm('PATCH', '/admin/courses/' + C1, { thumb: '' }); const c = (await me('GET', '/student/courses/' + C1)).data, o = (await other('GET', '/student/courses/' + C1)).data;
+    assert.equal(c.thumb, 'https://example.com/my.jpg', T('강좌 그림이 비면 강의 그림')); assert.ok(/^\d{6,}$/.test(c.previewVideo), T('수강생은 미리보기')); assert.equal(o.previewVideo || '', '', T('수강 전에는 영상 번호를 안 줌')); assert.ok(!JSON.stringify(o).includes(a) && !JSON.stringify(c.lessons).includes(a));
+    assert.equal((await s.call('GET', '/admin/videos/' + a)).status, 401);
+  }
   if (pg) console.log('실제형 DB 까지 통과');
 }
 console.log('test-g2 통과');

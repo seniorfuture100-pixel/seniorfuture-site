@@ -23,7 +23,7 @@ assert.equal((await call('GET', '/student/courses', null, token + 'x')).status, 
 // 강좌 목록: 공개 강좌만, 영상 번호는 안 나가요
 const list = (await call('GET', '/student/courses', null, token)).data;
 assert.equal(list.length, 2);
-assert.ok(!JSON.stringify(list).includes('76979871'));
+assert.ok(list.every((c) => !JSON.stringify({ ...c, previewVideo: c.enrolled ? '' : c.previewVideo }).includes('76979871')));
 const mine = (await call('GET', '/student/me/courses', null, token)).data;
 assert.deepEqual(mine.map((c) => c.id), [C1]);
 assert.equal(mine[0].percent, 33);

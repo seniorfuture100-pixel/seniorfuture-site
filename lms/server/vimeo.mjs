@@ -23,16 +23,20 @@ async function call(env, method, path, body) {
 // Vimeo 상태 → 런런과 같은 네 가지 안내
 const STATE = { available: 'ready', uploading: 'uploading', transcode_starting: 'encoding', transcoding: 'encoding', uploading_error: 'failed', transcoding_error: 'failed', quota_exceeded: 'failed', total_cap_exceeded: 'failed' };
 
+const FIELDS = 'fields=uri,name,duration,status,created_time,pictures.base_link';
+const shape = (v) => ({ id: v.uri.split('/').pop(), name: v.name, duration: v.duration || 0, state: STATE[v.status] || 'checking', thumb: (v.pictures && v.pictures.base_link) || '', at: v.created_time });
+
 // 100개가 넘으면 쪽을 이어 읽어요. shortcut: 2,000개(20쪽)까지
 export async function list(env) {
   const all = [];
   for (let page = 1; page <= 20; page++) {
-    const j = await call(env, 'GET', '/me/videos?per_page=100&page=' + page + '&sort=date&direction=desc&fields=uri,name,duration,status,created_time,pictures.base_link'), rows = j.data || [];
+    const j = await call(env, 'GET', '/me/videos?per_page=100&page=' + page + '&sort=date&direction=desc&' + FIELDS), rows = j.data || [];
     all.push(...rows);
     if (!rows.length || all.length >= (j.total || 0)) break;
   }
-  return all.map((v) => ({ id: v.uri.split('/').pop(), name: v.name, duration: v.duration || 0, state: STATE[v.status] || 'checking', thumb: (v.pictures && v.pictures.base_link) || '', at: v.created_time }));
+  return all.map(shape);
 }
+export const one = async (env, id) => shape(await call(env, 'GET', '/videos/' + id + '?' + FIELDS));
 
 export async function allow(env, id) {
   for (const d of domains(env)) await call(env, 'PUT', '/videos/' + id + '/privacy/domains/' + encodeURIComponent(d));

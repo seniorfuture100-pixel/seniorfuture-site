@@ -12,8 +12,8 @@ if (/^\/learn-run\/?$/.test(location.pathname)) try { sessionStorage.setItem('wi
 //  설정이 없으면 아무 일도 안 해요(런런 그대로). 켜면 lms/web/sf-lms.js 가 런런 칸(#learnrun-app)을 숨기고 그 자리에 떠요.
 SFUI.register('ownLms', function () {
   var c = (window.SF_SITE || {}).lms, room = /^\/learn-run\/?$/.test(location.pathname);
-  // (12/6) 상품 화면: 로그인한 회원에게만 불러와, 그 상품의 강좌를 수강 중이면 구매 대신 [수강하기]를 보여 줘요(강의실 관리 › 환경설정에서 끌 수 있어요)
-  var prod = !room && window.MEMBER_HASH && document.body.classList.contains('shop_view') && +(/[?&]idx=(\d+)/.exec(location.search) || [])[1];
+  // (12/6) 상품 화면: 그 상품의 강좌를 수강 중이면 구매 대신 [수강하기], 환경설정에 '구매 전 문구'를 적었으면 모든 방문자에게 그 글자를 보여 줘요(12/27 런런처럼 로그인 전에도)
+  var prod = !room && document.body.classList.contains('shop_view') && +(/[?&]idx=(\d+)/.exec(location.search) || [])[1];
   if (!c || !c.api || !c.ref || !(room || prod) || document.getElementById('sf-lms-js')) return;
   var base = 'https://cdn.jsdelivr.net/gh/seniorfuture100-pixel/seniorfuture-site@' + c.ref + '/lms/web/';
   window.SF_LMS = prod ? { api: c.api, product: prod } : { api: c.api };

@@ -3,7 +3,7 @@
 export function fakeVimeo(uploadBase) {
   const vids = new Map(); let n = 900000000;
   const res = (status, body, headers) => new Response(body == null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
-  const view = (v) => ({ uri: '/videos/' + v.id, name: v.name, duration: v.offset >= v.size ? 62 : 0, created_time: v.created, status: v.status, pictures: { base_link: '' }, privacy: { embed: 'whitelist' } });
+  const view = (v) => ({ uri: '/videos/' + v.id, name: v.name, duration: v.offset >= v.size ? 62 : 0, created_time: v.created, status: v.status, pictures: { base_link: v.offset >= v.size ? 'https://i.vimeocdn.com/video/' + v.id : '' }, privacy: { embed: 'whitelist' } });
   return async function (req) {
     const u = new URL(req.url), p = u.pathname.replace(/^.*?(\/me\/|\/videos\/|\/tus\/)/, '$1'), m = req.method;
     if (!/^\/tus\//.test(p) && req.headers.get('authorization') !== 'bearer dev-vimeo') return res(401, { error: '토큰이 틀렸어요' });

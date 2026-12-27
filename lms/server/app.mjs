@@ -301,7 +301,7 @@ function judge(course, tasks, subs, qr, lessonCount, doneCount) {
 }
 
 // ── 화면에 내려 줄 모양 ────────────────────────────────────
-// 영상 번호(vimeo_id)는 여기서 절대 내려 주지 않아요 — 수강 확인 뒤 /student/lessons/:id 에서만.
+// 영상 번호(vimeo_id)는 강의 줄에 절대 내려 주지 않아요 — 수강 확인 뒤 /student/lessons/:id 와 수강 중인 강좌의 previewVideo(첫 강의)에서만.
 // 운영진(관리자·강사·조교): 설정의 staff 목록에 있는 회원. 관리자는 모든 강좌, 강사·조교는 맡은 강좌를 결제 없이 열람하고 Q&A 에 답해요
 const staffOf = (cfg, code) => (Array.isArray(cfg.staff) ? cfg.staff : []).find((s) => s.code === code) || null;
 // 런런 권한 표(12/6 확인): 조교는 강의 열람만, Q&A 답변·과제 채점·수강생 진도는 강사·관리자만
@@ -337,7 +337,8 @@ async function courseView(store, course, code, who, pre) {
   const recent = must.filter((l) => pmap[l.id] && left(l)).sort((a, b) => (pmap[b.id].updated_at > pmap[a.id].updated_at ? 1 : -1))[0];
   const next = recent || must.find(left) || lessons[0];
   return {
-    id: course.id, title: course.title, category: course.category || '', categories: catsOf(course), summary: course.summary, thumb: course.thumb, productNo: course.product_no,
+    id: course.id, title: course.title, category: course.category || '', categories: catsOf(course), summary: course.summary, thumb: course.thumb || (lessons.find((l) => l.thumb) || {}).thumb || '', productNo: course.product_no, // 강좌 그림이 비어 있으면 강의 영상 그림
+    previewVideo: enroll || staff ? (lessons.find((l) => l.vimeo_id) || {}).vimeo_id || '' : '', // 카드에 마우스를 올리면 소리 없이 보여 줄 영상 — 수강 중인 사람과 운영진에게만
     section: course.section || '', enrolled: !!enroll || staff, staffView: staff && !enroll, endsAt: enroll ? enroll.ends_at : null,
     startsAt: future ? future.starts_at : null, pending, closed, expired: out && !closed && mine.some((e) => e.status === 'expired' || (e.status === 'active' && e.ends_at)),
     apply: canApply(course), capacity: course.capacity || null, full: course.capacity > 0 && all >= course.capacity,
@@ -380,6 +381,16 @@ const txt = (v, max, need) => { const s = typeof v === 'string' || typeof v === 
 const int = (v, min, max, msg) => { const n = v === null || v === '' || typeof v === 'boolean' ? NaN : +v; if (!Number.isInteger(n) || n < min || n > max) bad(400, msg); return n; };
 const intOr = (v, min, max, msg) => (v === null || v === undefined || v === '' ? null : int(v, min, max, msg));
 const ord = (v) => { const n = Math.round(+v); if (!(Math.abs(n) <= 1e6)) bad(400, '순서는 숫자로 넣어 주세요'); return n; };
+// 강의에 영상을 붙일 때 비어 있는 길이·썸네일을 Vimeo 값으로 채워요(런런과 같게). 영상을 바꾸면 예전 영상 그림도 바꿔요. 못 읽으면 그대로 저장해요
+const VCDN = /^https:\/\/i\.vimeocdn\.com\//;
+async function fillVideo(env, row, old) {
+  const id = row.vimeo_id, own = row.thumb !== undefined ? row.thumb : (old || {}).thumb;
+  if (!id || !vimeo.configured(env) || (row.duration && own && !VCDN.test(own))) return row;
+  const v = await vimeo.one(env, id).catch(() => null);
+  if (v && !row.duration && v.duration) row.duration = v.duration;
+  if (v && v.thumb && (!own || VCDN.test(own))) row.thumb = v.thumb + '_640x360';
+  return row;
+}
 const vimeoOf = (v) => { const id = vimeoId(v); if (!id && String(v || '').trim()) bad(400, 'Vimeo 주소나 영상 번호가 아니에요'); return id; };
 const DAYS = '수강 기간은 1일 이상(최대 36500일)으로 넣어 주세요', DUR = '강의 길이는 0 ~ 86400초 사이로 넣어 주세요';
 // 과제 확인(관리자·강사 공용): 통과 / 다시 내기 + 한마디, 또는 점수(합격 기준 이상이면 통과, 아니면 다시 내기)
@@ -581,6 +592,7 @@ async function admin(store, env, req, path, body, me) {
       }
       if (path === '/admin/videos/domains' && m === 'POST') return vimeo.resync(env);
       let vm;
+      if ((vm = path.match(/^\/admin\/videos\/(\d+)$/)) && m === 'GET') return await vimeo.one(env, vm[1]); // 올린 영상 하나의 처리 상태(강의 추가 창이 처리가 끝날 때까지 물어봐요)
       if ((vm = path.match(/^\/admin\/videos\/(\d+)$/)) && m === 'PATCH') { const name = String(body.name || '').trim().slice(0, 128); if (!name) bad(400, '영상 이름을 적어 주세요'); await vimeo.rename(env, vm[1], name); await log(store, 'video.rename', { id: vm[1], name }); return { ok: true }; }
       if ((vm = path.match(/^\/admin\/videos\/(\d+)\/delete$/)) && m === 'POST') { const used = await store.list('lessons', { vimeo_id: vm[1] }); if (used.length) bad(409, '강의에 쓰는 영상이에요(' + used[0].title + '). 강의에서 먼저 빼 주세요'); await vimeo.remove(env, vm[1]); await log(store, 'video.delete', { id: vm[1] }); return { ok: true }; }
     } catch (e) {
@@ -766,7 +778,7 @@ async function admin(store, env, req, path, body, me) {
   if ((mm = path.match(/^\/admin\/courses\/([0-9a-fA-F-]{36})\/lessons$/)) && m === 'POST') {
     if (gone(await store.get('courses', { id: mm[1] }))) bad(404, '강좌가 없어요');
     const sib = await store.list('lessons', { course_id: mm[1] });
-    return store.insert('lessons', { id: uid(), course_id: mm[1], sort: body.sort != null && body.sort !== '' ? ord(body.sort) : nextSort(sib), title: txt(body.title, 200, '강의 이름을 넣어 주세요'), summary: txt(body.summary, 2000), vimeo_id: vimeoOf(body.vimeo), duration: intOr(body.duration, 0, 86400, DUR) || 0, published: body.published !== false, preview: !!body.preview, thumb: thumbOf(body.thumb, 60), created_at: now() });
+    return store.insert('lessons', await fillVideo(env, { id: uid(), course_id: mm[1], sort: body.sort != null && body.sort !== '' ? ord(body.sort) : nextSort(sib), title: txt(body.title, 200, '강의 이름을 넣어 주세요'), summary: txt(body.summary, 2000), vimeo_id: vimeoOf(body.vimeo), duration: intOr(body.duration, 0, 86400, DUR) || 0, published: body.published !== false, preview: !!body.preview, thumb: thumbOf(body.thumb, 60), created_at: now() }));
   }
   if ((mm = path.match(/^\/admin\/lessons\/([0-9a-fA-F-]{36})$/)) && m === 'PATCH') {
     const patch = pick(body, ['title', 'summary', 'sort', 'duration', 'published', 'preview', 'thumb']);
@@ -776,7 +788,7 @@ async function admin(store, env, req, path, body, me) {
     if ('sort' in patch) patch.sort = ord(patch.sort);
     if ('duration' in patch) patch.duration = intOr(patch.duration, 0, 86400, DUR) || 0;
     for (const k of ['published', 'preview']) if (k in patch) patch[k] = !!patch[k];
-    if (body.vimeo !== undefined) patch.vimeo_id = vimeoOf(body.vimeo);
+    if (body.vimeo !== undefined) { patch.vimeo_id = vimeoOf(body.vimeo); const old = await store.get('lessons', { id: mm[1] }); if (old && (old.vimeo_id !== patch.vimeo_id || patch.thumb === '')) await fillVideo(env, patch, old); }
     const saved = (await store.update('lessons', { id: mm[1] }, patch))[0] || bad(404, '강의가 없어요');
     if (patch.duration) await settle(store, saved);
     return saved;
