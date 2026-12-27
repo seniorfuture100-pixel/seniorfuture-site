@@ -45,7 +45,7 @@ for (const pg of [false, true]) {
     assert.equal((await s.call('POST', '/student/sync', {}, t3)).status, 200);
     assert.equal((await s.call('GET', '/student/lessons/' + L(1), null, t3)).status, 200);
     // 비회원이 강좌 상품을 사면 등록은 못 하지만 '보류'로 관리자에게 알려요(두 번 돌아도 기록은 한 줄)
-    s.im.orders.G1 = order('G1', '', [103]);
+    s.im.orders.G1 = order('G1', 'gu20261227guest', [103]);
     const c1 = (await s.call('POST', '/cron/sync', {}, 'dev-cron')).data; await s.call('POST', '/cron/sync', {}, 'dev-cron');
     assert.match(c1.held.join(), /G1: 비회원 주문 — 자동 등록 보류/); assert.ok(c1.linked >= 2); assert.equal(s.db.order_events.filter((e) => /비회원/.test(e.result)).length, 1); delete s.im.orders.G1;
     assert.ok(!s.db.members.some((m) => m.code === M4 || !m.code), tag + '무관한 주문자는 회원 표에 안 쌓여요');
