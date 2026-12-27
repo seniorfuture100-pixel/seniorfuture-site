@@ -186,7 +186,7 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
 #sf-lms-app .lms-total{margin-top:8px;font-size:14px;color:var(--t2)}
 #sf-lms-app .lms-video{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden}
 /* 휴대폰을 가로로 돌려도 영상이 화면 높이를 넘지 않게 */
-#sf-lms-app .lms-video:not(.lms-locked){width:100%;max-width:calc((100vh - 16px)*16/9);max-width:calc((100dvh - 16px)*16/9);justify-self:center}
+#sf-lms-app .lms-video:not(.lms-locked),#sf-lms-app .lms-seen{width:100%;max-width:calc((100vh - 16px)*16/9);max-width:calc((100dvh - 16px)*16/9);justify-self:center}
 #sf-lms-app .lms-video__frame,#sf-lms-app .lms-video__frame iframe{width:100%;height:100%;border:0;background:#000}
 #sf-lms-app .lms-locked+.lms-seen{display:none}
 #sf-lms-app .lms-seen+*,#sf-lms-app .lms-seen+.lms-big+*{margin-top:-13px}
