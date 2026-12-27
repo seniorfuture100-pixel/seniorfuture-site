@@ -568,17 +568,22 @@
   // 끝난 덮개의 [다음 강의]: 열려 있을 때만(순차 수강은 이 강의가 완료로 저장된 뒤 열려요)
   function nextOpen() { var n = cur.c.lessons[lessonAt() + 1], a = $('.lms-video__next'); if (a) a.hidden = !n || n.locked || !(cur.c.enrolled || cur.c.staffView || n.preview); }
   function unfull(p) { try { p.exitFullscreen().then(null, function () {}); } catch (e) {} } // 전체 화면이면 우리 안내가 뒤에 가려져요
+  function wide() { try { screen.orientation.lock('landscape').then(null, function () {}); } catch (e) {} } // 휴대폰을 세워 들어도 전체 화면은 가로로(못 하는 기기는 그대로, 전체 화면을 닫으면 저절로 풀려요)
   function noBig() { var b = $('.lms-big'); if (b) b.parentNode.removeChild(b); }
   var wait = 0; // 재생기 답을 기다리는 시계
   function broken(why) { var f = $('.lms-video__frame'); clearTimeout(wait); state.playing = false; over(''); noBig(); if (f) f.innerHTML = videoMsg('영상을 재생할 수 없습니다', why, true); }
   // 플레이어 만들기: from 초부터 · play 이면 바로 재생
   function mount(from, play) {
     var s0 = seq, id = cur.id, f = $('.lms-video__frame'), here1 = function () { return s0 === seq && state.lesson === id; };
-    clearTimeout(wait);
-    wait = setTimeout(function () { if (here1()) broken('인터넷 연결을 확인하고 다시 시도해 주세요.'); }, 20000); // 재생기가 답이 없을 때
-    f.innerHTML = videoMsg('영상을 불러오는 중입니다');
+    var begin = function () { // 20초 동안 답이 없으면 까닭과 [다시 시도]
+      clearTimeout(wait);
+      wait = setTimeout(function () { if (here1()) broken('인터넷 연결을 확인하고 다시 시도해 주세요.'); }, 20000);
+      f.innerHTML = videoMsg('영상을 불러오는 중입니다');
+    };
+    begin();
     sdk(function () {
       if (!here1() || player) return; // 그새 다른 화면으로 갔어요(플레이어는 항상 하나)
+      begin(); // 20초를 넘겨 온 재생기가 실패 안내에 가려지지 않게
       var p = player = new window.Vimeo.Player(f, { id: cur.vimeo, title: false, byline: false, portrait: false });
       p.getDuration().then(function (d) {
         if (player !== p) return;
@@ -679,9 +684,9 @@
   var sdkTry = 0;
   function sdk(cb) {
     if (window.Vimeo && window.Vimeo.Player) return cb();
-    var s = document.createElement('script');
+    var s = document.createElement('script'), s0 = seq;
     s.src = 'https://player.vimeo.com/api/player.js' + (sdkTry++ ? '?r=' + +new Date() : ''); s.onload = cb; // 같은 주소면 브라우저가 멈춘 요청을 계속 기다려서 '다시 시도'는 다른 주소로
-    s.onerror = function () { var b = $('.lms-video'); if (b) b.innerHTML = videoMsg('영상을 재생할 수 없습니다', '인터넷 연결을 확인하고 다시 시도해 주세요.', true); };
+    s.onerror = function () { var b = $('.lms-video'); if (s0 !== seq || player) return; if (b) b.innerHTML = videoMsg('영상을 재생할 수 없습니다', '인터넷 연결을 확인하고 다시 시도해 주세요.', true); };
     document.head.appendChild(s);
   }
   // 과제·댓글·Q&A: 넓은 화면은 탭(하나만), 휴대폰 레슨 화면은 접는 칸(여러 개). 쓰던 글은 그대로 남아요(다시 불러오지 않아요)
@@ -1392,7 +1397,7 @@
       }
       else if (a === 'replay' && player) { player.setCurrentTime(0); player.play(); }
       else if (a === 'resume' && player) player.play();
-      else if (a === 'big' && player) { f = function () { t.hidden = true; }; try { player.requestFullscreen().then(null, f); } catch (x) { f(); } } // 안 되는 기기에서는 단추를 숨겨요
+      else if (a === 'big' && player) { f = function () { t.hidden = true; }; try { player.requestFullscreen().then(wide, f); } catch (x) { f(); } } // 안 되는 기기에서는 단추를 숨겨요
       else if (a === 'cert') showCert(t, certs[+t.getAttribute('data-i')]);
       else if (a === 'certhave') { for (n = 0; n < certs.length; n++) if (certs[n].courseId === id) certPdf(t, certs[n]); }
       else if (a === 'certpdf') certPdf(t, certs[+t.getAttribute('data-i')]);
@@ -1586,8 +1591,11 @@
   window.addEventListener('resize', fit);
     window.addEventListener('hashchange', route);
     window.addEventListener('pagehide', saveLeaving);
-    window.addEventListener('orientationchange', function () { setTimeout(function () { var v = $('.lms-video'); if (v && state.playing && window.innerWidth > window.innerHeight) v.scrollIntoView({ block: 'center' }); }, 300); }); // 보다가 가로로 돌리면 영상 전체가 보이게(돌아간 크기가 잡힌 뒤)
-    window.addEventListener('online', save); // 끊긴 채 끝까지 봤으면 다시 연결됐을 때 저장해요
+    var seen = true; // 세워 든 화면에 영상이 보이고 있었는지(가로로 돌린 뒤에는 그대로 둬요)
+    window.addEventListener('scroll', function () { var v = $('.lms-video'), r = v && v.getBoundingClientRect(), y = r && (r.top + r.bottom) / 2; if (window.innerWidth < window.innerHeight) seen = !r || (y > 0 && y < window.innerHeight); }, { passive: true });
+    window.addEventListener('orientationchange', function () { setTimeout(function () { var v = $('.lms-video__frame'); if (v && (state.playing || seen) && window.innerWidth > window.innerHeight) v.scrollIntoView({ block: 'center' }); }, 300); }); // 영상을 보다가 가로로 돌리면 영상 전체가 보이게(돌아간 크기가 잡힌 뒤). 멈춰 두고 댓글을 읽던 사람은 옮기지 않아요
+    window.addEventListener('offline', function () { if ($('.lms-video__frame') && !$('.lms-off')) ($('.lms-big') || $('.lms-seen') || $('.lms-video')).insertAdjacentHTML('afterend', '<p class="lms-tip lms-off" role="status">인터넷이 끊겼어요. 다시 연결되면 저장돼요.</p>'); });
+    window.addEventListener('online', function () { var o = $('.lms-off'); if (o) o.parentNode.removeChild(o); save(); }); // 끊긴 채 끝까지 봤으면 다시 연결됐을 때 저장해요
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') saveLeaving();
       else if (bought) { bought = false; if ($('.lms-lock')) route(); }
