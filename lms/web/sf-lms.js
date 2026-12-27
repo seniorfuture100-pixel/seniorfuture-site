@@ -25,6 +25,7 @@
     var p = {
       home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
       play: '<path d="M8 5v14l11-7z"/>', check: '<path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4"/>',
+      event: '<path d="M8 2v2h8V2h2v2h2a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2V2zM5 10v10h14V10zm7 3h5v5h-5z"/>',
       lock: '<path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z"/>',
       list: '<path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/>', down: '<path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2"/>',
       clock: '<path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 2a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm1 2.5v4l3 1.8-1 1.7-4-2.5v-5z"/>', eye: '<path d="M12 5c5 0 8.5 4 10 7-1.5 3-5 7-10 7s-8.5-4-10-7c1.5-3 5-7 10-7zm0 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/>',
@@ -297,9 +298,9 @@
       c.closed === 'rejected' ? chip('승인 거절', 'is-bad') : chip(c.closed ? '수강 종료' : c.expired ? '기간 만료' : c.full ? '정원 마감' : '수강 전');
   }
   var SYNC = '<button type="button" class="lms-btn" data-act="sync">결제했는데 안 보여요 — 다시 확인</button>';
-  // 아직 볼 수 없는 강의 자리(재생 칸)에 놓는 상자: 까닭 → 할 일
+  // 아직 볼 수 없는 강의 자리(재생 칸)에 놓는 상자: 까닭 → 할 일. 그림은 그룹 전용(자물쇠)·개강 전·기간 끝(달력)에만(런런과 같게)
   function lockBox(l) {
-    var t = '수강 등록이 필요합니다', p = '이 강의를 시청하려면 수강 등록이 필요합니다.', b = '';
+    var need = '수강 등록이 필요합니다', t = need, p = '이 강의를 시청하려면 수강 등록이 필요합니다.', b = '';
     if (l.locked === 'group') { t = '지정된 회원만 볼 수 있는 강좌입니다'; p = '이 강좌는 사이트 운영자가 지정한 회원 그룹에게만 공개되어 있어요.<br>수강을 원하시면 사이트 운영자에게 문의해 주세요.'; }
     else if (l.seq) { return '<div class="lms-lock"><p class="lms-lock__t">이전 강의를 완료해야 수강할 수 있습니다</p><p>순차 수강 강좌입니다. 이전 강의를 먼저 완료해주세요.</p></div>'; }
     else if (l.startsAt) { t = day(l.startsAt) + '부터 수강할 수 있습니다'; p = '신청이 끝났어요. ' + opens(l) + '이에요.'; }
@@ -313,7 +314,7 @@
       else if (l.productNo) b = '<a class="lms-btn lms-btn--main lms-btn--lg" data-act="buy" href="/shop_view/?idx=' + (+l.productNo) + '" target="_blank" rel="noopener noreferrer">수강 신청하기</a>';
       else b = '<a class="lms-btn" href="/help">고객센터</a>';
     }
-    return '<div class="lms-lock">' + ico('lock') + '<p class="lms-lock__t">' + t + '</p><p>' + p + '</p>' + (b ? '<div class="lms-lock__b">' + b + '</div>' : '') + '</div>';
+    return '<div class="lms-lock">' + (l.locked === 'group' ? ico('lock') : t === need ? '' : ico('event')) + '<p class="lms-lock__t">' + t + '</p><p>' + p + '</p>' + (b ? '<div class="lms-lock__b">' + b + '</div>' : '') + '</div>';
   }
   // 수료까지 남은 것: 시험·과제 조건이 있는 강좌에만 보여요(조건이 진도뿐이면 런런처럼 아무 글도 없어요)
   function finishBox(c) {
@@ -528,7 +529,7 @@
   }
   function videoMsg(t, p, again) { return '<div class="lms-video__msg"><p>' + t + '</p>' + (p ? '<p>' + p + '</p>' : '') + (again ? '<button type="button" class="lms-btn" data-act="reload">다시 시도</button>' : '') + '</div>'; }
   function openLesson() {
-    var id = cur.id, c = cur.c, v = $('.lms-video'), lock = function (l) { v.className = 'lms-video lms-locked' + (l.seq ? ' is-seq' : ''); v.innerHTML = lockBox(l); if ($('[data-act=buy]', v)) ($('.lms-seen') || v).insertAdjacentHTML('afterend', SYNC); };
+    var id = cur.id, c = cur.c, v = $('.lms-video'), lock = function (l) { v.className = 'lms-video lms-locked'; v.innerHTML = lockBox(l); if ($('[data-act=buy]', v)) ($('.lms-seen') || v).insertAdjacentHTML('afterend', SYNC); };
     posts = {};
     paintTabs();
     loadNotices();

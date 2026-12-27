@@ -31,7 +31,8 @@ for (const [w, h, tag] of [[1440, 900, 'PC'], [390, 844, '휴대폰']]) {
   add('강좌 카드 제목', '16px', await css('.lms-card .lms-card__title', 'fontSize'));
   add('강좌 카드 모서리', '12px', await css('.lms-card', 'borderRadius'));
   await open('#/courses/' + C2, '.lms-lock');
-  add('잠김 상자 버튼 높이', 48, await box('.lms-lock .lms-btn--main'));
+  add('잠김 상자 버튼 높이', 48, await box('.lms-lock .lms-btn--main')); add('잠김 상자 제목', '18px 700 28.8px', [await css('.lms-lock__t', 'fontSize'), await css('.lms-lock__t', 'fontWeight'), await css('.lms-lock__t', 'lineHeight')].join(' '));
+  add('잠김 상자 설명', '15px 24px', [await css('.lms-lock', 'fontSize'), await css('.lms-lock', 'lineHeight')].join(' ')); add('잠김 상자 바탕·여백', 'rgb(242,243,246) 32px', [await css('.lms-locked', 'backgroundColor'), await css('.lms-lock', 'padding')].join(' ')); add('잠김 상자 비율(16:9 그대로)', '1.78', (await box('.lms-locked', 'width') / await box('.lms-locked')).toFixed(2));
   if (pc) { add('강좌 상세 머리글 높이', 141, await box('.lms-pagehead')); add('강좌 상세 왼쪽 비율', '0.634', (await box('.lms-learn__main', 'width') / (await box('.lms-learn__main', 'width') + await box('.lms-side', 'width'))).toFixed(3)); }
   await open('#/learn/' + C1 + '/' + L2, '.lms-video');
   if (pc) { add('커리큘럼 카드 높이', 106, await box('.lms-lesson')); add('커리큘럼 그림 폭', 135, await box('.lms-lesson__pic', 'width')); add('탭 높이', 40, await box('.lms-tabs button:not([hidden])')); }
