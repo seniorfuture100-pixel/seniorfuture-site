@@ -1632,6 +1632,7 @@ async function settingsView() {
     <label class="ck top"><input type="checkbox" checked disabled><span>허용된 도메인에서만 강의실 접근 허용<small>해제 시 모든 외부 사이트에서 강의실 접근이 가능해져 보안에 취약해집니다. 그래서 항상 켜져 있습니다.</small></span></label>
     ${small('도메인별 접근 권한 예시', '어느 주소에서 강의실이 열리는지', `<ul class="exl"><li><span>기본 연동 홈페이지<small>${esc(fixed[0] || 'seniorfuture.kr')}</small></span><em class="chip ok">접근 가능</em></li><li><span>직접 추가한 주소<small>myclass.co.kr</small></span><em class="chip ok">접근 가능</em></li><li><span>미등록 외부 사이트<small>other-site.com</small></span><em class="chip bad">접근 차단</em></li></ul>`)}
     <p class="end">${saveBtn('dsave', '도메인 설정 저장')}<button type="button" class="btn sm" id="vsync">영상 재생 허용 다시 맞추기</button></p><p class="hint">허용 도메인을 저장하면 영상 재생 허용도 함께 맞춰집니다. 강의 영상이 "재생할 수 없습니다"로 나오면 [영상 재생 허용 다시 맞추기]를 눌러 주세요.</p></div>
+  <div class="card" id="vcard"><h3>영상(Vimeo) 연결</h3><div id="vinfo" style="margin-top:12px"><p class="hint">확인 중입니다...</p></div></div>
   <div class="card" data-dirty id="scard"><h3>동시 재생 제한</h3><p class="hint">한 계정을 여러 사람이 나눠 쓰지 못하도록, 수강생 한 계정으로는 한 기기에서만 영상을 재생할 수 있게 합니다. 다른 기기에서 재생을 시작하면 먼저 보던 기기의 영상이 멈추고 "다른 기기에서 재생 중입니다" 안내가 나옵니다.</p>
     <label class="ck top"><input type="checkbox" id="single" ${cfg.singlePlay !== false ? 'checked' : ''}><span>수강생 계정 동시 재생 막기<small>로그인은 여러 기기에서 할 수 있고, 동시에 재생하는 것만 막습니다. 운영자·강사 계정은 제한하지 않습니다.</small></span></label><p class="end">${saveBtn('ssave', '동시 재생 설정 저장')}</p></div>
   <div class="card" data-dirty id="pcard"><h3>상품 페이지 수강하기 버튼</h3><p class="hint">강좌에 연결된 아임웹 상품 페이지에서 구매 버튼 문구를 바꿉니다. 수강 중인 회원이 누르면 결제 화면 대신 강의실로 이동합니다. 버튼 색·모양 등 사이트 디자인은 그대로 유지됩니다.</p>
@@ -1668,7 +1669,15 @@ async function settingsView() {
     mine.push(u); $('onew').value = ''; touch($('of')); drawD();
   };
   $('dsave').onclick = (e) => busy(e.currentTarget, () => saving($('dcard'), async () => { await api('PATCH', '/admin/config', { origins: mine }); const r = await api('POST', '/admin/videos/domains', null, true).catch(() => null); toast('허용 도메인 설정이 저장되었습니다' + (r ? ` · 영상 ${r.videos}개 재생 허용 반영` : '')); }));
-  $('vsync').onclick = (e) => busy(e.currentTarget, async () => { const r = await api('POST', '/admin/videos/domains'); toast(`영상 ${r.videos}개에 재생 허용을 다시 맞췄습니다`); });
+  // 영상(Vimeo) 연결 상태: 요금제를 결제하면 여기 표시와 올리기·잠금이 저절로 바뀌어요
+  const vinfo = async () => {
+    const a = await api('GET', '/admin/videos/account', null, true).catch((e) => ({ fail: e.message })), h = $('vinfo'); if (!h) return; const gb = (n) => (n / 2 ** 30).toFixed(n < 2 ** 30 * 10 ? 1 : 0) + 'GB', li = (ok, t) => `<li><span class="chip ${ok ? 'ok' : 'bad'}">${ok ? '확인' : '점검'}</span> ${esc(t)}</li>`;
+    h.innerHTML = a.fail ? `<p class="hint">${esc(a.fail)}</p>` : !a.connected ? '<p class="hint">Vimeo가 아직 연결되지 않았습니다. 서버에 Vimeo 연결 열쇠를 넣으면 이 칸이 바뀝니다.</p>'
+      : `<ul class="chks">${li(true, 'Vimeo에 연결되어 있습니다. Vimeo에서 올린 영상이 영상 라이브러리에 그대로 나옵니다')}${li(!a.free, '요금제: ' + (a.free ? '무료. 이 화면에서 바로 올리기와 재생 잠금은 유료 요금제로 바꾸면 저절로 켜집니다' : a.plan) + (a.max ? ` · 강의용 저장 용량 ${gb(a.used)} / ${gb(a.max)}` : ''))}${li(!a.open.length, a.open.length ? `다른 사이트에서도 재생되는 강의 영상 ${a.open.length}개: ` + a.open.map((x) => x.name).join(', ') : '강의에 쓰는 영상은 모두 우리 사이트에서만 재생됩니다')}</ul>` + (a.open.length ? '<p class="end"><button type="button" class="btn sm main" id="vlock">우리 사이트에서만 재생되게 하기</button></p>' : '');
+    if ($('vlock')) $('vlock').onclick = async (e) => { const b = e.currentTarget; if (await sure('강의 영상을 잠그시겠습니까?', 'Vimeo 사이트와 다른 사이트에서는 더 이상 보이지 않고, 우리 강의실에서만 재생됩니다.', '잠그기')) busy(b, vsync); };
+  };
+  const vsync = async () => { const r = await api('POST', '/admin/videos/domains'); toast(r.blocked ? `영상 ${r.blocked}개는 지금 Vimeo 요금제로 잠글 수 없습니다` : `영상 ${r.videos}개에 재생 허용을 다시 맞췄습니다`, !!r.blocked); await vinfo(); };
+  $('vsync').onclick = (e) => busy(e.currentTarget, vsync); vinfo();
   // 동시 재생 · 상품 버튼: 바꾼 것이 있을 때만 저장
   let s0 = $('single').checked; $('ssave').disabled = true; $('single').onchange = () => { const same = $('single').checked === s0; $('ssave').disabled = same; if (same) dirty.delete($('scard')); };
   $('ssave').onclick = async (e) => { await busy(e.currentTarget, () => saving($('scard'), async () => { await api('PATCH', '/admin/config', { singlePlay: $('single').checked }); s0 = $('single').checked; toast(s0 ? '동시 재생 제한을 켰습니다' : '동시 재생 제한을 껐습니다'); })); $('ssave').disabled = true; };

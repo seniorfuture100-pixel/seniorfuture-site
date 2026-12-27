@@ -577,7 +577,8 @@ async function admin(store, env, req, path, body, me) {
   }
   // 영상 라이브러리(런런과 같은 흐름): 관리자 화면이 자리를 받아 Vimeo 로 바로 올리고, 목록에서 처리 상태를 봐요
   if (path.startsWith('/admin/videos')) {
-    if (!vimeo.configured(env)) bad(400, '서버에 Vimeo 토큰(VIMEO_TOKEN)이 아직 없어요');
+    const usedIds = async () => new Set((await store.list('lessons')).map((l) => l.vimeo_id).filter(Boolean));
+    if (!vimeo.configured(env)) { if (path === '/admin/videos/account') return { connected: false }; bad(400, '서버에 Vimeo 토큰(VIMEO_TOKEN)이 아직 없어요'); }
     try {
       if (path === '/admin/videos' && m === 'GET') { // 올린 사람·용량은 우리 관리 화면에서 올릴 때 남긴 기록에서(Vimeo 에서 바로 올린 영상은 비어 있어요)
         const [videos, ups] = await Promise.all([vimeo.list(env), store.list('admin_log', { action: 'video' })]), up = new Map(ups.map((x) => [String((x.detail || {}).id), x.detail]));
@@ -590,14 +591,15 @@ async function admin(store, env, req, path, body, me) {
         await log(store, 'video', { id: v.id, name, size });
         return v;
       }
-      if (path === '/admin/videos/domains' && m === 'POST') return vimeo.resync(env);
+      if (path === '/admin/videos/account' && m === 'GET') { const [a, vids, used] = await Promise.all([vimeo.account(env), vimeo.list(env), usedIds()]); return { connected: true, ...a, open: vids.filter((x) => used.has(x.id) && !x.locked).map((x) => ({ id: x.id, name: x.name })), domains: vimeo.domains(env) }; }
+      if (path === '/admin/videos/domains' && m === 'POST') { const r = await vimeo.resync(env, await usedIds()); await log(store, 'video.domains', { locked: r.locked, blocked: r.blocked }); return r; }
       let vm;
       if ((vm = path.match(/^\/admin\/videos\/(\d+)$/)) && m === 'GET') return await vimeo.one(env, vm[1]); // 올린 영상 하나의 처리 상태(강의 추가 창이 처리가 끝날 때까지 물어봐요)
       if ((vm = path.match(/^\/admin\/videos\/(\d+)$/)) && m === 'PATCH') { const name = String(body.name || '').trim().slice(0, 128); if (!name) bad(400, '영상 이름을 적어 주세요'); await vimeo.rename(env, vm[1], name); await log(store, 'video.rename', { id: vm[1], name }); return { ok: true }; }
       if ((vm = path.match(/^\/admin\/videos\/(\d+)\/delete$/)) && m === 'POST') { const used = await store.list('lessons', { vimeo_id: vm[1] }); if (used.length) bad(409, '강의에 쓰는 영상이에요(' + used[0].title + '). 강의에서 먼저 빼 주세요'); await vimeo.remove(env, vm[1]); await log(store, 'video.delete', { id: vm[1] }); return { ok: true }; }
     } catch (e) {
       if (!e.vimeo) throw e;
-      bad(502, e.vimeo === 401 ? 'Vimeo 토큰이 틀렸거나 권한(upload·edit)이 없어요' : e.vimeo === 403 ? 'Vimeo 요금제에서 허용되지 않는 설정이에요(숨김·도메인 제한은 유료 요금제)' : '영상 서버(Vimeo) 응답 오류: ' + e.message);
+      bad(502, e.vimeo === 401 ? 'Vimeo 토큰이 틀렸거나 권한(upload·edit)이 없어요' : e.vimeo === 403 ? '지금 Vimeo 요금제로는 여기서 올릴 수 없어요. Vimeo 에서 올린 영상은 [영상 선택]에서 골라 쓸 수 있고, 유료 요금제로 바꾸면 이 화면에서도 바로 올라가요' : '영상 서버(Vimeo) 응답 오류: ' + e.message);
     }
   }
   if (path === '/admin/config' && m === 'PATCH') {

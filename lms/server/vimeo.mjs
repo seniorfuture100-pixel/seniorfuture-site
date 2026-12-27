@@ -23,8 +23,8 @@ async function call(env, method, path, body) {
 // Vimeo 상태 → 런런과 같은 네 가지 안내
 const STATE = { available: 'ready', uploading: 'uploading', transcode_starting: 'encoding', transcoding: 'encoding', uploading_error: 'failed', transcoding_error: 'failed', quota_exceeded: 'failed', total_cap_exceeded: 'failed' };
 
-const FIELDS = 'fields=uri,name,duration,status,created_time,pictures.base_link';
-const shape = (v) => ({ id: v.uri.split('/').pop(), name: v.name, duration: v.duration || 0, state: STATE[v.status] || 'checking', thumb: (v.pictures && v.pictures.base_link) || '', at: v.created_time });
+const FIELDS = 'fields=uri,name,duration,status,created_time,pictures.base_link,privacy.embed';
+const shape = (v) => ({ id: v.uri.split('/').pop(), name: v.name, duration: v.duration || 0, state: STATE[v.status] || 'checking', thumb: (v.pictures && v.pictures.base_link) || '', at: v.created_time, locked: ((v.privacy || {}).embed || '') === 'whitelist' });
 
 // 100개가 넘으면 쪽을 이어 읽어요. shortcut: 2,000개(20쪽)까지
 export async function list(env) {
@@ -61,9 +61,18 @@ export async function rename(env, id, name) { await call(env, 'PATCH', '/videos/
 // 지우면 Vimeo 에서 영상이 완전히 없어져요(되돌릴 수 없음) — 화면에서 한 번 더 물어요
 export async function remove(env, id) { await call(env, 'DELETE', '/videos/' + id); }
 
-// 런런의 '영상 재생 허용 다시 맞추기': 라이브러리의 모든 영상에 허용 도메인을 다시 넣어요
-export async function resync(env) {
-  const vids = await list(env);
-  for (const v of vids) await allow(env, v.id);
-  return { videos: vids.length, domains: domains(env) };
+// 계정 상태(환경설정 '영상(Vimeo) 연결'): 요금제 이름과 저장 용량. 결제하면 이 값이 바뀌고 나머지 기능은 저절로 켜져요
+export async function account(env) { const j = await call(env, 'GET', '/me?fields=account,upload_quota.space'), s = (j.upload_quota || {}).space || {}; return { plan: j.account || '', free: /^(basic|free)$/i.test(j.account || ''), used: s.used || 0, max: s.max || 0 }; }
+
+// Vimeo 에서 바로 올린 영상을 우리 사이트에서만 재생되게 잠가요(vimeo.com 에서도 안 보여요). 요금제가 안 되면 403
+export async function lock(env, id) { await call(env, 'PATCH', '/videos/' + id, { privacy: { view: 'disable', embed: 'whitelist' } }); await allow(env, id); }
+
+// 런런의 '영상 재생 허용 다시 맞추기': 허용 도메인을 다시 넣고, 강의에 쓰는데 아무 데서나 재생되는 영상(used)은 잠가요. 강의에 안 쓰는 공개 영상(홍보용 등)의 공개 범위는 건드리지 않아요
+export async function resync(env, used) {
+  const vids = await list(env); let locked = 0, blocked = 0;
+  for (const v of vids) {
+    if (v.locked) await allow(env, v.id);
+    else if (used.has(v.id)) await lock(env, v.id).then(() => locked++, (e) => { if (e.vimeo !== 403) throw e; blocked++; });
+  }
+  return { videos: vids.length, locked, blocked, domains: domains(env) };
 }

@@ -206,6 +206,15 @@ for (const pg of [false, true]) {
     assert.equal(c.thumb, 'https://example.com/my.jpg', T('강좌 그림이 비면 강의 그림')); assert.ok(/^\d{6,}$/.test(c.previewVideo), T('수강생은 미리보기')); assert.equal(o.previewVideo || '', '', T('수강 전에는 영상 번호를 안 줌')); assert.ok(!JSON.stringify(o).includes(a) && !JSON.stringify(c.lessons).includes(a));
     assert.equal((await s.call('GET', '/admin/videos/' + a)).status, 401);
   }
+  { // Vimeo 요금제: 무료일 때도 Vimeo 에서 올린 영상을 골라 쓰고, 결제하면 코드 그대로 올리기·잠금이 켜져요. 강의에 안 쓰는 공개 영상은 안 건드려요
+    const plan = { free: true }, vf = fakeVimeo('http://x', plan), s = mk({ pg, env: { VIMEO_TOKEN: 'dev-vimeo', VIMEO_FETCH: vf } }), own = async (name) => (await (await vf(new Request('http://v/me/videos', { method: 'POST', headers: { authorization: 'bearer dev-vimeo' }, body: JSON.stringify({ name, upload: { approach: 'tus', size: 1 } }) }))).json()).uri.split('/').pop();
+    assert.deepEqual((await mk({ pg }).adm('GET', '/admin/videos/account')).data, { connected: false }, T('토큰이 없을 때'));
+    const a = await own('강의용'), b = await own('홍보용'), acct = async () => (await s.adm('GET', '/admin/videos/account')).data, sync = async () => { const r = (await s.adm('POST', '/admin/videos/domains')).data; return [r.locked, r.blocked]; }; await s.adm('POST', '/admin/courses/' + C1 + '/lessons', { title: 'Vimeo 에서 올린 강의', vimeo: a });
+    let x = await acct(); assert.deepEqual([x.connected, x.free, x.open.map((o) => o.id)], [true, true, [a]]); const up = await s.adm('POST', '/admin/videos', { name: 'c', size: 5 }); assert.equal(up.status, 502); assert.match(up.data.error, /영상 선택/);
+    assert.deepEqual(await sync(), [0, 1], T('무료: 잠그지 못한 수를 알려 줌'));
+    plan.free = false; assert.equal((await s.adm('POST', '/admin/videos', { name: 'c', size: 5 })).status, 200, T('결제 뒤: 바로 올리기')); assert.deepEqual(await sync(), [1, 0]);
+    x = await acct(); assert.deepEqual([x.free, x.open], [false, []]); assert.equal((await s.adm('GET', '/admin/videos/' + b)).data.locked, false, T('홍보용 공개 영상은 그대로'));
+  }
   if (pg) console.log('실제형 DB 까지 통과');
 }
 console.log('test-g2 통과');
