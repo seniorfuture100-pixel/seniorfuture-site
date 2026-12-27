@@ -114,7 +114,7 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible,.tg input:foc
 @keyframes mi{from{transform:translateY(-40px) scale(.6);opacity:.5}}@keyframes mo{to{transform:translateY(-40px);opacity:0}}
 .crow2{display:flex;align-items:center;gap:12px}
 .bar{height:6px;border-radius:3px;background:var(--g);overflow:hidden}.bar i{display:block;height:100%;border-radius:3px;background:var(--ot)}
-#ups{max-width:1440px;padding:0 40px}#ups:empty{display:none}main #ups{padding:0}main .upbox{margin:0 0 24px}.upbox{margin:24px 0 0;padding:16px;border:1px solid #e2edfc;border-radius:12px;background:#eff6ff;font-size:14px;color:#0b4596}.upbox .row span{min-width:0;overflow-wrap:anywhere}.upbox b{font-weight:400;color:#1a6ae0}.upbox .row{height:21px}.upbox button{position:relative;border:0;padding:0;background:none;color:#0b4596;font-size:12px;line-height:18px;text-decoration:underline}.upbox button::after{content:"";position:absolute;inset:-13px -12px}.upbox .bar{height:8px;margin-top:8px;border-radius:4px;background:#d3e5fd}.upbox .bar i{border-radius:4px;background:#217cf9}
+#ups{max-width:1440px;padding:0 40px}#ups:empty{display:none}main #ups{padding:0}main .upbox{margin:0 0 24px}.upbox{margin:24px 0 0;padding:16px;border:1px solid #e2edfc;border-radius:12px;background:#eff6ff;font-size:14px;color:#0b4596}.upbox .row span{min-width:0;overflow-wrap:anywhere}.upbox b{font-weight:400;color:#1a6ae0}.upbox .row{min-height:21px}.upbox button{position:relative;border:0;padding:0;background:none;color:#0b4596;font-size:12px;line-height:18px;text-decoration:underline}.upbox button::after{content:"";position:absolute;inset:-13px -12px}.upbox .bar{height:8px;margin-top:8px;border-radius:4px;background:#d3e5fd}.upbox .bar i{border-radius:4px;background:#217cf9}
 /* 대시보드 */
 .dg{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;margin-bottom:20px}.dg>*{margin:0;grid-column:span 4}.dg>.s2{grid-column:span 2}.dg>.s8{grid-column:span 8}
 .dsite p{margin:8px 0;font-size:20px;font-weight:700}.dsite a{display:inline-flex;align-items:center;gap:4px;color:var(--ot);font-size:14px;font-weight:500;text-decoration:none;overflow-wrap:anywhere}.dsite a:hover{text-decoration:underline}.dlb{font-size:14px;font-weight:500;color:var(--t3)}
@@ -167,7 +167,7 @@ h3.sec{font-size:24px;line-height:1.35;margin:0}#cocard+h3.sec,#cf+h3.sec{margin
 .pop.list .ck{min-height:41px;padding:8px 12px;border-radius:12px;font-size:14px}.pop.list .ck:hover{background:rgba(0,0,0,.04)}.pop.list .i{width:14px;height:14px;vertical-align:-2px}
 .cform .tg{align-items:center}.cform .tg input:not(#z){width:40px;height:24px;min-height:24px;border-radius:12px;padding:0}.cform .tg input::after{width:20px;height:20px;box-shadow:0 1px 3px rgba(0,0,0,.2)}.tg span b{display:block;font-weight:500;color:var(--t)}.tg span small{display:block;font-size:13px;color:var(--t2);font-weight:400}
 .tinfo{margin-top:16px;padding:14px 16px;border-radius:10px;background:#fafafa;font-size:12.5px;color:var(--t2)}.tinfo b{font-size:13px;font-weight:600;color:var(--t)}.tinfo ul{margin:6px 0 0;padding:0;list-style:none}.tinfo li{padding-left:18px;position:relative;margin-top:4px}.tinfo li::before{content:"✓";position:absolute;left:0;color:var(--ot);font-weight:700}
-#cocard .ib{width:44px;height:44px}.cnm{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}#cocard .ul{position:relative;justify-self:start;min-height:0;font-size:inherit;text-underline-offset:3px}#cocard .ul::after{content:"";position:absolute;inset:-11px -12px}@media(max-width:1023px){#cocard .tbl td{grid-template-columns:72px minmax(0,1fr);align-items:start;min-height:0;padding:6px 56px 6px 16px;font-size:15px;line-height:1.5}#cocard .tbl td:first-child{padding-top:16px}#cocard .tbl td:nth-last-child(2){padding-bottom:16px}#cocard .tbl td:last-child{position:absolute;top:6px;right:6px;display:block;padding:0}#cocard .tbl td:last-child::before{display:none}}@media(min-width:1024px){.cnm{justify-content:center}#cocard .tbl td{height:auto;min-height:0}#cocard .tbl td:last-child{padding:0 6px}#cocard .tbl .ib{margin:auto}#cocard table{table-layout:fixed}#cocard th:nth-child(1){width:17%}#cocard th:nth-child(2){width:24%}#cocard th:nth-child(3){width:19%}}
+#cocard .ib{width:44px;height:44px}.cnm{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}:is(#cocard,#clist) .ul{position:relative;justify-self:start;min-height:0;font-size:inherit;text-underline-offset:3px}:is(#cocard,#clist) .ul::after{content:"";position:absolute;inset:-11px -12px}@media(max-width:1023px){#cocard .tbl td{grid-template-columns:72px minmax(0,1fr);align-items:start;min-height:0;padding:6px 56px 6px 16px;font-size:15px;line-height:1.5}#cocard .tbl td:first-child{padding-top:16px}#cocard .tbl td:nth-last-child(2){padding-bottom:16px}#cocard .tbl td:last-child{position:absolute;top:6px;right:6px;display:block;padding:0}#cocard .tbl td:last-child::before{display:none}}@media(min-width:1024px){.cnm{justify-content:center}#cocard .tbl td{height:auto;min-height:0}#cocard .tbl td:last-child{padding:0 6px}#cocard .tbl .ib{margin:auto}#cocard table{table-layout:fixed}#cocard th:nth-child(1){width:17%}#cocard th:nth-child(2){width:24%}#cocard th:nth-child(3){width:19%}}
 :is(.strip,.ur) .pick{position:relative;min-height:40px;gap:16px;padding:0 12px;background:#fff;font-size:14px;font-weight:500}:is(.strip,.ur) .pick::after{content:"";position:absolute;inset:-2px 0}:is(.strip,.ur) .pick .i{width:14px;height:14px}.strip .pick{width:auto;min-width:120px;max-width:280px}.strip .so{display:inline-flex;align-items:center;gap:8px}.strip .lnk{margin:-6px 0}@media(min-width:768px){.strip .lnk{margin-left:auto}}.strip+.oerr{margin:20px 0 0;font-size:13px;line-height:1.5;color:#bd2c0f}.pop.list small{margin-left:12px;font-size:12px;font-weight:400;color:var(--t3)}
 .strip{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:20px;padding:12px 16px;line-height:1.5;border-radius:8px;background:var(--g2);font-size:14px;color:var(--t2)}.strip b{color:var(--t);font-weight:700}
 .tbl.bx{margin:20px 0 0;border:1px solid var(--line)}.ul{text-decoration:underline}.gbox{display:flex;align-items:center;min-height:56px;padding:16px;border-radius:8px;background:var(--g);font-size:14px;color:var(--t2)}
@@ -178,7 +178,7 @@ h3.sec{font-size:24px;line-height:1.35;margin:0}#cocard+h3.sec,#cf+h3.sec{margin
 .pop.cal{padding:12px;border:1px solid var(--line);border-radius:20px;width:272px}.cal .row{flex-wrap:nowrap}.cal>.row:first-child{height:28px;font-size:15px}.cal .row .ib{width:28px;height:28px}.cal .row .ib .i{width:16px;height:16px}.cal .row .ib{position:relative}.cal .row .ib::after{content:"";position:absolute;inset:-8px}.cal [data-m="-1"]{transform:scaleX(-1)}.cg{display:grid;grid-template-columns:repeat(7,1fr);margin-top:16px;text-align:center;gap:2px}.cg span{font-size:12px;color:var(--t2);line-height:20px}.cg button{padding:0;height:32px;border:0;border-radius:8px;background:none;font-size:14px;font-weight:400}.cg button:disabled{color:#b0b3ba;background:none}.cg button:hover,.cg button:focus-visible{background:var(--g2)}.cg button.in{border-radius:0;background:var(--oi)}.cg button.on{background:var(--ot);color:#fff;font-weight:700}.cg button[aria-current]:not(.on){font-weight:700;color:var(--ot)}
 /* 강의 상자 */
 .lnum{display:inline-grid;place-items:center;height:32px;padding:0 12px;border-radius:16px;background:#af2a00;color:#fff;font-weight:500}.lnum.s{height:20px;padding:0 8px;font-size:12px}
-#osave{align-self:center;height:36px}.les{border:1px solid var(--line);border-radius:12px;margin-bottom:12px;background:#fff}.les.drag{box-shadow:0 4px 16px rgba(0,0,0,.12)}.lh{display:flex;align-items:center;gap:12px;padding:16px;border-radius:12px 12px 0 0}.lh:hover{background:#fafafa}.lt{display:grid;place-items:center;width:135px;height:76px;border-radius:8px;background:var(--g);color:var(--t3);overflow:hidden;flex:none}.lt img{width:100%;height:100%;object-fit:cover}.ln{flex:1;min-width:0}.ln b{display:block;font-weight:500;overflow-wrap:anywhere}.ln small{font-size:13px;color:var(--t2)}.ln i{font-style:normal}
+#osave{align-self:center;height:36px}.les{border:1px solid var(--line);border-radius:12px;margin-bottom:12px;background:#fff}.les.drag{box-shadow:0 4px 16px rgba(0,0,0,.12)}.lh{display:flex;align-items:center;gap:12px;padding:16px;border-radius:12px 12px 0 0}.lh:hover{background:#fafafa}.lt{position:relative;display:grid;place-items:center;border:0;padding:0;width:135px;height:76px;border-radius:8px;background:var(--g);color:var(--t3);overflow:hidden;flex:none}.lt img{width:100%;height:100%;object-fit:cover}.lt img+.i{position:absolute;inset:0;margin:auto;width:28px;height:28px;padding:7px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff}button.lt:hover img+.i{background:rgba(0,0,0,.75)}.vplay{aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#000}.vplay iframe{display:block;width:100%;height:100%;border:0}.ln{flex:1;min-width:0}.ln b{display:block;font-weight:500;overflow-wrap:anywhere}.ln small{font-size:13px;color:var(--t2)}.ln i{font-style:normal}
 .les details{border-top:1px solid var(--line)}.les summary{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 16px;font-size:14px;font-weight:500;color:var(--t2);cursor:pointer;list-style:none}.les summary::-webkit-details-marker{display:none}.les summary:hover{background:var(--g2)}.les summary>.i{width:16px;height:16px;margin-left:auto;transition:transform .15s}.newt{border:0;border-radius:14px;min-height:26px;padding:0 10px;background:var(--oi);color:#a31e00;font-size:12px;font-weight:600}.newt:hover{background:#f3d4c4}.lbody{padding:4px 16px 16px}
 .mline{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;margin-top:8px;border:1px solid var(--line);border-radius:8px}.mline form{display:flex;align-items:center;gap:6px;width:100%;padding:0!important}#l_s{min-height:144px}.mline b{display:block;font-size:14px;font-weight:500}.mline small{font-size:12px;color:var(--t2)}
 .tline{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;padding:12px;margin-top:8px;border:1px solid var(--line);border-radius:8px;flex-wrap:wrap}.tline b{font-size:14px;font-weight:600}.tline small{display:block;font-size:13px;color:var(--t2)}
@@ -194,8 +194,8 @@ label.ck b{color:inherit}
 .more2{margin-top:16px}.more2 summary{display:inline-block;cursor:pointer;list-style:none}
 .dlg.mem form{padding:0;display:flex;flex-direction:column;max-height:90vh}.mh{padding:28px 28px 16px}.mh h3{margin:0 0 4px}.mh p{margin:0}.mb{padding:0 28px 28px;overflow-y:auto}.mb h4{font-size:15px;font-weight:600;margin:24px 0 8px}.mem .ft{margin:0;padding:16px 28px;border-top:1px solid var(--line);justify-content:space-between}
 .m4{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:12px}.m4 div{padding:12px 4px;text-align:center;font-size:12px;color:var(--t3);border-left:1px solid var(--line)}.m4 div:first-child{border:0}.m4 b{display:block;font-size:18px;line-height:1.4;color:var(--t)}.m4 small{font-size:12px;color:var(--t2);font-weight:400}
-.mc{display:grid;gap:8px;padding:16px;margin-top:8px;border-radius:12px;background:var(--g2)}.mc>.row:first-child{flex-wrap:nowrap}.mc .row>b{font-size:14px;font-weight:600;min-width:0;overflow-wrap:anywhere}.mc .row>b.pc{font-size:13px}.dlg.mem{max-width:calc(100vw - 40px)}.mc .hint{margin:0}.mc .acts{flex:none;flex-wrap:nowrap}.lnk.g{color:var(--t3);font-size:12px}.lnk.g:hover{color:var(--red)}.fx{display:flex;gap:6px;align-items:center}.fx .i{width:16px;height:16px}
-.gcard{margin-bottom:8px;cursor:pointer}.gcard:hover{background:#fafafa}.gcard .rowb{font-size:16px;text-align:left}.gcard .rowb b{font-size:20px;margin-right:4px}.avs{display:flex;align-items:center}.avs i{display:grid;place-items:center;width:36px;height:36px;margin-left:-8px;border:1px solid var(--line);border-radius:50%;background:var(--g);font-style:normal;font-size:14px}.avs em{font-style:normal;font-size:14px;color:var(--t2);margin-left:8px}
+.mc{display:grid;gap:8px;padding:16px;margin-top:8px;border-radius:12px;background:var(--g2)}.mc>.row:first-child{flex-wrap:nowrap}.mc .row>b{font-size:14px;font-weight:600;min-width:0;overflow-wrap:anywhere}.mc .row>b.pc{font-size:13px}.dlg.mem{max-width:calc(100vw - 40px)}.mc .hint{margin:0}.mc.off{padding:12px 16px;background:#fafafa}.mc.off .row>b{font-weight:500;color:var(--t3)}.mc .acts{flex:none;flex-wrap:nowrap}.lnk.g{color:var(--t3);font-size:12px}.lnk.g:hover{color:var(--red)}.fx{display:flex;gap:6px;align-items:center}.fx .i{width:16px;height:16px}
+.gcard{margin-bottom:8px;cursor:pointer}.gcard:hover{background:#fafafa}.gcard .rowb{font-size:16px;text-align:left;min-width:0;overflow-wrap:anywhere}.gcard .rowb b{font-size:20px;margin-right:4px}.avs{display:flex;align-items:center}.avs i{display:grid;place-items:center;width:36px;height:36px;margin-left:-8px;border:1px solid var(--line);border-radius:50%;background:var(--g);font-style:normal;font-size:14px}.avs em{font-style:normal;font-size:14px;color:var(--t2);margin-left:8px}
 .ml{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:8px 0;border-top:1px solid var(--line)}.ml:first-of-type{border-top:0}.ml span{min-width:0;overflow-wrap:anywhere}.ml b{display:block;font-size:14px;font-weight:500}.ml small{font-size:12px;color:var(--t2)}
 .qbox{display:flex;align-items:center;gap:4px;height:56px;padding-right:8px;border:1px solid var(--line);border-radius:8px;background:#fff}.qbox:focus-within{border-color:#868b94;box-shadow:inset 0 0 0 1px #868b94}.qbox input{flex:1;min-width:0;border:0;box-shadow:none!important;background:none;min-height:0}
 /* 수강 신청 대기 상자 */
@@ -257,7 +257,7 @@ label.ck b{color:inherit}
 /* 영상 라이브러리 */
 #ff:has(#vso)>.pick{width:150px}.vgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:0;padding:0;list-style:none}.pop.menu.vm button{padding:0 10px}.vcd{border:1px solid var(--line);border-radius:12px;background:#fff;min-width:0}
 .vth{position:relative;display:grid;place-items:center;aspect-ratio:16/9;border-radius:11px 11px 0 0;background:var(--g);color:var(--t3)}.vth img{width:100%;height:100%;object-fit:cover;border-radius:11px 11px 0 0}.vth>.i{width:32px;height:32px}.vth>span{position:absolute;right:8px;bottom:8px;padding:4px 8px;border-radius:4px;background:rgba(0,0,0,.75);color:#fff;font-size:12px;line-height:16px}.vth button{position:absolute;top:0;right:0;display:grid;place-items:center;width:44px;height:44px;border:0;padding:0;background:none;color:#fff}.vth button i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.55)}.vth button:hover i{background:rgba(0,0,0,.75)}.vth button .i{width:16px;height:16px}
-.vth.busy{background:#404046;color:#c9c9d3;font-size:13px}.vth>.chip{position:absolute;left:8px;top:8px;font-style:normal}.vu.nt{font-size:13px;font-weight:500;color:#1a6ae0}.vb{padding:16px}.vn{display:flex;align-items:center;justify-content:space-between;gap:8px}.vn b{font-size:15px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vb dl{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;margin:8px 0;font-size:13px}.vb dt{color:var(--t3)}.vb dd{margin:0;text-align:right}.vu{padding-top:8px;border-top:1px solid var(--line)}.vu small{display:block;font-size:12px;color:var(--t3)}.vu b{display:block;margin-top:4px;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vth.busy{background:#404046;color:#c9c9d3;font-size:13px}.vth>.chip{position:absolute;left:8px;top:8px;font-style:normal}.vu.nt{font-size:13px;font-weight:500;color:#1a6ae0}.vu.nt.bad{margin-bottom:8px;color:#bd2c0f}.vb{padding:16px}.vn{display:flex;align-items:center;justify-content:space-between;gap:8px}.vn b{font-size:15px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vb dl{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;margin:8px 0;font-size:13px}.vb dt{color:var(--t3)}.vb dd{margin:0;text-align:right}.vu{padding-top:8px;border-top:1px solid var(--line)}.vu small{display:block;font-size:12px;color:var(--t3)}.vu b{display:block;margin-top:4px;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(min-width:1536px){.vgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:1023px){.vgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:767px){.vgrid{grid-template-columns:minmax(0,1fr)}}
 /* 강사·조교 */
 .guide{font-size:14px;color:var(--t2)}.guide h4{margin:20px 0 6px;color:var(--t)}.guide h4:first-child{margin-top:0}.guide p{margin:0 0 8px}.guide ul,.guide ol{margin:0 0 8px;padding-left:20px}.guide li{margin-top:4px}.guide .plain{min-width:420px;margin-bottom:8px;color:var(--t)}
@@ -345,7 +345,7 @@ async function busy(btns, fn, txt) {
   l.forEach((b) => { b.disabled = true; if (txt) b.textContent = txt; });
   try { return await fn(); } finally { l.forEach((b, i) => { b.disabled = false; if (txt) b.innerHTML = old[i]; }); if (document.activeElement === document.body && f && f.isConnected) f.focus({ preventScroll: true }); }
 }
-// 창 하나: 바깥 클릭·Esc·[취소]로 닫혀요(적은 글이 있으면 바깥 클릭으로는 안 닫혀요).
+// 창 하나: 바깥 클릭·Esc·[취소]로 닫혀요(적은 글이 있으면 [취소]로만 닫혀요. 찾기 칸 '…_q' 은 적은 글로 안 쳐요).
 // ready(d) 창을 그린 뒤 · submit(d) 확인을 누르면(false 를 돌려주거나 실패하면 창이 남아요). 확인하면 submit 이 준 값(없으면 true), 닫으면 null
 function modal({ title, desc, body = '', w = 512, ok = '확인', no = '취소', cls = '', kind = 'main', foot, ready, submit }) {
   return new Promise((done) => {
@@ -353,7 +353,8 @@ function modal({ title, desc, body = '', w = 512, ok = '확인', no = '취소', 
     d.className = 'dlg ' + cls + (w < 400 ? ' w4' : ''); d.style.setProperty('--w', w + 'px'); d.setAttribute('aria-labelledby', 'dlg_t');
     d.innerHTML = `<form novalidate>${/^sure/.test(cls) ? `<div class="wi">${IC.warn}</div>` : ''}<h3 id="dlg_t">${esc(title)}</h3>${desc ? `<p class="ds">${esc(desc)}</p>` : ''}${body}${foot != null ? foot : `<p class="ft">${no ? `<button type="button" class="btn" data-x>${no}</button>` : ''}<button class="btn ${kind}" data-ok>${ok}</button></p>`}</form>`;
     document.body.appendChild(d);
-    d.addEventListener('input', () => { typed = true; });
+    d.addEventListener('input', (e) => { if (!/_q$/.test(e.target.id)) typed = true; });
+    ['keydown', 'cancel'].forEach((k) => d.addEventListener(k, (e) => { if (typed && (k === 'cancel' || e.key === 'Escape')) e.preventDefault(); }));
     d.addEventListener('mousedown', (e) => { if (e.target === d && !typed) d.close(); });
     d.addEventListener('click', (e) => { if (e.target.closest('[data-x]')) d.close(); });
     d.querySelector('form').onsubmit = async (e) => {
@@ -367,9 +368,9 @@ function modal({ title, desc, body = '', w = 512, ok = '확인', no = '취소', 
 // 확인 창(경고 아이콘 · 제목 · 설명 · [취소][빨강])
 const sure = (title, desc, ok = '삭제', opt = {}) => modal({ title, desc, ok, kind: 'danger', cls: 'sure', w: 384, ...opt }).then((v) => !!v);
 // 칸이 있는 물음 창. 칸이 하나면 글자, 여러 개면 배열을 돌려주고 취소하면 null
-// 칸 옵션: type('number'·'date'), min·maxv(숫자 범위 — 창이 닫히기 전에 걸러요), req(공백만 넣어도 막아요), nostar(필수지만 별표 없이), quiet(칸 이름을 눈에 안 보이게), silent(빈 채 누르면 조용히 멈춤)
+// 칸 옵션: type('number'·'date'), min·maxv(숫자 범위 — 창이 닫히기 전에 걸러요), req(공백만 넣어도 막아요), nostar(필수지만 별표 없이), list(고르기 칸: [[값, 이름]]), quiet(칸 이름을 눈에 안 보이게), silent(빈 채 누르면 조용히 멈춤)
 function ask(title, fields, okText, opt = {}) {
-  const body = fields.map((x, i) => `<label for="ask${i}" ${x.quiet ? 'class="vh"' : ''}>${esc(x.label)}${x.req && !x.quiet && !x.nostar ? ' <b>*</b>' : ''}</label>${x.rows ? `<textarea id="ask${i}" rows="${x.rows}" maxlength="${x.max || 2000}" placeholder="${esc(x.ph || '')}">${esc(x.value || '')}</textarea>` : `<input id="ask${i}" ${x.type ? `type="${x.type}"` : ''} ${x.type === 'number' ? `step="1" ${x.min != null ? `min="${x.min}"` : ''} ${x.maxv != null ? `max="${x.maxv}"` : ''}` : `maxlength="${x.max || 200}"`} placeholder="${esc(x.ph || '')}" value="${esc(x.value ?? '')}">`}${x.count ? `<p class="cnt" data-cnt="ask${i}" data-sep=" /"></p>` : ''}${x.hint ? `<p class="hint">${esc(x.hint)}</p>` : ''}`).join('');
+  const body = fields.map((x, i) => `<label for="ask${i}" ${x.quiet ? 'class="vh"' : ''}>${esc(x.label)}${x.req && !x.quiet && !x.nostar ? ' <b>*</b>' : ''}</label>${x.list ? `<select id="ask${i}">${x.list.map(([k, n]) => `<option value="${esc(k)}" ${k === x.value ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : x.rows ? `<textarea id="ask${i}" rows="${x.rows}" maxlength="${x.max || 2000}" placeholder="${esc(x.ph || '')}">${esc(x.value || '')}</textarea>` : `<input id="ask${i}" ${x.type ? `type="${x.type}"` : ''} ${x.type === 'number' ? `step="1" ${x.min != null ? `min="${x.min}"` : ''} ${x.maxv != null ? `max="${x.maxv}"` : ''}` : `maxlength="${x.max || 200}"`} placeholder="${esc(x.ph || '')}" value="${esc(x.value ?? '')}">`}${x.count ? `<p class="cnt" data-cnt="ask${i}" data-sep=" /"></p>` : ''}${x.hint ? `<p class="hint">${esc(x.hint)}</p>` : ''}`).join('');
   return modal({ title, body, ok: okText, ...opt, submit: async (d) => {
     const els = fields.map((_, i) => d.querySelector('#ask' + i)), v = els.map((e) => e.value.trim());
     const i = fields.findIndex((x, k) => x.req && !v[k] || !els[k].checkValidity());
@@ -453,7 +454,7 @@ const leaveOk = async () => { dirty.forEach((el) => { if (!el.isConnected) dirty
 // 저장: 그 묶음의 표시를 먼저 지우고, 실패하면 다시 표시해요
 const saving = async (el, fn) => { dirty.delete(el); try { return await fn(); } catch (e) { if (el.isConnected) dirty.add(el); throw e; } };
 main.addEventListener('input', (e) => touch(e.target));
-window.addEventListener('beforeunload', (e) => { dirty.forEach((el) => { if (!el.isConnected) dirty.delete(el); }); if (dirty.size || uploading) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', (e) => { dirty.forEach((el) => { if (!el.isConnected) dirty.delete(el); }); if (dirty.size || sending.size) { e.preventDefault(); e.returnValue = ''; } });
 // 이미 안내한 오류는 콘솔에 '처리 안 된 오류'로 남기지 않아요
 const said = (e) => { e.said = true; return e; };
 // 조용히(quiet) 보낸 저장이 실패했을 때: 칸을 고치면 되는 안내(400대)는 그대로, 서버 고장·연결 끊김은 한 문장으로
@@ -462,7 +463,11 @@ window.addEventListener('unhandledrejection', (e) => { if (e.reason && e.reason.
 let viewSeq = 0; // go() 마다 올라가요
 const flying = {}; // 보내는 중인 저장 요청: 같은 요청을 또 누르면 보내지 않아요(두 번 눌러 2개 생기지 않게)
 const raw = async (method, path, body) => { const r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (sessionStorage.getItem('sf_lms_admin') || '') }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, ok: r.ok, d: await r.json().catch(() => ({})) }; };
-async function api(method, path, body, quiet) {
+// 그룹·강사·카테고리는 목록을 통째로 보내요. 설정을 읽은 판(ver)을 같이 보내, 그사이 다른 사람이 바꿨으면 덮어쓰지 않고(409) 알린 뒤 화면을 다시 읽어요. again = 다시 읽는 법(강좌 편집은 적던 칸을 두고 값만)
+let cfgVer, again = null;
+// keep = 화면을 옮겨도 답을 받아 이어 가요(영상 올리기)
+async function api(method, path, body, quiet, keep) {
+  const cfg = path === '/admin/config'; if (cfg && body && (body.groups || body.staff || body.categories)) body = { ...body, ver: cfgVer };
   const seq = viewSeq, key = method === 'GET' ? '' : method + ' ' + path + ' ' + JSON.stringify(body || 0);
   if (key && flying[key]) return new Promise(() => {}); // 두 번째 누름은 여기서 끝나요(안내·화면 바꾸기는 첫 번째가 해요)
   const p = raw(method, path, body);
@@ -472,9 +477,11 @@ async function api(method, path, body, quiet) {
   const d = r.d;
   if (r.status === 401) { sessionStorage.removeItem('sf_lms_admin'); loginView('로그인이 풀렸습니다. 암호를 다시 입력해주세요.'); throw said(Object.assign(new Error('로그인 필요'), { status: 401 })); }
   if (d.unknownGroups && !body.groupsForce && await sure('강의실이 아직 본 적 없는 그룹입니다', d.unknownGroups.join(', ') + '\n그 그룹 회원이 들어오기 전까지는 아무도 자동 등록되지 않습니다. 그래도 저장하시겠습니까?', '저장')) return api(method, path, { ...body, groupsForce: true }, quiet);
+  if (r.status === 409 && body && (body.ver != null || body.cohortVer != null)) { toast(d.error, true); if (seq === viewSeq) { document.querySelectorAll('dialog[open]').forEach((x) => x.close()); (again || (() => go(...curHash.split('/'))))(); } throw said(Object.assign(new Error(d.error || ''), { status: 409 })); }
   if (!r.ok) { if (!quiet) toast(d.error || '처리하지 못했습니다', true); throw said(Object.assign(new Error(d.error || ''), { status: r.status })); }
   if (key) setTimeout(loadAlerts, 200);
-  if (seq !== viewSeq) return new Promise(() => {}); // 화면을 옮긴 뒤 도착한 응답은 버려요(늦게 온 화면이 새 화면을 덮지 않게)
+  if (cfg && d.ver != null) cfgVer = d.ver;
+  if (seq !== viewSeq && !keep) return new Promise(() => {}); // 화면을 옮긴 뒤 도착한 응답은 버려요(늦게 온 화면이 새 화면을 덮지 않게)
   return d;
 }
 // 왼쪽 메뉴의 숫자 배지(답변·채점·승인을 할 때마다 다시 읽어요)
@@ -515,7 +522,7 @@ async function go(tab, arg) {
   if (role === 'ta' && !may(tab)) { tab = 'notices'; arg = undefined; } // 조교는 주소로 다른 화면을 열거나 로고를 눌러도 공지로. 강사가 못 쓰는 화면은 안내만 그려요(denied)
   const back = spot(document.activeElement);
   if (!await leaveOk()) return false;
-  const seq = ++viewSeq, cur = PARENT[tab] || tab, sub = PARENT[tab] && typeof arg === 'string' && tab !== 'task';
+  again = null; const seq = ++viewSeq, cur = PARENT[tab] || tab, sub = PARENT[tab] && typeof arg === 'string' && tab !== 'task';
   // 메뉴는 한 번만 그려요(누른 메뉴 버튼에 초점이 남게)
   if (!navEl.firstChild) { navEl.innerHTML = NAV.map(([g, items]) => [g, items.filter(([k]) => may(k))]).filter(([, items]) => items.length).map(([g, items]) => `<h2>${g}</h2>` + items.map(([k, n]) => `<button type="button" data-tab="${k}">${n}</button>`).join('')).join('<hr>'); loadAlerts(); }
   navEl.querySelectorAll('[data-tab]').forEach((b) => { if (b.dataset.tab !== cur) return b.removeAttribute('aria-current'); b.setAttribute('aria-current', 'page'); $('topn').textContent = b.textContent; });
@@ -593,11 +600,12 @@ async function dashView() {
   const tb = (label, v, m, l) => `<span>${label}<em style="font-style:normal">${v} / ${m}</em></span><i class="bar ${l}"><i style="width:${pct(v, m)}%"></i></i>`;
   main.innerHTML = `${head('대시보드', '', [], `안녕하세요,<br>${esc($('whon').textContent)}!`)}
   ${d.imwebLost ? `<div class="lost" id="lost" role="alert">${IC.warn}<div><b>아임웹 연동이 끊겼습니다. 다시 연결해 주세요.</b><p>연결이 끊긴 동안 회원·그룹 동기화와 수강생의 아임웹 로그인이 멈춥니다. 아래 버튼을 누르거나 아임웹 관리자 [앱 관리]에서 시니어퓨처 강의실 [앱 설정]으로 다시 들어오면 바로 복구됩니다.</p></div>${scoped ? '' : '<button type="button" class="btn sm danger" data-go="events">다시 연결</button>'}</div>` : ''}
+  ${d.syncLate && !d.imwebLost ? `<div class="lost" id="late" role="alert">${IC.warn}<div><b>주문 점검이 멈춰 있습니다.</b><p>마지막 점검: ${d.lastSync ? when(d.lastSync) : '아직 없음'}. 그 뒤의 결제와 환불이 강의실에 반영되지 않았을 수 있습니다. 주문 연동 기록에서 [최근 주문 지금 맞추기]를 눌러 주세요.</p></div><button type="button" class="btn sm danger" data-go="events">확인하기</button></div>` : ''}
   <div class="dg"><div class="card dsite"><div class="row"><span class="dlb">내 사이트</span>${d.imwebLost ? '<span class="chip bad">연동 끊김</span>' : d.imwebConnected ? '<span class="chip ok">연동됨</span>' : '<span class="chip">미연동</span>'}</div><p>시니어퓨처</p><a href="${esc(site)}" target="_blank" rel="noopener noreferrer">${esc(site.replace(/^https?:\/\//, ''))} <span aria-hidden="true">↗</span></a></div>${stat(d.courses, '개', '총 강좌', 'courses')}${stat(d.students, '명', '총 수강생', 'students')}${stat(d.monthNew, '명', '이번달 등록')}${stat(d.todayActive, '명', '오늘 활성 수강생')}</div>
   ${scoped ? '' : `${fold('🚀', '강의실 시작하기', n === 4 ? '네 단계를 모두 끝냈어요. 필요할 때 다시 펼쳐 보세요' : '네 단계를 끝내면 수강생이 아임웹 사이트에서 강의를 볼 수 있어요', `${n} / 4 완료`, `<div class="bar"><i style="width:${n * 25}%"></i></div>` + steps.map(([ok, t, say, sum_, body], i) => `<details class="step ${ok ? 'ok' : ''}${i === now ? 'now' : ''}" name="step" ${i === now ? 'open' : ''}><summary><i aria-hidden="true">${ok ? IC.chk : i + 1}</i><span class="stx"><b>${t}</b><small>${ok ? say : sum_}</small></span>${IC.down}</summary><div>${body}</div></details>`).join(''), 'id="guide"')}
   ${fold('📘', '연동 매뉴얼', '아임웹 사이트에 학생 강의실을 연결하는 방법', '', `<div class="man"><h4>자동 연동 (권장)</h4><ol><li>사이트 공통 코드에 강의실 스크립트가 들어 있으면 따로 할 일이 없습니다.</li><li>/learn-run 페이지에 접속하면 강의실이 자동으로 열립니다.</li><li>강좌와 연결한 상품 화면에는 수강 버튼이 자동으로 나타납니다.</li></ol><h4>커스텀 연동 (코드 위젯)</h4><pre><code>${esc(widget)}</code><button type="button" class="btn sm" id="wcopy">복사</button></pre><h4>연동 순서</h4><ol><li>아임웹 관리자에서 페이지 추가 (URL: /learn-run)</li><li>빈 페이지로 생성 후 저장</li><li>사이트에서 /learn-run 접속 시 강의실 확인</li></ol></div>`, 'id="manual"')}`}
   <div class="dg"><div class="card s8"><h3>강좌별 진도 현황</h3>${d.perCourse.map((c) => `<div class="prow"><div class="row"><b>${esc(c.title)}</b><em>${c.percent} %</em></div><div class="bar" role="img" aria-label="평균 진도 ${c.percent}%"><i style="width:${c.percent}%"></i></div>등록 ${c.students} 명 ㅣ 완료 ${c.completed} 명</div>`).join('') || '<p class="muted">강좌가 없습니다.</p>'}</div>
-    <div class="card"><h3>알림</h3>${alert('미답변 Q&amp;A', a.unanswered ?? d.unanswered, 'qa', a.latestQAAt)}${alert('미채점 과제', a.ungraded ?? d.pendingTasks, 'tasks', a.latestSubmissionAt)}${alert('새 댓글', a.newComments ?? 0, 'comments', a.latestCommentAt)}<div id="unl"></div></div></div>
+    <div class="card"><h3>알림</h3>${alert('미답변 Q&amp;A', a.unanswered ?? d.unanswered, 'qa', a.latestQAAt)}${alert('미채점 과제', a.ungraded ?? d.pendingTasks, 'tasks', a.latestSubmissionAt)}${alert('새 댓글', a.newComments ?? 0, 'comments', a.latestCommentAt)}<div id="unl"></div>${(d.unlinked || []).length ? `<button type="button" class="arow" data-go="events"><span>강좌와 연결되지 않은 상품 결제</span><b>${d.unlinked.reduce((n, x) => n + x.count, 0)}건</b><small>최근 90일</small></button>` : ''}</div></div>
   <div class="dg"><div class="card"><h3>수강생 학습 상태</h3><div class="row" style="font-size:13px"><span>수강 등록 ${all} 건</span><b style="font-weight:600">완료율 ${pct(fin)} %</b></div>
       <div class="donut" role="img" aria-label="완료율 ${pct(fin)}%, ${all}건 중 ${fin}건" style="background:conic-gradient(var(--ot) ${pct(fin)}%,var(--g) 0)"><div><span>완료율</span><b>${pct(fin)}%</b><span>${fin} / ${all}건</span></div></div>
       ${lg('완료', fin, 'var(--ot)')}${lg('진행중', doing, '#e7ab8c')}${lg('미시작', idle, '#b0b3ba')}<div class="mini"><div>평균 진도율<b>${avg}%</b></div><div>오늘 학습<b>${d.todayActive}명</b></div><div>최근 7일 학습<b>${d.weekActive}명</b></div></div></div>
@@ -605,7 +613,7 @@ async function dashView() {
     <div class="card"><h3>수강 Top 5</h3>${(d.topMembers || []).map((m, i) => `<div class="top5"><i>${i + 1}</i><span>${esc(m.name)}</span><em>${m.count}개 수강</em><button type="button" class="btn sm" data-mem="${esc(m.code)}">수강현황</button></div>`).join('') || '<div class="top5 dim"><i>1</i><span>수강생이 등록되면 집계됩니다</span><em>0개 수강</em></div>'}</div></div>`;
   const bindGo = (h) => h.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => go(...b.dataset.go.split('/'))); bindGo(main);
   // 기수를 정하지 못한 결제: 강좌마다 한 줄, 누르면 그 강좌로. 목록을 못 읽으면 합친 숫자만 보이고 주문 연동 기록으로 가요
-  if (a.unset) api('GET', '/admin/unset-orders', null, true).catch(() => []).then((l) => { const h = $('unl'); if (!h) return; const by = new Map(); l.forEach((x) => { const g = by.get(x.courseId) || [x.course, 0]; g[1]++; by.set(x.courseId, g); }); h.innerHTML = by.size ? [...by].map(([id, [n, v]]) => alert(esc(n) + ' · 기수를 정하지 못한 결제', v, 'course/' + id)).join('') : alert('기수를 정하지 못한 결제', a.unset, 'events'); bindGo(h); });
+  if (a.unset) api('GET', '/admin/unset-orders', null, true).catch(() => []).then((l) => { const h = $('unl'); if (!h) return; const by = new Map(); l.forEach((x) => { const g = by.get(x.courseId) || [x.course, 0, 0]; g[1]++; if (!HELD[x.why]) g[2]++; by.set(x.courseId, g); }); h.innerHTML = by.size ? [...by].map(([id, [n, v, co]]) => alert(esc(n) + (co ? ' · 기수를 정하지 못한 결제' : ' · 등록을 보류한 결제'), v, 'course/' + id)).join('') : alert('기수를 정하지 못한 결제', a.unset, 'events'); bindGo(h); });
   // 예시 그림: 누르면 그 자리에서 가로 가득, 다시 누르면 작게(한 번에 하나)
   const figs = [...main.querySelectorAll('[data-fig]')]; figs.forEach((b) => b.onclick = () => { const on = b.getAttribute('aria-expanded') !== 'true'; figs.forEach((x) => { const y = on && x === b; x.setAttribute('aria-expanded', y); x.setAttribute('aria-label', `예시 화면 ${y ? '작게' : '크게'} 보기: ${x.dataset.fig}`); x.querySelector('small i').textContent = y ? ' · 누르면 작게' : ' · 누르면 크게'; }); });
   main.querySelectorAll('[data-mem]').forEach((b) => b.onclick = () => memberDlg(b.dataset.mem));
@@ -615,6 +623,8 @@ async function dashView() {
   $('wcopy').onclick = async (e) => { const b = e.target; try { await navigator.clipboard.writeText(widget); b.textContent = '복사됨!'; setTimeout(() => { b.textContent = '복사'; }, 2000); } catch (x) { toast('복사하지 못했습니다. 코드를 직접 선택해 복사해주세요', true); } };
 }
 
+// 기수와 상관없이 등록을 보류한 결제의 까닭
+const HELD = { guest: '비회원으로 결제했습니다. 회원을 골라 연결하면 수강이 등록됩니다', stopped: '관리자가 수강을 중지한 회원의 새 결제입니다. 다시 수강하게 하려면 등록해 주세요', nopay: '결제 내역을 확인하지 못했습니다. 아임웹에서 결제를 확인한 뒤 등록해 주세요' };
 // 담당은 두 가지로 나눠 적어요: courses = 강좌 전체를 맡은 강좌, cohorts = { 강좌 id: [맡은 기수] }. 예전 자료(cohorts 가 이름 목록)는 맡은 강좌 모두에 걸리던 제한이라, 볼 수 있는 사람이 늘지 않게 강좌마다 그대로 옮겨요
 const staffOf = (cfg) => (cfg.staff || []).map((s) => { const l = s.courses || [], k = s.cohorts || {}; return !Array.isArray(k) ? { ...s, courses: l, cohorts: k } : k.length ? { ...s, courses: [], cohorts: Object.fromEntries(l.map((id) => [id, k])) } : { ...s, courses: l, cohorts: {} }; });
 // ── 강좌 관리 ──
@@ -632,18 +642,20 @@ async function coursesView(cat) {
     if (scoped && !courses.length) { $('clist').innerHTML = none('담당 강좌가 없습니다'); return; }
     if (!courses.length) { $('clist').innerHTML = sample('강좌를 만들면 아래 예시처럼 등록됩니다.', '강좌를', ['강좌명', '카테고리||160', '상태||176', '수강생||100'], [['시니어 창업 기초', '창업', '<span class="chip ok">공개</span>', '24명'], ['재취업 실전반', '재취업', '<span class="chip ok">09.20 10:00 공개 예약</span>', '0명'], ['준비 중인 강좌', '-', '<span class="chip">비공개</span>', '0명']]) + none('만든 강좌가 없습니다'); return; }
     if (!shown.length) { $('clist').innerHTML = none('이 카테고리에 강좌가 없습니다', '새 강좌를 만들어 수강생에게 공개해보세요.', '<button type="button" class="btn main" data-new>새 강좌 만들기</button>'); $('clist').querySelector('[data-new]').onclick = () => go('course', 'new'); return; }
-    paged($('clist'), shown, 10, '개', (rows) => tbl(['강좌명', '카테고리||160', '상태||176', '수강생||100', '관리||108'], rows.map((c) => { const [t, k] = st(c), n = catsOf(c).join(', '); return { a: `data-open="${c.id}"`, c: [`<button type="button" class="rowb" data-edit="${c.id}">${esc(c.title)}</button>`, `<span class="tc" title="${esc(n)}">${esc(n || '-')}</span>`, `<span class="chip ${k}">${t}</span>`, c.students + '명', scoped ? `<span class="acts"><button type="button" class="btn ghost sm" data-edit="${c.id}">수정</button></span>` : act(`<button type="button" class="btn sm del" data-trash="${c.id}">삭제</button>`)] }; })), (h) => {
+    paged($('clist'), shown, 10, '개', (rows) => tbl(['강좌명', '카테고리||160', '상태||176', '수강생||100', '관리||108'], rows.map((c) => { const [t, k] = st(c), n = catsOf(c).join(', '); return { a: `data-open="${c.id}"`, c: [`<button type="button" class="rowb" data-edit="${c.id}">${esc(c.title)}</button>`, `<span class="tc" title="${esc(n)}">${esc(n || '-')}</span>`, `<span class="chip ${k}">${t}</span>`, `<button type="button" class="lnk ul" data-pl="${c.id}" aria-label="${esc(c.title)} 수강생 ${c.students}명 보기">${c.students}명</button>`, scoped ? `<span class="acts"><button type="button" class="btn ghost sm" data-edit="${c.id}">수정</button></span>` : act(`<button type="button" class="btn sm del" data-trash="${c.id}">삭제</button>`)] }; })), (h) => {
       h.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => go('course', b.dataset.edit));
+      h.querySelectorAll('[data-pl]').forEach((b) => b.onclick = async () => { const es = await busy(b, () => api('GET', '/admin/enrollments?course=' + b.dataset.pl)); peopleWin(courses.find((x) => x.id === b.dataset.pl).title, () => es.filter(isStu)); });
       // 삭제 = 보관: 손님에게 안 보이게만 하고 수강 기록은 그대로 둬요(되살릴 수 있어요)
       h.querySelectorAll('[data-trash]').forEach((b) => b.onclick = async () => { if (!await sure('강좌를 삭제하시겠습니까?', '수강 기록은 남고 [지운 강좌]에서 되살릴 수 있습니다.')) return; await api('PATCH', '/admin/courses/' + b.dataset.trash, { opts: { deleted: true } }); toast('강좌가 삭제되었습니다'); go('courses', cat); });
     });
   };
-  const save = async (order, say, quiet) => { await api('PATCH', '/admin/config', { categories: order }, quiet); cats = order; if (say) toast(say); };
+  let last = Promise.resolve(); // 순서를 빠르게 여러 번 바꿔도 앞 저장이 끝난 뒤 보내요(자기 저장에 막히지 않게)
+  const save = (order, say, quiet) => (last = last.catch(() => {}).then(async () => { await api('PATCH', '/admin/config', { categories: order }, quiet); cats = order; if (say) toast(say); }));
   const drawCats = () => {
     const box = main.querySelector('.cl'), n = (k) => (k ? courses.filter((c) => catsOf(c).includes(k)).length : courses.length);
     box.innerHTML = [''].concat(cats).map((k) => `<div class="crow ${k === (cat || '') ? 'on' : ''}" data-k="${esc(k)}">${k ? grip(k) : ''}<button type="button" class="c" data-cat="${esc(k)}" title="${esc(k)}" ${k === (cat || '') ? 'aria-current="true"' : ''}>${esc(k || '전체')}(${n(k)})</button>${k ? `<button type="button" class="ib" data-cm aria-label="${esc(k)} 메뉴" aria-haspopup="menu" aria-expanded="false">${IC.more}</button>` : ''}</div>`).join('');
     box.querySelectorAll('[data-cat]').forEach((b) => b.onclick = () => { cat = b.dataset.cat; drawCats(); list(); box.querySelector('.on .c').focus(); });
-    sortable(box, '.crow', async () => { const order = [...box.querySelectorAll('.crow')].map((r) => r.dataset.k).filter(Boolean); try { await save(order, '', true); } catch (e) { toast('순서 변경에 실패했습니다', true); drawCats(); } });
+    sortable(box, '.crow', async () => { const order = [...box.querySelectorAll('.crow')].map((r) => r.dataset.k).filter(Boolean); try { await save(order, '', true); } catch (e) { if (e.status === 409) return; toast('순서 변경에 실패했습니다', true); drawCats(); } });
     box.querySelectorAll('[data-cm]').forEach((b) => b.onclick = () => { const row = b.closest('.crow'), k = row.dataset.k; menu(b, [{ t: '수정', f: () => edit(row, k) }, { t: '삭제', bad: true, f: async () => { if (!await sure('카테고리를 삭제하시겠습니까?', '삭제한 카테고리는 되돌릴 수 없습니다.')) return; await api('POST', '/admin/categories/delete', { name: k }); toast('카테고리가 삭제되었습니다'); go('courses', cat === k ? '' : cat); } }], 'flat'); });
   };
   const edit = (row, k) => {
@@ -788,7 +800,8 @@ async function courseView(id) {
   // 저장한 뒤 화면을 다시 그리지 않고 값만 새로 읽어요(적던 칸·보던 자리를 그대로 두려고)
   const reload = async () => { const [l, e] = await Promise.all([getCourses(), api('GET', '/admin/enrollments?course=' + c.id, null, true).catch(() => enrolls)]); const pn = c.product_no; courses = l; enrolls = e; c = l.find((x) => x.id === c.id) || c; if (c.product_no !== pn) opts = null; if (!$('lcard')) return; const back = spot(document.activeElement), same = () => [...main.querySelectorAll(back.split('=')[0] + (back[0] === '[' ? ']' : ''))], i = back ? same().indexOf(document.activeElement) : -1;
     drawStaff(); drawCohorts(); drawLessons(); drawExtra(); if (!back || document.activeElement !== document.body) return; const l2 = same(), el = main.querySelector(back) || l2[Math.min(i, l2.length - 1)] || $('co_add'); if (el) el.focus({ preventScroll: true }); }; // 이름이 바뀌거나 지워진 줄이면 같은 자리의 줄로
-  const saveStaff = async (list) => { await api('PATCH', '/admin/config', { staff: list }); staff = staffOf(await api('GET', '/admin/config')); };
+  const saveStaff = async (list) => { await api('PATCH', '/admin/config', { staff: list }); await readCfg(); }, readCfg = async () => { const f = await api('GET', '/admin/config'); staff = staffOf(f); cats = f.categories || []; };
+  again = async () => { await readCfg(); await reload(); };
 
   // ── 기본 정보 ──
   bindDrop('thumb', 640, 360);
@@ -876,7 +889,7 @@ async function courseView(id) {
     <div class="tinfo"><b>담당 강사는 이렇게 적용돼요</b><ul><li>강사·조교 관리에서 「강사 열람 범위 제한」을 켜 두면, 지정된 강사는 관리자 화면에서 이 강좌와 이 강좌를 듣는 수강생만 봐요.</li><li>여기서 지정한 강사는 기수와 상관없이 이 강좌 수강생 전체를 봐요.</li><li>아래 「기수」에서만 지정한 강사는 그 기수 수강생만 봐요.</li><li>두 곳에 모두 지정하면 강좌 전체가 적용돼요.</li></ul></div>`;
     $('tpick').onchange = async () => {
       const s = staff.find((x) => x.code === $('tpick').value); if (!s) return;
-      await saveStaff(staff.map((x) => pack(x === s ? { ...s, courses: s.courses.concat(c.id) } : x))).catch((e) => { toast('담당 강사를 저장하지 못했습니다', true); throw e; });
+      await saveStaff(staff.map((x) => pack(x === s ? { ...s, courses: s.courses.concat(c.id) } : x))).catch((e) => { if (e.status !== 409) toast('담당 강사를 저장하지 못했습니다', true); throw e; });
       toast(sname(s) + ' 님을 담당 강사로 지정했습니다'); drawStaff();
     };
     $('tcard').querySelectorAll('[data-toff]').forEach((b) => { b.onclick = async () => { const s = staff.find((x) => x.code === b.dataset.toff); await saveStaff(staff.map((x) => pack(x === s ? { ...s, courses: s.courses.filter((k) => k !== c.id) } : x))); toast(sname(s) + ' 님을 담당 강사에서 해제했습니다'); drawStaff(); }; });
@@ -885,7 +898,7 @@ async function courseView(id) {
   // ── 기수 ──
   let opts = null, held = []; // opts = 연결 상품의 옵션 값(null = 아직 안 읽음, false = 못 읽음), held = 기수를 정하지 못한 결제
   const per = (k) => ((c.opts || {}).periods || []).find((x) => x.cohort === k) || {}, rule = (k) => (((c.opts || {}).cohortRules || []).find((x) => x.cohort === k) || {}).key || '';
-  const people = (k) => enrolls.filter((e) => e.cohort === k && ['active', 'pending', 'expired'].includes(e.status));
+  const people = (k) => enrolls.filter((e) => e.cohort === k && isStu(e));
   const span = (k) => { const p = per(k); return p.start ? p.start.replace(/-/g, '.') + ' ~ ' + p.end.replace(/-/g, '.') : '제한 없음'; };
   const stat = (k) => { const p = per(k), t = day(new Date().toISOString()); return p.start && t < p.start ? '<span class="chip blue">시작 전</span>' : p.end && t > p.end ? '<span class="chip">종료</span>' : '<span class="chip ok">진행 중</span>'; };
   // 옵션 글자 "기수: 1기 / 교재: 포함" → { 기수: '1기', 교재: '포함' }
@@ -901,9 +914,9 @@ async function courseView(id) {
     const l = optNames(), n = optPick(), vals = (k) => `값 ${new Set(opts.map((x) => parts(x)[k]).filter(Boolean)).size}개`; if (!l.length) return `<span>${opts.length ? `기수로 쓸 옵션 값 ${opts.length}개` : '기수로 쓸 수 있는 옵션이 없습니다'}</span>`;
     return `<span class="so">기수로 쓸 옵션<select id="oname" aria-label="기수로 쓸 옵션"><option value="">${optWas() && !n ? '다시 선택' : '선택'}</option>${l.map((k) => `<option value="${esc(k)}" data-note="${vals(k)}" ${k === n ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></span>${n ? `<span>${vals(n)}</span>` : ''}`;
   };
-  const payer = (r) => r.name || r.email || r.memberCode, settle = (r, k, quiet) => api('POST', '/admin/unset-orders', { orderNo: r.orderNo, courseId: c.id, cohort: k }, quiet); // 기수를 정하지 못한 결제의 결제자 · 그 결제를 기수 k 에 등록
+  const payer = (r) => r.name || r.email || r.phone || r.memberCode || '비회원', settle = (r, k, quiet, code) => api('POST', '/admin/unset-orders', { orderNo: r.orderNo, courseId: c.id, cohort: k || undefined, member_code: code }, quiet); // 보류한 결제의 결제자 · 그 결제를 기수 k 에 등록(code = 비회원 결제를 이을 회원)
   // 기수 저장: 이름 목록 · 기간 · 옵션 연결을 한꺼번에(옵션 연결은 바뀔 때만 보내요)
-  const saveCo = async (list, now, periods, rules) => { const p = { cohort: now, opts: { cohorts: list, periods: periods.filter((x) => list.includes(x.cohort)) } }, r = rules.filter((x) => list.includes(x.cohort)); if (JSON.stringify(r) !== JSON.stringify((c.opts || {}).cohortRules || [])) p.opts.cohortRules = r; await api('PATCH', '/admin/courses/' + c.id, p); };
+  const saveCo = async (list, now, periods, rules) => { const p = { cohortVer: c.cohortVer, cohort: now, opts: { cohorts: list, periods: periods.filter((x) => list.includes(x.cohort)) } }, r = rules.filter((x) => list.includes(x.cohort)); if (JSON.stringify(r) !== JSON.stringify((c.opts || {}).cohortRules || [])) p.opts.cohortRules = r; await api('PATCH', '/admin/courses/' + c.id, p); };
   function drawCohorts() {
     const box = $('cocard'), l = cohorts(); if (!box) return;
     box.innerHTML = `<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:200px"><h3 style="margin:0">기수 <small style="font-size:14px;font-weight:400;color:var(--t2)">${l.length}개</small></h3><p class="hint">같은 강좌를 1기, 2기처럼 나눠 운영합니다. 쓰지 않으면 비워 두면 됩니다. 추가·수정은 바로 저장됩니다.</p></div>${isNew ? '' : `<button type="button" class="btn sm" id="co_add">${IC.plus}기수 추가</button>`}</div>
@@ -917,22 +930,23 @@ async function courseView(id) {
     if ($('oname')) $('oname').onchange = async () => {
       const n = $('oname').value, rs = (c.opts || {}).cohortRules || [];
       if (rs.length && (!n || !await sure('기수로 쓸 옵션을 바꾸시겠습니까?', `「${n}」 옵션으로 바꾸면 기수 ${rs.length}개에 연결한 옵션 값이 모두 해제됩니다.\n바꾼 뒤 기수마다 옵션 값을 다시 연결해 주세요.`, '바꾸기'))) return drawCohorts();
-      await api('PATCH', '/admin/courses/' + c.id, { opts: { cohortOption: n, ...(rs.length ? { cohortRules: [] } : {}) } }).catch((e) => { drawCohorts(); throw e; });
+      await api('PATCH', '/admin/courses/' + c.id, { cohortVer: c.cohortVer, opts: { cohortOption: n, ...(rs.length ? { cohortRules: [] } : {}) } }).catch((e) => { drawCohorts(); throw e; });
       if (n) toast('기수로 쓸 옵션이 저장되었습니다'); reload();
     };
     if (im.connected && c.product_no) {
       if (opts === null) loadOpts();
-      api('GET', '/admin/unset-orders?course=' + c.id, null, true).then((rows) => { // 기수를 정하지 못한 결제(기수를 모름 · 끝난 기수 · 다른 기수 수강 중)
+      api('GET', '/admin/unset-orders?course=' + c.id, null, true).then((rows) => { // 보류한 결제(기수를 모름 · 끝난 기수 · 다른 기수 수강 중 · 비회원 · 중지한 회원 · 결제 확인 안 됨)
         held = rows; const u = $('unset'); if (!u || !rows.length) return;
         // 결제한 옵션 값이 아직 어느 기수와도 안 이어졌으면: 같은 이름의 기수가 있으면 잇고, 없으면 그 이름으로 만들어요
         const rs = (c.opts || {}).cohortRules || [], miss = (r) => { const x = !r.why && r.options.length === 1 && (opts || []).find((y) => y.key === r.options[0].key); if (!x || rs.some((y) => y.key === x.key)) return null; const n = (parts(x)[optPick()] || '').slice(0, 30); return n && !rule(n) ? { key: x.key, t: optVal(x), n, has: l.includes(n) } : null; };
         const links = []; rows.forEach((r) => { const m = miss(r), g = m && links.find((x) => x.key === m.key); if (g) g.rows.push(r); else if (m) links.push({ ...m, rows: [r] }); });
-        const paid = (r) => r.options.map(optVal).join(', ');
-        u.innerHTML = `<div class="uns"><h4>${IC.warn}기수를 정하지 못한 결제 ${rows.length}건</h4><p>연결된 기수가 없는 옵션으로 결제됐거나, 옵션 없이 결제됐는데 진행 · 모집 중인 기수가 여러 개라 수강 등록을 보류했습니다. 기수를 골라 등록해 주세요.</p>${rows.map((r, i) => `<div class="ur"><span><b>${esc(r.name || '이름 없음')}</b><small>${esc([r.email || r.memberCode, r.at && dot(r.at) + ' 결제'].filter(Boolean).join(' · '))}</small>${r.why ? `<small>${esc(r.why === 'other' ? `${r.current || '기수 없음'} 수강 중에 ${r.cohort || '기수 없음'} 상품을 결제했습니다. 수강생 관리에서 기수를 바꾸면 이 알림이 사라집니다` : `이미 끝난 ${r.cohort} 상품을 결제했습니다. 다른 기수에 등록하거나 환불해 주세요`)}</small>` : ''}</span><span>${r.options.length ? `옵션 <b>${esc(paid(r))}</b>` : '옵션 없음'}</span>${r.why === 'other' ? '' : `<div><select data-us="${i}" aria-label="기수"><option value="">${l.length ? '기수 선택' : '기수 없음'}</option>${l.map((k) => `<option>${esc(k)}</option>`).join('')}</select></div><button type="button" class="btn sm main" data-ub="${i}" disabled>등록</button>`}</div>`).join('')}${links.map((g, i) => `<div class="uh"><span>옵션 「${esc(g.t)}」에 연결된 기수가 없습니다. ${g.has ? esc(g.n) + '에' : '기수를 만들어'} 연결하면 위 ${g.rows.length}건도 함께 등록됩니다.</span><button type="button" class="btn sm" data-ul="${i}">${esc(g.n)}${g.has ? '에 연결' : ' 기수 만들기'}</button></div>`).join('')}</div>`;
+        const paid = (r) => r.options.map(optVal).join(', '), co = rows.some((r) => !HELD[r.why]), why = (r) => HELD[r.why] || (r.why === 'other' ? `${r.current || '기수 없음'} 수강 중에 ${r.cohort || '기수 없음'} 상품을 결제했습니다. 수강생 관리에서 기수를 바꾸면 이 알림이 사라집니다` : r.why ? `이미 끝난 ${r.cohort} 상품을 결제했습니다. 다른 기수에 등록하거나 환불해 주세요` : '');
+        u.innerHTML = `<div class="uns"><h4>${IC.warn}${co ? '기수를 정하지 못한' : '등록을 보류한'} 결제 ${rows.length}건</h4><p>${co ? '연결된 기수가 없는 옵션으로 결제됐거나, 옵션 없이 결제됐는데 진행 · 모집 중인 기수가 여러 개라 수강 등록을 보류했습니다. 기수를 골라 등록해 주세요.' : '자동으로 등록하지 못해 확인이 필요합니다. 등록한 뒤 환불하면 수강도 함께 취소됩니다.'}</p>${rows.map((r, i) => `<div class="ur"><span><b>${esc(r.name || '이름 없음')}</b><small>${esc([r.email || r.memberCode, r.why === 'guest' && r.phone, r.at && dot(r.at) + ' 결제'].filter(Boolean).join(' · '))}</small>${r.why ? `<small>${esc(why(r))}</small>` : ''}</span><span>${r.options.length ? `옵션 <b>${esc(paid(r))}</b>` : '옵션 없음'}</span>${r.why === 'other' ? '' : r.why === 'guest' ? `<div></div><button type="button" class="btn sm main" data-ug="${i}">회원 연결</button>` : `<div>${l.length || !HELD[r.why] ? `<select data-us="${i}" aria-label="기수"><option value="">${l.length ? '기수 선택' : '기수 없음'}</option>${l.map((k) => `<option>${esc(k)}</option>`).join('')}</select>` : ''}</div><button type="button" class="btn sm main" data-ub="${i}" ${l.length || !HELD[r.why] ? 'disabled' : ''}>등록</button>`}</div>`).join('')}${links.map((g, i) => `<div class="uh"><span>옵션 「${esc(g.t)}」에 연결된 기수가 없습니다. ${g.has ? esc(g.n) + '에' : '기수를 만들어'} 연결하면 위 ${g.rows.length}건도 함께 등록됩니다.</span><button type="button" class="btn sm" data-ul="${i}">${esc(g.n)}${g.has ? '에 연결' : ' 기수 만들기'}</button></div>`).join('')}</div>`;
         // 기수 추가·수정 창을 옵션 값이 채워진 채로 열어요. 저장하면 창이 그 옵션으로 결제한 사람까지 등록해요
         u.querySelectorAll('[data-ul]').forEach((b) => { b.onclick = () => { const g = links[+b.dataset.ul]; cohortDlg(g.has ? g.n : '', '', g); }; });
         u.querySelectorAll('[data-us]').forEach((x) => { x.onchange = () => { u.querySelector(`[data-ub="${x.dataset.us}"]`).disabled = !x.value; }; });
-        u.querySelectorAll('[data-ub]').forEach((b) => { b.onclick = async () => { const r = rows[+b.dataset.ub], k = u.querySelector(`[data-us="${b.dataset.ub}"]`).value; if (!await sure(`${payer(r)} 님을 ${k}에 등록하시겠습니까?`, `결제한 옵션: ${paid(r) || '-'}\n${per(k).start ? `수강 기간은 ${k} 기간(${span(k)})을 따릅니다.` : k + '는 수강 기간 제한이 없습니다.'}`, '등록')) return; await busy(b, () => settle(r, k)); toast(payer(r) + ' 님이 ' + k + '에 등록되었습니다'); reload(); }; });
+        u.querySelectorAll('[data-ug]').forEach((b) => { b.onclick = async () => { if (await addDlg('', rows[+b.dataset.ug])) reload(); }; });
+        u.querySelectorAll('[data-ub]').forEach((b) => { b.onclick = async () => { const r = rows[+b.dataset.ub], k = (u.querySelector(`[data-us="${b.dataset.ub}"]`) || {}).value; if (!await sure(`${payer(r)} 님을 ${k ? k + '에 ' : ''}등록하시겠습니까?`, `결제한 옵션: ${paid(r) || '-'}\n${!k ? '수강 기간은 강좌 설정을 따릅니다.' : per(k).start ? `수강 기간은 ${k} 기간(${span(k)})을 따릅니다.` : k + '는 수강 기간 제한이 없습니다.'}`, '등록')) return; await busy(b, () => settle(r, k)); toast(payer(r) + ' 님이 ' + (k ? k + '에 ' : '') + '등록되었습니다'); reload(); }; });
       }).catch(() => {});
     }
   }
@@ -975,30 +989,19 @@ async function courseView(id) {
         if (done) toast(`보류 중이던 결제 ${done}건도 ${n}에 등록되었습니다`); if (fail.length) toast('등록하지 못한 결제 — ' + fail.join(' / '), true); reload();
       } });
   }
-  function peopleDlg(k) {
-    let q = '';
-    return modal({ title: k + ' 수강생', w: 560, foot: '', ready: (d) => {
-      const f = d.querySelector('form');
-      const draw = () => {
-        const all = people(k), l = all.filter((e) => has(q, e.member.name, e.member.email, e.member.phone));
-        f.innerHTML = `<div class="row"><h3 id="dlg_t" style="margin:0">${esc(k)} 수강생 <small style="font-size:14px;font-weight:400;color:var(--t2)">${all.length}명</small></h3><button type="button" class="btn sm" id="p_add">${IC.plus}수강생 추가</button></div><div class="row" style="flex-wrap:nowrap;gap:8px;margin:20px 0 8px"><input id="p_q" class="h43" autocomplete="off" placeholder="이름, 이메일, 전화번호 검색" aria-label="이름, 이메일, 전화번호 검색" value="${esc(q)}"><button class="btn">검색</button></div><div id="p_l"></div><p class="ft"><button type="button" class="btn" data-x>닫기</button></p>`;
-        if (!l.length) $('p_l').innerHTML = `<p class="muted ctr">${q ? '일치하는 수강생이 없습니다' : '수강생이 없습니다'}</p>`;
-        else paged($('p_l'), l, 20, '명', (rows) => rows.map((e) => `<div class="ml"><span><b style="font-size:15px;font-weight:700">${esc(e.member.name || '이름 없음')}</b>${e.status === 'pending' ? ' <i class="chip orange">승인 대기</i>' : e.status === 'expired' || !(e.live || e.waiting) ? ' <i class="chip">만료</i>' : ''}<small style="display:block">${esc([e.member.phone || e.member.email || e.member_code, e.source === 'order' ? '아임웹 결제' : SRC[e.source] || '직접 등록', dot(e.created_at)].join(' · '))}</small></span><button type="button" class="lnk g" data-out="${e.id}">기수에서 제외</button></div>`).join(''), (h) => h.querySelectorAll('[data-out]').forEach((b) => { b.onclick = async () => { const e = enrolls.find((x) => x.id === b.dataset.out); if (!await sure(`${e.member.name || e.member.email || e.member_code} 님을 ${k}에서 제외하시겠습니까?`, k + ' 수강 권한도 함께 없어집니다. 이전에 들은 기수가 있으면 그 기수 상태로 돌아갑니다.', '제외')) return; await api('PATCH', '/admin/enrollments/' + e.id, { status: 'canceled', reason: '기수에서 제외' }); toast('수강생이 기수에서 제외되었습니다'); await reload(); draw(); }; }));
-        $('p_add').onclick = async () => { if (await addDlg(k)) { await reload(); draw(); } };
-      };
-      f.onsubmit = (e) => { e.preventDefault(); q = $('p_q').value; draw(); $('p_q').focus(); }; draw();
-    } });
-  }
-  function addDlg(k) {
-    const on = new Map(); // 고른 회원
-    return modal({ title: k + '에 수강생 추가', ok: '추가', body: `<div class="row" style="flex-wrap:nowrap;gap:8px;margin:20px 0 8px"><input id="a_q" class="h43" autocomplete="off" placeholder="이름, 이메일, 전화번호 검색" aria-label="회원 검색"><button type="button" class="btn" id="a_go">검색</button></div><div id="a_l" class="recs" aria-live="polite"></div><p class="hint">아임웹 결제 없이 등록됩니다. ${esc(k)}는 ${per(k).start ? span(k) + ' 동안 수강할 수 있습니다' : '수강 기간 제한이 없습니다'}. 최근 가입한 회원 20명까지 보이며, 찾는 회원이 없으면 검색해 주세요.</p>`,
+  const peopleDlg = (k) => peopleWin(k, () => people(k), { file: c.title + ' ' + k, add: async () => { if (await addDlg(k)) { await reload(); return true; } }, out: async (e) => { if (!await sure(`${e.member.name || e.member.email || e.member_code} 님을 ${k}에서 제외하시겠습니까?`, k + ' 수강 권한도 함께 없어집니다. 이전에 들은 기수가 있으면 그 기수 상태로 돌아갑니다.', '제외')) return; await api('PATCH', '/admin/enrollments/' + e.id, { status: 'canceled', reason: '기수에서 제외' }); toast('수강생이 기수에서 제외되었습니다'); await reload(); return true; } });
+  // paid = 비회원 결제 한 건: 회원 한 명을 골라 그 결제와 이어요(환불하면 함께 취소)
+  function addDlg(k, paid) {
+    const on = new Map(), l = paid ? cohorts() : []; // on = 고른 회원
+    return modal({ title: paid ? '비회원 결제에 회원 연결' : k + '에 수강생 추가', ok: paid ? '연결' : '추가', body: `<div class="row" style="flex-wrap:nowrap;gap:8px;margin:20px 0 8px"><input id="a_q" class="h43" autocomplete="off" placeholder="이름, 이메일, 전화번호 검색" aria-label="회원 검색" value="${esc(paid ? paid.email || paid.phone || paid.name : '')}"><button type="button" class="btn" id="a_go">검색</button></div><div id="a_l" class="recs" aria-live="polite"></div>${l.length ? `<label for="a_k">기수</label><select id="a_k"><option value="">기수 선택</option>${l.map((x) => `<option>${esc(x)}</option>`).join('')}</select>` : ''}<p class="hint">${paid ? `${esc(payer(paid))} 님이 회원 가입 없이 결제한 주문입니다. 연결한 회원에게 수강이 등록되고, 이 주문을 환불하면 수강도 함께 취소됩니다.` : `아임웹 결제 없이 등록됩니다. ${esc(k)}는 ${per(k).start ? span(k) + ' 동안 수강할 수 있습니다' : '수강 기간 제한이 없습니다'}. 최근 가입한 회원 20명까지 보이며, 찾는 회원이 없으면 검색해 주세요.`}</p>`,
       ready: (d) => {
-        const ok = d.querySelector('[data-ok]'), say = () => { ok.disabled = !on.size; ok.textContent = on.size ? on.size + '명 추가' : '추가'; }; say();
-        const show = (l) => { $('a_l').innerHTML = l.map((x, i) => { const e = enrolls.find((y) => y.member_code === x.code && (y.live || y.waiting || y.status === 'pending')), no = e && e.cohort; return `<label class="ck ml"><input type="checkbox" data-a="${i}" ${no ? 'disabled' : ''} ${on.has(x.code) ? 'checked' : ''}><span style="flex:1"><b>${esc(x.name || '이름 없음')}</b><small>${esc([x.email, x.phone].filter(Boolean).join(' · ') || x.code)}</small></span>${no ? `<small>이미 ${esc(e.cohort)} 수강</small>` : ''}</label>`; }).join('') || '<p class="muted ctr">일치하는 회원이 없습니다</p>'; $('a_l').querySelectorAll('[data-a]').forEach((i) => { i.onchange = () => { const x = l[+i.dataset.a]; if (i.checked) on.set(x.code, x); else on.delete(x.code); say(); }; }); };
+        const ok = d.querySelector('[data-ok]'), say = () => { ok.disabled = !on.size || !!(l.length && !$('a_k').value); if (!paid) ok.textContent = on.size ? on.size + '명 추가' : '추가'; }; say(); if (l.length) $('a_k').onchange = say;
+        const show = (l) => { if (paid) { on.clear(); say(); } $('a_l').innerHTML = l.map((x, i) => { const e = enrolls.find((y) => y.member_code === x.code && (y.live || y.waiting || y.status === 'pending')), no = !paid && e && e.cohort; return `<label class="ck ml"><input type="${paid ? 'radio' : 'checkbox'}" name="a_m" data-a="${i}" ${no ? 'disabled' : ''} ${on.has(x.code) ? 'checked' : ''}><span style="flex:1"><b>${esc(x.name || '이름 없음')}</b><small>${esc([x.email, x.phone].filter(Boolean).join(' · ') || x.code)}</small></span>${no ? `<small>이미 ${esc(e.cohort)} 수강</small>` : ''}</label>`; }).join('') || '<p class="muted ctr">일치하는 회원이 없습니다</p>'; $('a_l').querySelectorAll('[data-a]').forEach((i) => { i.onchange = () => { const x = l[+i.dataset.a]; if (paid) on.clear(); if (i.checked) on.set(x.code, x); else on.delete(x.code); say(); }; }); };
         const find = async () => { const q = $('a_q').value.trim(); show(await api('GET', q ? '/admin/members?q=' + encodeURIComponent(q) : '/admin/members/recent')); };
         $('a_go').onclick = find; $('a_q').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); find(); } }; find();
       },
       submit: async () => {
+        if (paid) { const [x] = on.values(); await settle(paid, l.length && $('a_k').value, false, x.code); toast((x.name || x.email || x.code) + ' 님에게 연결했습니다'); return; }
         let n = 0; const fail = [];
         for (const x of on.values()) { const e = enrolls.find((y) => y.member_code === x.code && (y.live || y.waiting)); try { if (e) await api('PATCH', '/admin/enrollments/' + e.id, { cohort: k }, true); else await api('POST', '/admin/enrollments', { course_id: c.id, member_code: x.code, name: x.name, email: x.email, cohort: k, reason: '기수에 직접 추가' }, true); n++; } catch (y) { fail.push((x.name || x.email || x.code) + ': ' + (y.message || '')); } }
         if (n) toast('수강생 ' + n + '명이 추가되었습니다'); if (fail.length) toast('추가하지 못한 회원 — ' + fail.join(' / '), true); return n > 0;
@@ -1007,7 +1010,7 @@ async function courseView(id) {
 
   // ── 강의 목록 ──
   const vid = (l) => vids.find((x) => x.id === l.vimeo_id), thumbL = (l) => l.thumb || (vid(l) || {}).thumb || '', matsOf = (l) => (c.materials || []).filter((x) => x.lesson_id === l.id), tasksOf = (l) => c.assignments.filter((a) => (a.opts || {}).lesson_id === l.id);
-  const vbad = (l) => { if (!l.vimeo_id) return '영상 없음'; if (!vids.length) return ''; const x = vid(l); return !x ? '라이브러리에 없는 영상' : x.state === 'ready' ? '' : x.state === 'failed' ? '영상 처리 실패' : '영상 처리 중'; };
+  const vbad = (l) => { if (!l.vimeo_id) return '영상 없음'; if (!vids.length) return ''; const x = vid(l); return !x ? '라이브러리에 없는 영상' : x.state === 'ready' ? (x.hidden ? VHID : '') : x.state === 'failed' ? '영상 처리 실패' : '영상 처리 중'; };
   const saveMats = async (list, say) => { await api('PATCH', '/admin/courses/' + c.id, { materials: list }); c = { ...c, materials: list }; if (say) toast(say); };
   const addFile = async (file, lid) => { const ext = file.name.split('.').pop().toLowerCase(), type = MATEXT[ext]; if (!type) { toast('PDF, DOC, PPT, XLS 파일만 올릴 수 있습니다', true); throw said(new Error('형식')); } if (file.size > 52428800) { toast('50MB까지 업로드 가능합니다', true); throw said(new Error('크기')); } const path = await putFile('/admin/courses/' + c.id + '/materials/upload', file, type), base = file.name.replace(/\.[^.]+$/, '').slice(0, 90); let t = base, n = 2; while ((c.materials || []).some((x) => x.title === t)) t = base + ' (' + n++ + ')'; await saveMats((c.materials || []).concat({ title: t, file: path, size: file.size, ...(lid ? { lesson_id: lid } : {}) })); };
   const matHead = (x) => `<span class="fnm">${IC.file}<span><b>${esc(matName(x))}</b><small>${x.file ? extn(x).slice(1).toUpperCase() + ' | ' + Math.round((x.size || 0) / 1024) + 'KB' : '링크'}</small></span></span>`, matPen = (x) => `<button type="button" class="ib" data-mr aria-label="${esc(x.title)} 이름 수정">${IC.pen}</button>`;
@@ -1025,12 +1028,13 @@ async function courseView(id) {
   });
   function drawLessons() {
     const box = $('lcard'); if (!box) return; dirty.delete(box);
-    box.innerHTML = `<div class="row" style="justify-content:flex-start"><h3 style="margin:0">강의 목록</h3><span class="lnum">${c.lessons.length} 개</span></div><p class="hint" style="margin:8px 0 16px">${c.lessons.length ? '드래그하여 순서를 변경할 수 있습니다.' : ''}</p>${c.lessons.length ? `<div id="ll">${c.lessons.map((l, i) => { const t = tasksOf(l), fold2 = (k, n, r) => `<details name="les" data-part="${k}" ${openLesson === l.id && openPart === k ? 'open' : ''}><summary><span>${n}</span>${r}${IC.down}</summary><div class="lbody"></div></details>`; return `<div class="les" data-l="${l.id}"><div class="lh">${grip(l.title)}<span class="lt">${thumbL(l) ? `<img alt="" src="${esc(thumbL(l))}">` : IC.play}</span><span class="ln"><b><span class="no">${i + 1}</span>강. ${esc(l.title)}</b><small>${dot(l.created_at)} · ${l.duration > 0 && l.duration < 60 ? l.duration + '초' : clock(l.duration) + '분'}${l.published ? '' : ' <i class="chip">숨김</i>'}${vbad(l) ? ` <i class="chip bad">${vbad(l)}</i>` : ''}</small></span><span class="acts"><button type="button" class="btn ghost sm" data-le="${l.id}">수정</button><button type="button" class="btn del sm" data-ld="${l.id}">삭제</button></span></div>${fold2('info', '강의 정보', '')}${fold2('cmt', '댓글', '')}${fold2('task', '과제', t.length ? `<span class="lnum s">${t.length}</span>` : `<button type="button" class="newt" data-nt="${l.id}">과제 생성 +</button>`)}</div>`; }).join('')}</div>` : '<p class="muted ctr">강의가 없습니다. 강의를 추가해보세요.</p>'}<p class="end"><button type="button" class="btn main sm" id="osave" hidden>순서 저장</button><button type="button" class="btn main" id="addl">새 강의 추가</button></p>`;
+    box.innerHTML = `<div class="row" style="justify-content:flex-start"><h3 style="margin:0">강의 목록</h3><span class="lnum">${c.lessons.length} 개</span></div><p class="hint" style="margin:8px 0 16px">${c.lessons.length ? '드래그하여 순서를 변경할 수 있습니다.' : ''}</p>${c.lessons.length ? `<div id="ll">${c.lessons.map((l, i) => { const t = tasksOf(l), fold2 = (k, n, r) => `<details name="les" data-part="${k}" ${openLesson === l.id && openPart === k ? 'open' : ''}><summary><span>${n}</span>${r}${IC.down}</summary><div class="lbody"></div></details>`; return `<div class="les" data-l="${l.id}"><div class="lh">${grip(l.title)}${l.vimeo_id ? `<button type="button" class="lt" data-lp="${l.id}" aria-label="${esc(l.title)} 영상 보기">` : '<span class="lt">'}${thumbL(l) ? `<img alt="" src="${esc(thumbL(l))}">` : ''}${IC.play}${l.vimeo_id ? '</button>' : '</span>'}<span class="ln"><b><span class="no">${i + 1}</span>강. ${esc(l.title)}</b><small>${dot(l.created_at)} · ${l.duration > 0 && l.duration < 60 ? l.duration + '초' : clock(l.duration) + '분'}${l.published ? '' : ' <i class="chip">숨김</i>'}${vbad(l) ? ` <i class="chip bad">${vbad(l)}</i>` : ''}</small></span><span class="acts"><button type="button" class="btn ghost sm" data-le="${l.id}">수정</button><button type="button" class="btn del sm" data-ld="${l.id}">삭제</button></span></div>${fold2('info', '강의 정보', '')}${fold2('cmt', '댓글', '')}${fold2('task', '과제', t.length ? `<span class="lnum s">${t.length}</span>` : `<button type="button" class="newt" data-nt="${l.id}">과제 생성 +</button>`)}</div>`; }).join('')}</div>` : '<p class="muted ctr">강의가 없습니다. 강의를 추가해보세요.</p>'}<p class="end"><button type="button" class="btn main sm" id="osave" hidden>순서 저장</button><button type="button" class="btn main" id="addl">새 강의 추가</button></p>`;
     $('addl').onclick = () => { if (isNew && !v('title')) { toast('먼저 기본 정보에서 강좌명을 입력해주세요', true); return $('title').focus(); } lessonDlg(null); };
     if (!c.lessons.length) return;
     const host = $('ll');
     sortable(host, '.les', () => { host.querySelectorAll('.no').forEach((x, i) => { x.textContent = i + 1; }); $('osave').hidden = false; dirty.add(box); });
     $('osave').onclick = (e) => busy(e.currentTarget, async () => { const ids = [...host.querySelectorAll('.les')].map((x) => x.dataset.l); for (let i = 0; i < ids.length; i++) if ((c.lessons.find((l) => l.id === ids[i]) || {}).sort !== i + 1) await api('PATCH', '/admin/lessons/' + ids[i], { sort: i + 1 }); toast('순서가 저장되었습니다'); reload(); });
+    host.querySelectorAll('[data-lp]').forEach((b) => { b.onclick = () => { const l = c.lessons.find((x) => x.id === b.dataset.lp); modal({ title: l.title, w: 800, foot: '<p class="ft"><button type="button" class="btn" data-x>닫기</button></p>', body: `<div class="vplay"><iframe src="https://player.vimeo.com/video/${esc(l.vimeo_id)}?autoplay=1" title="${esc(l.title)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div><p class="hint">${clock(l.duration)}분 · 영상번호 ${esc(l.vimeo_id)}${vbad(l) ? ' · ' + vbad(l) : ''}</p>` }); }; });
     host.querySelectorAll('[data-le]').forEach((b) => { b.onclick = () => lessonDlg(c.lessons.find((l) => l.id === b.dataset.le)); });
     host.querySelectorAll('[data-nt]').forEach((b) => { b.onclick = (e) => { e.preventDefault(); go('task', { course: c.id, lesson: b.dataset.nt, from: 'course' }); }; });
     host.querySelectorAll('[data-ld]').forEach((b) => { b.onclick = async () => { if (!await sure('강의를 삭제하시겠습니까?', '수강생에게 더 이상 보이지 않습니다.\n진도 기록은 남고, 맨 아래 [지운 강의·과제]에서 되살릴 수 있습니다.')) return; await api('POST', '/admin/lessons/' + b.dataset.ld + '/delete', {}); toast('강의가 삭제되었습니다'); goneL.push(c.lessons.find((l) => l.id === b.dataset.ld)); reload(); }; });
@@ -1061,7 +1065,7 @@ async function courseView(id) {
   };
   // 강의 추가·수정 창. 추가: 제목 → 설명 → 영상 → 썸네일 → 첨부 / 수정: 제목 → 설명 → 썸네일 → 영상 → 첨부
   function lessonDlg(l) {
-    let vm = l ? l.vimeo_id || '' : '', files = [], job = null; const ac = new AbortController(); // job = 이 창에서 올리는 중인 영상 { name, pct, wait }
+    let vm = l ? l.vimeo_id || '' : '', files = [], job = null, err = ''; const ac = new AbortController(); // job = 이 창에서 올리는 중인 영상 { name, pct, wait }, err = 멈춘 까닭(다시 고를 때까지 칸 아래에 남겨요)
     const vbox = `<p class="lb">영상${l ? '' : ' <b>*</b>'}</p><div class="tabs2" role="tablist"><button type="button" role="tab" id="vt_u" aria-controls="v_box">영상 업로드</button><button type="button" role="tab" id="vt_s" aria-controls="v_box">영상 선택</button></div><p id="v_sel" class="vsel"></p><div id="v_box" role="tabpanel"></div>`;
     const tbox = `<p class="lb">썸네일</p>${dropBox('l_th', l ? l.thumb : '', '이미지 업로드', 'jpg, jpeg, png 지원', '강의 썸네일')}<p class="hint">미설정 시 영상 썸네일이 사용됩니다</p>`;
     return modal({ title: l ? '강의 수정' : '강의 추가', ok: l ? '저장' : '추가',
@@ -1071,24 +1075,25 @@ async function courseView(id) {
       ready: (d) => {
         const ok = d.querySelector('[data-ok]'), chk = () => { ok.disabled = !!job || (!l && (!$('l_t').value.trim() || !vm)); }; d.addEventListener('close', () => ac.abort()); $('l_t').oninput = chk; $('l_t').focus(); bindDrop('l_th', 320, 180, 0.8);
         const sel = () => { const x = vids.find((y) => y.id === vm); $('v_sel').innerHTML = vm ? `<span>선택된 영상: ${x ? esc(x.name) + '(' + vm + ')' : vm}</span><button type="button" class="lnk">해제</button>` : ''; if (vm) $('v_sel').querySelector('button').onclick = () => { vm = ''; sel(); list($('v_q') ? $('v_q').value : ''); }; chk(); };
-        const list = (q) => { const h = $('v_l'); if (!h) return; const id = (q.match(/(?:vimeo\.com\/(?:video\/)?)?(\d{6,12})/) || [])[1], l2 = vids.filter((x) => has(q, x.name, x.id) || x.id === id); h.innerHTML = l2.map((x) => `<button type="button" class="vrow" data-v="${x.id}" aria-pressed="${x.id === vm}">${x.thumb ? `<img alt="" src="${esc(x.thumb)}">` : IC.play}<span><b>${esc(x.name)}</b><small>${x.id} | ${x.state === 'ready' ? clock(x.duration) : '처리 중'}</small></span>${x.id === vm ? '<i class="chip orange">선택됨</i>' : ''}</button>`).join('') + (id && !vids.some((x) => x.id === id) ? `<button type="button" class="vrow" data-v="${id}" aria-pressed="${id === vm}">${IC.play}<span><b>이 주소의 영상 쓰기</b><small>${id}</small></span></button>` : '') || `<p class="muted ctr">${vids.length ? '검색 결과가 없습니다' : '영상 라이브러리에 영상이 없습니다'}</p>`; h.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { vm = b.dataset.v; const x = vids.find((y) => y.id === vm); sel(); list(q); toast('영상 "' + (x ? x.name : vm) + '" 선택됨'); const nb = h.querySelector(`[data-v="${vm}"]`); if (nb) nb.focus(); }; }); };
+        const list = (q) => { const h = $('v_l'); if (!h) return; const id = (q.match(/\/videos?\/(\d{6,12})/) || q.match(/(\d{6,12})/) || [])[1], l2 = vids.filter((x) => has(q, x.name, x.id) || x.id === id); h.innerHTML = l2.map((x) => `<button type="button" class="vrow" data-v="${x.id}" aria-pressed="${x.id === vm}">${x.thumb ? `<img alt="" src="${esc(x.thumb)}">` : IC.play}<span><b>${esc(x.name)}</b><small>${x.id} | ${x.state !== 'ready' ? VSTATE[x.state][0] : x.hidden ? VHID : clock(x.duration)}</small></span>${x.id === vm ? '<i class="chip orange">선택됨</i>' : ''}</button>`).join('') + (id && !vids.some((x) => x.id === id) ? `<button type="button" class="vrow" data-v="${id}" aria-pressed="${id === vm}">${IC.play}<span><b>이 주소의 영상 쓰기</b><small>${id}</small></span></button>` : '') || `<p class="muted ctr">${vids.length ? '검색 결과가 없습니다' : '영상 라이브러리에 영상이 없습니다'}</p>`; h.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { vm = b.dataset.v; const x = vids.find((y) => y.id === vm); sel(); list(q); toast('영상 "' + (x ? x.name : vm) + '" 선택됨'); const nb = h.querySelector(`[data-v="${vm}"]`); if (nb) nb.focus(); }; }); };
         const drawUp = () => {
           const h = $('v_up'); if (!h) return;
           if (job) { h.innerHTML = job.wait ? '<div class="vwait"><i aria-hidden="true"></i>영상 처리 중... 처리 완료 후 길이가 자동 반영됩니다</div>' : `<div class="vjob"><div class="row"><span>${esc(job.name)}</span><b>${job.pct}%</b></div><div class="bar"><i style="width:${job.pct}%"></i></div></div>`; return; }
-          h.innerHTML = `<label class="drop"><input type="file" id="v_f" accept="video/*" class="vh" aria-label="영상 업로드"><span><i aria-hidden="true">${IC.upl}</i><b>영상을 드래그하거나 클릭하여 업로드</b><small>mp4, mov, avi, mkv, webm 지원</small></span></label>`;
+          h.innerHTML = `<label class="drop"><input type="file" id="v_f" accept="video/*" class="vh" aria-label="영상 업로드"><span><i aria-hidden="true">${IC.upl}</i><b>영상을 드래그하거나 클릭하여 업로드</b><small>mp4, mov, avi, mkv, webm 지원</small></span></label>${err ? `<p class="nerr" role="alert">${esc(err)}</p>` : ''}`;
           const b = h.firstChild; $('v_f').onchange = (e) => { if (e.target.files[0]) send(e.target.files[0]); e.target.value = ''; };
           b.ondragover = (e) => { e.preventDefault(); b.classList.add('over'); }; b.ondragleave = () => b.classList.remove('over'); b.ondrop = (e) => { e.preventDefault(); b.classList.remove('over'); if (e.dataTransfer.files[0]) send(e.dataTransfer.files[0]); };
         };
         const send = async (f) => { // 올리기 → 처리가 끝날 때까지 5초마다 확인 → 고른 영상으로
-          if (!isVideo(f)) return; job = { name: f.name, pct: 0 }; vm = ''; sel(); drawUp();
+          if (!isVideo(f)) return; job = { name: f.name, pct: 0 }; err = vm = ''; d.dispatchEvent(new Event('input')); sel(); drawUp(); // input = 적은 글이 있는 창으로(바깥 클릭·Esc 로 전송이 끊기지 않게)
           try {
-            const id = await sendVideo(f, (n) => { job.pct = n; drawUp(); }, ac.signal); job.wait = true; drawUp(); let v = {}, miss = 0;
-            for (;;) { const r = await raw('GET', '/admin/videos/' + id).catch(() => ({})); if (!d.isConnected) return; if (r.ok) { v = r.d; miss = 0; if (v.state === 'ready' || v.state === 'failed') break; } else if (++miss > 5) break; await new Promise((y) => setTimeout(y, 5000)); if (!d.isConnected) return; }
-            if (v.state !== 'ready') return toast('영상을 처리하지 못했습니다. 영상 라이브러리에서 상태를 확인해주세요', true);
-            vids = [v].concat(vids.filter((y) => y.id !== id)); if (!vm) vm = id;
-          } catch (e) { if (!e.said) console.warn(e); } finally { job = null; if (d.isConnected) { sel(); drawUp(); if ($('v_q')) list($('v_q').value); } }
+            const id = await sendVideo(f, (n) => { job.pct = n; drawUp(); }, ac.signal); job.wait = true; drawUp(); let v = {}, miss = 0, tries = 0;
+            for (;;) { const r = await raw('GET', '/admin/videos/' + id).catch(() => ({})); if (!d.isConnected) return; if (r.ok) { v = r.d; miss = 0; if (v.state === 'ready' || v.state === 'failed') break; } else if (++miss > 5) break; if (++tries > 12) break; await new Promise((y) => setTimeout(y, 5000)); if (!d.isConnected) return; }
+            if (v.state === 'failed') { err = '영상을 처리하지 못했습니다. 영상 라이브러리에서 상태를 확인해주세요'; return toast(err, true); }
+            if (v.id) vids = [v].concat(vids.filter((y) => y.id !== id)); if (!vm) vm = id; // 1분이 지나도 처리 중이면 그대로 골라요(길이는 서버가 나중에 채워요)
+          } catch (e) { err = e.status === 401 || ac.signal.aborted ? '' : e.status ? e.message : '업로드가 중단되었습니다. 같은 파일을 다시 선택하면 이어서 업로드합니다'; if (!e.said) console.warn(e); } finally { job = null; if (d.isConnected) { sel(); drawUp(); if ($('v_q')) list($('v_q').value); } }
         };
-        const tab = (s) => { ['u', 's'].forEach((k) => { const on = (k === 's') === s; $('vt_' + k).setAttribute('aria-selected', on); }); $('v_box').innerHTML = s ? `<div class="vpick"><div class="qbox sm"><input id="v_q" autocomplete="off" placeholder="검색어를 입력해주세요." aria-label="영상 검색"><button type="button" class="ib" aria-label="검색">${IC.find}</button></div><div id="v_l"></div></div>` : '<div id="v_up" aria-live="polite"></div>'; if (!s) drawUp(); else { $('v_q').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); list($('v_q').value.trim()); } }; $('v_q').nextSibling.onclick = () => list($('v_q').value.trim()); list(''); } };
+        const tab = (s) => { ['u', 's'].forEach((k) => { const on = (k === 's') === s; $('vt_' + k).setAttribute('aria-selected', on); }); $('v_box').innerHTML = s ? `<div class="vpick"><div class="qbox sm"><input id="v_q" autocomplete="off" placeholder="검색어를 입력해주세요." aria-label="영상 검색"><button type="button" class="ib" aria-label="검색">${IC.find}</button></div><div id="v_l"></div></div>` : '<div id="v_up" aria-live="polite"></div>'; if (!s) drawUp(); else { $('v_q').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); list($('v_q').value.trim()); } }; $('v_q').nextSibling.onclick = () => list($('v_q').value.trim()); list(''); raw('GET', '/admin/videos').then((r) => { if (!r.ok || JSON.stringify(r.d.videos) === JSON.stringify(vids)) return; vids = r.d.videos; if ($('v_q')) { sel(); list($('v_q').value.trim()); } }, () => {}); } }; // 창을 연 뒤 올린 영상도 보이게 목록을 다시 읽어요
+        d.querySelector('.ft [data-x]').onclick = async (e) => { if (!job || job.wait) return; e.stopPropagation(); if (await sure('영상을 전송하고 있습니다', '창을 닫으면 전송이 멈춥니다. 멈춘 전송은 같은 원본 파일을 다시 선택하면 이어서 올릴 수 있습니다.', '닫기', { no: '계속 전송' })) d.close(); };
         $('vt_u').onclick = () => tab(false); $('vt_s').onclick = () => tab(true); tab(false); sel();
         const drawM = () => { $('l_ms').innerHTML = l ? matsOf(l).map(matLine).join('') : files.map((x, i) => `<div class="mline"><span class="fnm">${IC.file}<span><b>${esc(x.name)}</b><small>${(x.size / 1048576).toFixed(2)}MB</small></span></span><button type="button" class="ib" data-fx="${i}" aria-label="${esc(x.name)} 지우기">${IC.x}</button></div>`).join(''); if (l) bindMats($('l_ms'), drawM); else $('l_ms').querySelectorAll('[data-fx]').forEach((b) => { b.onclick = () => { files.splice(+b.dataset.fx, 1); drawM(); }; }); }; drawM();
         $('l_f').onchange = async (e) => { const fs = [...e.target.files]; e.target.value = ''; if (!l) { const no = fs.find((x) => !MATEXT[x.name.split('.').pop().toLowerCase()] || x.size > 52428800); if (no) return toast(no.size > 52428800 ? '50MB까지 업로드 가능합니다' : 'PDF, DOC, PPT, XLS 파일만 올릴 수 있습니다', true); files = files.concat(fs); return drawM(); } const lb = d.querySelector('.clip span'), t = lb.textContent; lb.textContent = '업로드 중...'; try { for (const x of fs) await addFile(x, l.id); toast('첨부파일이 업로드되었습니다'); drawM(); } finally { lb.textContent = t; } };
@@ -1135,11 +1140,29 @@ let groupsAll = []; // 그룹 코드 → 이름(강의실 그룹은 정한 이�
 const groupName = (k) => { const g = groupsAll.find((x) => x.code === k); return (g && g.name) || k; };
 const SRC = { manual: '직접 등록', group: '그룹 자동 등록', apply: '수강 신청' };
 const isWebGroup = (k) => !groupsAll.some((g) => g.own && g.code === k); // 강의실에서 만든 그룹이 아니면 아임웹 그룹
+// 수강생으로 셀 줄(취소한 줄은 빼요) · 상태 이름
+const isStu = (e) => ['active', 'pending', 'expired'].includes(e.status), stuState = (e) => (e.status === 'pending' ? '승인 대기' : e.live ? '수강 중' : e.waiting ? '시작 전' : '만료');
+// 수강생 창(강좌 전체 · 기수 하나): rows() = 지금 수강 줄, add·out 은 기수 창에만(바뀌면 true)
+function peopleWin(name, rows, { file = name, add, out } = {}) {
+  let q = '';
+  return modal({ title: name + ' 수강생', w: 560, foot: '', ready: (d) => {
+    const f = d.querySelector('form');
+    const draw = () => {
+      const all = rows(), n = q.replace(/[\s-]/g, ''), tel = /^\d+$/.test(n), l = all.filter((e) => has(q, e.member.name, e.member.email, e.member.phone) || (tel && has(n, String(e.member.phone || '').replace(/\D/g, '')))), rest = out ? 0 : all.filter((e) => !(e.live || e.waiting)).length; // 전화번호는 - 가 있든 없든 찾아요
+      f.innerHTML = `<div class="row"><h3 id="dlg_t" style="margin:0">${esc(name)} 수강생 <small style="font-size:14px;font-weight:400;color:var(--t2)">${all.length}명${rest ? ` (만료·승인 대기 ${rest}명 포함)` : ''}</small></h3>${add ? `<button type="button" class="btn sm" id="p_add">${IC.plus}수강생 추가</button>` : ''}</div><div class="row" style="flex-wrap:nowrap;gap:8px;margin:20px 0 8px"><input id="p_q" class="h43" autocomplete="off" placeholder="이름, 이메일, 전화번호 검색" aria-label="이름, 이메일, 전화번호 검색" value="${esc(q)}"><button class="btn">검색</button></div><div id="p_l"></div><p class="ft"><button type="button" class="btn" id="p_csv" ${all.length ? '' : 'disabled'}>엑셀로 받기</button><button type="button" class="btn" data-x>닫기</button></p>`;
+      if (!l.length) $('p_l').innerHTML = `<p class="muted ctr">${q ? '일치하는 수강생이 없습니다' : '수강생이 없습니다'}</p>`;
+      else paged($('p_l'), l, 20, '명', (rows) => rows.map((e) => `<div class="ml"><span><b style="font-size:15px;font-weight:700">${esc(e.member.name || '이름 없음')}</b>${e.status === 'pending' ? ' <i class="chip orange">승인 대기</i>' : stuState(e) === '만료' ? ' <i class="chip">만료</i>' : ''}<small style="display:block">${esc([e.member.phone || e.member.email || e.member_code, !out && e.cohort, e.source === 'order' ? '아임웹 결제' : SRC[e.source] || '직접 등록', dot(e.created_at)].filter(Boolean).join(' · '))}</small></span>${out ? `<button type="button" class="lnk g" data-out="${e.id}">기수에서 제외</button>` : ''}</div>`).join(''), (h) => h.querySelectorAll('[data-out]').forEach((b) => { b.onclick = async () => { if (await out(rows().find((x) => x.id === b.dataset.out))) draw(); }; }));
+      if (add) $('p_add').onclick = async () => { if (await add()) draw(); };
+      $('p_csv').onclick = () => saveCsv(file + ' 수강생.csv', [['이름', '연락처', '이메일', '기수', '수강 기간', '진도', '상태'], ...all.map((e) => [e.member.name, e.member.phone, e.member.email, e.cohort, dot(e.starts_at) + ' ~ ' + (e.ends_at ? dot(e.ends_at) : '제한 없음'), (e.percent || 0) + '%', stuState(e)])]);
+    };
+    f.onsubmit = (e) => { e.preventDefault(); q = $('p_q').value; draw(); $('p_q').focus(); }; draw();
+  } });
+}
 // [수강등록] 창: 강좌를 고르고 등록. '자세히'의 이유·기수·기간은 무통장·초대 처리용
 const enrollDlg = async (m) => {
   const cs = await getCourses(); courses = cs;
-  return modal({ title: '수강 등록', w: 400, ok: '등록', body: `<label for="ecs">강좌선택</label><select id="ecs"><option value="">강좌를 선택하세요</option>${cs.map((c) => `<option value="${c.id}">${esc(c.title)}${(c.groups || []).some(isWebGroup) ? ' (아임웹 그룹 전용)' : ''}</option>`).join('')}</select><details class="more2"><summary class="lnk">자세히</summary>${m.code ? '' : '<label for="mq">회원 코드 또는 이메일</label><input id="mq" maxlength="200">'}<label for="ck">기수</label><input id="ck" maxlength="30" placeholder="비우면 강좌의 지금 기수"><label for="ed">수강 기간(일)</label><input id="ed" inputmode="numeric" maxlength="5" placeholder="비우면 설정대로, 0 = 제한 없음"><label for="reason">이유 (기록용)</label><input id="reason" maxlength="200" placeholder="예: 무통장 입금 확인"></details>`,
-    ready: (d) => { if (!m.code) d.querySelector('details').open = true; },
+  return modal({ title: '수강 등록', w: 400, ok: '등록', body: `<label for="ecs">강좌선택</label><select id="ecs"><option value="">강좌를 선택하세요</option>${cs.map((c) => `<option value="${c.id}">${esc(c.title)}${(c.groups || []).some(isWebGroup) ? ' (아임웹 그룹 전용)' : ''}</option>`).join('')}</select><details class="more2"><summary class="lnk">자세히</summary>${m.code ? '' : '<label for="mq">회원 코드 또는 이메일</label><input id="mq" maxlength="200">'}<label for="ck">기수</label><select id="ck" disabled><option value="">기수 없음</option></select><label for="ed">수강 기간(일)</label><input id="ed" inputmode="numeric" maxlength="5" placeholder="비우면 설정대로, 0 = 제한 없음"><label for="reason">이유 (기록용)</label><input id="reason" maxlength="200" placeholder="예: 무통장 입금 확인"></details>`,
+    ready: (d) => { if (!m.code) d.querySelector('details').open = true; $('ecs').onchange = () => { const c = cs.find((x) => x.id === $('ecs').value) || {}, l = cohortsOf(c.id).filter((k) => k !== c.cohort); $('ck').innerHTML = `<option value="">${c.cohort ? `지금 기수 (${esc(c.cohort)})` : '기수 없음'}</option>` + l.map((k) => `<option>${esc(k)}</option>`).join(''); $('ck').disabled = !l.length; }; },
     submit: async (d) => {
       const v = (k) => d.querySelector('#' + k).value.trim(), c = cs.find((x) => x.id === v('ecs')); if (!c) return false;
       if ((c.groups || []).some(isWebGroup)) { toast('아임웹 그룹 전용 강좌입니다. 아임웹 회원 그룹에서 추가해 주세요', true); return false; }
@@ -1150,14 +1173,16 @@ const enrollDlg = async (m) => {
 // [수강현황] 창: 회원 한 명의 강좌별 진도 · 받은 자료. 기간·기수·진도 초기화는 강좌 상자의 ⋯ 안에. 바뀐 것이 있으면 닫은 뒤 화면을 다시 그려요
 async function memberDlg(code) {
   let changed = false, all = [];
-  const load = async () => { const [m, es] = await Promise.all([api('GET', '/admin/members/' + code), api('GET', '/admin/enrollments', null, true).catch(() => [])]); all = es; return m; };
+  const load = async () => { const [m, es] = await Promise.all([api('GET', '/admin/members/' + code), api('GET', '/admin/enrollments', null, true).catch(() => [])]); all = es; if (!courses.length) courses = await getCourses(); return m; };
   const first = await load();
   const mins = (s) => (s >= 3600 ? Math.floor(s / 3600) + '<small>시간</small> ' : '') + Math.round(s % 3600 / 60) + '<small>분</small>';
   await modal({ title: '수강현황', cls: 'mem', w: 480, foot: '', ready: (d) => {
     const draw = (m) => {
+      // 취소한 강좌도 흐리게 남겨 바로 되돌릴 수 있게(강좌마다 마지막 줄 하나, 지금 듣는 강좌는 빼고)
+      const gone = [...new Map(all.filter((e) => e.member_code === code && e.status === 'canceled' && !m.courses.some((c) => c.courseId === e.course_id)).reverse().map((e) => [e.course_id, e])).values()], tOf = (e) => (courses.find((c) => c.id === e.course_id) || {}).title || '지운 강좌';
       d.querySelector('form').innerHTML = `<div class="mh"><h3 id="dlg_t">${esc(m.name || m.email || m.code)} <span class="chip orange">${m.role === 'assistant' ? '조교' : m.role ? '강사' : '수강생'}</span></h3><p style="font-size:13px">${esc(m.email || m.code)}</p><p class="hint" style="font-size:12px">가입 ${dot(m.joinedAt || m.firstAt)} · 마지막 접속 ${dot(m.lastSeenAt)}</p></div>
       <div class="mb"><div class="m4"><div><b>${m.totals.courses}<small>개</small></b>수강 강좌</div><div><b>${m.totals.doneLessons}<small>개</small></b>완료 레슨</div><div><b>${mins(m.totals.watched)}</b>총 시청</div><div><b>${m.totals.materials}<small>회</small></b>자료 받음</div></div>
-      <h4>수강 중인 강좌</h4>${m.courses.map((c) => { const e = all.find((x) => x.id === c.id) || {}, over = c.status === 'expired', web = c.source === 'group' && (courses.find((x) => x.id === c.courseId) || { groups: [] }).groups?.some(isWebGroup); return `<div class="mc"><div class="row"><b>${esc(c.course)}${over ? ' <span class="chip">만료</span>' : c.status === 'pending' ? ' <span class="chip orange">승인 대기</span>' : ''}</b>${scoped ? '' : `<span class="acts">${web ? '<span class="hint" style="margin:0">아임웹 회원 그룹에서 관리</span>' : over || c.status === 'pending' ? '' : `<button type="button" class="lnk g" data-cx="${c.id}">수강 취소</button>`}<button type="button" class="ib" data-ed="${c.id}" aria-label="${esc(c.course)} 메뉴" aria-haspopup="menu" aria-expanded="false">${IC.more}</button></span>`}</div><div class="row" style="font-size:13px"><span style="color:var(--t2)">완료 레슨 ${c.doneLessons} / ${c.lessonCount}</span><b class="pc">${c.percent} %</b></div><div class="bar" style="background:var(--line)"><i style="width:${c.percent}%"></i></div></div>`; }).join('') || '<p class="muted">수강 중인 강좌가 없습니다</p>' + (scoped ? '' : '<p style="margin:0"><button type="button" class="lnk o" id="msync">주문·그룹 다시 맞추기</button></p>')}
+      <h4>수강 중인 강좌</h4>${m.courses.map((c) => { const e = all.find((x) => x.id === c.id) || {}, over = c.status === 'expired', web = c.source === 'group' && (courses.find((x) => x.id === c.courseId) || { groups: [] }).groups?.some(isWebGroup); return `<div class="mc"><div class="row"><b>${esc(c.course)}${over ? ' <span class="chip">만료</span>' : c.status === 'pending' ? ' <span class="chip orange">승인 대기</span>' : ''}</b>${scoped ? '' : `<span class="acts">${web ? '<span class="hint" style="margin:0">아임웹 회원 그룹에서 관리</span>' : over || c.status === 'pending' ? '' : `<button type="button" class="lnk g" data-cx="${c.id}">수강 취소</button>`}<button type="button" class="ib" data-ed="${c.id}" aria-label="${esc(c.course)} 메뉴" aria-haspopup="menu" aria-expanded="false">${IC.more}</button></span>`}</div><div class="row" style="font-size:13px"><span style="color:var(--t2)">완료 레슨 ${c.doneLessons} / ${c.lessonCount}</span><b class="pc">${c.percent} %</b></div><div class="bar" style="background:var(--line)"><i style="width:${c.percent}%"></i></div></div>`; }).join('') || '<p class="muted">수강 중인 강좌가 없습니다</p>' + (scoped ? '' : '<p style="margin:0"><button type="button" class="lnk o" id="msync">주문·그룹 다시 맞추기</button></p>')}${gone.map((e) => `<div class="mc off"><div class="row"><b>${esc(tOf(e))} <span class="chip">${{ refund: '환불', rejected: '거절' }[e.closed] || '취소'}</span></b>${scoped || e.closed === 'refund' ? '' : e.closed === 'group' ? '<span class="hint">회원 그룹에서 빠짐</span>' : `<span class="acts"><button type="button" class="lnk o" data-re="${e.id}" aria-label="${esc(tOf(e))} 취소 되돌리기">취소 되돌리기</button></span>`}</div></div>`).join('')}
       ${m.opens.length ? `<h4>자료 다운로드 내역</h4>${m.opens.map((x) => { const k = courses.find((y) => y.id === x.courseId) || {}, f = (k.materials || []).find((y) => y.title === x.title), l = f && f.lesson_id && (k.lessons || []).find((y) => y.id === f.lesson_id); return `<div class="mc"><div class="row" style="flex-wrap:nowrap"><b class="fx">${IC.down2}<span>${esc(f ? matName(f) : x.title)}</span></b><span style="font-size:12px;white-space:nowrap">${dot(x.at)}</span></div><p style="margin:0;font-size:13px;color:var(--t2)"><span class="chip orange" style="font-size:11px">강좌</span> ${esc(x.course)}</p>${l ? `<p style="margin:0;font-size:13px;color:var(--t2)"><span class="chip" style="font-size:11px">강의</span> ${esc(l.title)}</p>` : ''}</div>`; }).join('')}` : ''}</div>
       <p class="ft" style="justify-content:flex-end"><button type="button" class="btn" data-x>닫기</button></p>`;
       const redo = async (say) => { changed = true; draw(await load()); if (say) toast(say); };
@@ -1166,16 +1191,17 @@ async function memberDlg(code) {
       // 강좌 상자에 없는 자세한 사실(기수·기간·등록 까닭·수료·시험)은 ⋯ 메뉴 첫 줄에
       const facts = (c, e) => [c.cohort || '기수 없음', c.endsAt ? '~' + dot(c.endsAt) : '기간 제한 없음', SRC[c.source] || '주문 ' + (e.order_no || ''), e.done && '수료 ' + dot(e.doneAt), e.quizScore != null && '시험 ' + e.quizScore + '점', e.ungraded && '미채점 ' + e.ungraded + '개', e.reason].filter(Boolean).join(' · ');
       d.querySelectorAll('[data-cx]').forEach((b) => b.onclick = async () => { if (!await sure('수강을 취소하시겠습니까?', '해당 수강생의 수강 등록이 해제됩니다.', '수강 취소')) return; await api('PATCH', '/admin/enrollments/' + b.dataset.cx, { status: 'canceled', reason: '관리자 취소' }); redo('수강이 취소되었습니다'); });
+      d.querySelectorAll('[data-re]').forEach((b) => b.onclick = async () => { await api('PATCH', '/admin/enrollments/' + b.dataset.re, { restore: true }); redo('취소를 되돌렸습니다'); });
       d.querySelectorAll('[data-ed]').forEach((b) => b.onclick = () => { const c = m.courses.find((x) => x.id === b.dataset.ed); menu(b, [{ wrap: true, t: facts(c, all.find((x) => x.id === c.id) || {}), off: true, f() {} }, ...enrollMenu(c, m.name || m.email, redo), { t: '주문·그룹 다시 맞추기', f: sync }]); });
     };
     draw(first);
   } });
   if (changed) go(curHash, curHash === 'students' ? stuAt : undefined);
 }
-// 수강 한 건의 ⋯ 메뉴(기수 수강생 창에서도 써요): c = { id, cohort, endsAt, status }
+// 수강 한 건의 ⋯ 메뉴: c = { id, courseId, cohort, endsAt, status }
 const enrollMenu = (c, name, redo) => [
   { t: '수강 기간 바꾸기', f: async () => { const v = await ask('수강 기간 바꾸기', [{ label: '끝나는 날', type: 'date', value: c.endsAt ? day(c.endsAt) : '', hint: '비우면 제한 없음. 그날 밤 12시까지 들을 수 있습니다.' }], '저장', { w: 400 }); if (v === null) return; if (v && v < day(new Date().toISOString()) && !await sure('지난 날짜입니다', '저장하면 바로 만료됩니다. 계속하시겠습니까?', '저장')) return; await api('PATCH', '/admin/enrollments/' + c.id, v ? { ends_at: v + 'T23:59:59+09:00' } : { days: 0 }); redo('수강 기간이 수정되었습니다'); } },
-  { t: '기수 바꾸기', f: async () => { const v = await ask('기수 바꾸기', [{ label: '기수', value: c.cohort || '', max: 30, hint: '비우면 기수 없음' }], '저장', { w: 400 }); if (v === null) return; await api('PATCH', '/admin/enrollments/' + c.id, { cohort: v }); redo('기수가 수정되었습니다'); } },
+  { t: '기수 바꾸기', off: !cohortsOf(c.courseId).length && !c.cohort, tip: cohortsOf(c.courseId).length ? '' : '이 강좌에는 기수가 없습니다', f: async () => { const v = await ask('기수 바꾸기', [{ label: '기수', value: c.cohort || '', list: [['', '기수 없음'], ...[...new Set(cohortsOf(c.courseId).concat(c.cohort || []))].map((k) => [k, k])] }], '저장', { w: 400 }); if (v === null) return; await api('PATCH', '/admin/enrollments/' + c.id, { cohort: v }); redo('기수가 수정되었습니다'); } },
   ...(c.status === 'expired' ? [{ t: '다시 등록', f: async () => { await api('PATCH', '/admin/enrollments/' + c.id, { status: 'active', ends_at: null, reason: '다시 등록' }); redo('다시 등록되었습니다'); } }] : []),
   { t: '진도 초기화', bad: true, f: async () => { if (!await sure('진도를 초기화하시겠습니까?', name + ' 님의 이 강좌 본 시간과 완료 표시가 지워지고 되돌릴 수 없습니다. 시험·과제·수료증은 그대로입니다.', '초기화')) return; await api('POST', '/admin/enrollments/' + c.id + '/reset-progress', {}); redo('진도가 초기화되었습니다'); } }
 ];
@@ -1184,7 +1210,7 @@ async function studentsView(arg) {
   const o = stuAt = arg && typeof arg === 'object' ? arg : {};
   const [cs, es, gs] = await Promise.all([getCourses(), api('GET', '/admin/enrollments'), api('GET', '/admin/groups', null, true).catch(() => [])]); courses = cs; groupsAll = gs;
   const wait = scoped ? [] : es.filter((e) => e.status === 'pending' && cs.some((c) => c.id === e.course_id)), title = (e) => (cs.find((c) => c.id === e.course_id) || {}).title || '';
-  main.innerHTML = `${head('수강생 관리', scoped ? '' : '<button type="button" class="btn ghost" id="byhand">회원 코드·이메일로 등록</button>')}${wait.length ? `<section class="card wl" aria-labelledby="wl_t"><div class="row"><h3 id="wl_t">수강 신청 대기</h3><span>${wait.length}건</span></div><ul>${wait.map((e) => `<li><p><b>${esc(e.member.name || '이름 없음')}</b> · ${esc(e.member.email || e.member.code)}<span>${esc(title(e))}</span></p><time datetime="${esc(e.created_at)}">${dot(e.created_at)}</time><span class="acts"><button type="button" class="btn ghost" data-no="${e.id}">거절</button><button type="button" class="btn main" data-on="${e.id}">승인</button></span></li>`).join('')}</ul></section>` : ''}
+  main.innerHTML = `${head('수강생 관리', scoped ? '' : '<button type="button" class="btn ghost" id="byhand">회원 코드·이메일로 등록</button>')}${wait.length ? `<section class="card wl" aria-labelledby="wl_t"><div class="row"><h3 id="wl_t">수강 신청 대기</h3><span>${wait.length}건</span></div><ul>${wait.map((e, i) => `<li ${i > 4 ? 'hidden' : ''}><p><b>${esc(e.member.name || '이름 없음')}</b> · ${esc(e.member.email || e.member.code)}<span>${esc(title(e))}</span></p><time datetime="${esc(e.created_at)}">${dot(e.created_at)}</time><span class="acts"><button type="button" class="btn ghost" data-no="${e.id}">거절</button><button type="button" class="btn main" data-on="${e.id}">승인</button></span></li>`).join('')}</ul>${wait.length > 5 ? `<p class="ctr" style="margin:16px 0 0"><button type="button" class="btn sm" id="wlm">${wait.length - 5}건 더 보기</button></p>` : ''}</section>` : ''}
   ${bar('', '이름, 이메일 또는 휴대폰 번호 검색', '', o.q)}<div id="sl"></div>`;
   const load = async (page) => {
     o.page = page; o.q = $('fq').value.trim(); const r = await api('GET', `/admin/members/list?size=10&page=${page}&q=${encodeURIComponent(o.q)}`), host = $('sl'); if (!host) return;
@@ -1195,6 +1221,7 @@ async function studentsView(arg) {
     host.querySelectorAll('[data-mem]').forEach((b) => b.onclick = () => memberDlg(b.dataset.mem));
   };
   onBar(() => load(1));
+  if ($('wlm')) $('wlm').onclick = (e) => { const l = main.querySelectorAll('.wl li[hidden]'); l.forEach((x) => { x.hidden = false; }); e.target.parentNode.remove(); l[0].querySelector('button').focus(); };
   if ($('byhand')) $('byhand').onclick = async () => { if (await enrollDlg({})) go('students', o); };
   // 승인·거절: 바꾸기 직전에 목록을 다시 받아, 다른 곳에서 이미 처리한 신청은 건드리지 않아요. 그동안 모든 줄의 버튼을 잠가요
   const decide = async (id, patch, say, okay = () => true) => {
@@ -1214,7 +1241,7 @@ async function studentsView(arg) {
 // ── 그룹 관리: 아임웹 회원 그룹 + 강의실에서 만든 그룹. 강좌와 잇는 곳은 강좌 편집 › 공개 대상 ──
 const GSORT = [['new', '최근 생성순'], ['old', '오래된순'], ['name', '이름순'], ['many', '인원 많은순'], ['few', '인원 적은순']];
 async function groupsView(opt) {
-  const o = opt || {}, gs = groupsAll = await api('GET', '/admin/groups'), own = gs.filter((g) => g.own);
+  const o = opt || {}, [, gl] = await Promise.all([api('GET', '/admin/config'), api('GET', '/admin/groups')]), gs = groupsAll = gl, own = gs.filter((g) => g.own);
   const key = { new: (a, b) => ((a.at || '') < (b.at || '') ? 1 : -1), old: (a, b) => ((a.at || '') > (b.at || '') ? 1 : -1), name: (a, b) => (a.name || a.code).localeCompare(b.name || b.code, 'ko'), many: (a, b) => b.members - a.members, few: (a, b) => a.members - b.members };
   main.innerHTML = `${head('그룹 관리', `<button class="btn ghost" id="gsync" type="button">아임웹 회원·그룹 동기화</button><button class="btn main" id="gnew" type="button">${IC.plus}새 그룹</button>`)}${bar('', '그룹 이름 또는 실명으로 검색', `<select id="so" aria-label="정렬">${GSORT.map(([k, n]) => `<option value="${k}" ${k === (o.sort || 'new') ? 'selected' : ''}>${n}</option>`).join('')}</select>`, o.q)}<div id="gl"></div>`;
   const pack = (g) => ({ id: g.code, name: g.name, desc: g.desc, at: g.at, members: g.list.map((x) => x.code) }); // 강의실 그룹은 설정에 통째로 저장해요
@@ -1246,7 +1273,7 @@ async function groupsView(opt) {
         ${g.own ? `<label for="gm_q">멤버 추가</label><div class="qbox"><input id="gm_q" autocomplete="off" placeholder="이름 또는 이메일 검색" value="${esc(q)}"><button class="ib" aria-label="검색">${IC.find}</button></div><div id="gm_f" aria-live="polite">${(found || []).map((x, i) => (g.list.some((y) => y.code === x.code) ? '' : line(x, `<button type="button" class="btn sm" data-gin="${i}">추가</button>`))).join('')}</div>` : ''}
         <p class="lb">멤버 목록</p>${list.map((x) => line(x, g.own ? `<button type="button" class="btn sm del" data-gout="${esc(x.code)}">삭제</button>` : '')).join('') || '<p class="muted" style="text-align:center">멤버가 없습니다</p>'}${pager(page, pages, total, '명')}`;
         onPager(f, async (p) => { await fetchWeb(p); draw2(); });
-        const set = async (l, say) => { await saveOwn(own.map((x) => (x === g ? { ...pack(x), members: l.map((y) => y.code) } : pack(x)))); g.list = list = l; g.members = total = l.length; changed = true; const k = $('gm_q').value; draw2(k); toast(say); $('gm_q').focus(); };
+        const set = async (l, say) => { await busy([...f.querySelectorAll('[data-gin],[data-gout]')], () => saveOwn(own.map((x) => (x === g ? { ...pack(x), members: l.map((y) => y.code) } : pack(x))))); g.list = list = l; g.members = total = l.length; changed = true; const k = $('gm_q').value; draw2(k); toast(say); $('gm_q').focus(); };
         f.querySelectorAll('[data-gin]').forEach((b) => b.onclick = () => { const x = found[+b.dataset.gin]; set(g.list.concat({ code: x.code, name: x.name || '', email: x.email || '' }), '멤버가 추가되었습니다'); });
         f.querySelectorAll('[data-gout]').forEach((b) => b.onclick = async () => { if (await sure('멤버를 제거하시겠습니까?', g.courses.length ? '이 그룹으로 자동 등록된 수강이 함께 해제됩니다.' : '', '제거')) set(g.list.filter((x) => x.code !== b.dataset.gout), '멤버가 제거되었습니다'); });
       };
@@ -1719,17 +1746,18 @@ async function eventsView() {
   const [list, im] = await Promise.all([api('GET', '/admin/events'), api('GET', '/admin/imweb')]);
   const card = (t, chip, lines, btn) => `<div class="card"><div class="row"><h3 style="margin:0">${t} ${chip}</h3>${btn}</div>${lines.filter(Boolean).map((x) => `<p class="muted" style="margin:8px 0 0">${x}</p>`).join('')}</div>`, bad = (t) => `<span style="color:var(--red)">${t}</span>`;
   main.innerHTML = `${head('주문 연동 기록')}${card('아임웹 연결', `<span class="chip ${im.connected ? 'ok' : 'bad'}">${im.connected ? '연결됨' : im.configured ? '동의 필요' : '앱 정보 없음'}</span>`, [im.refreshedAt ? '마지막 토큰 갱신 ' + when(im.refreshedAt) : '결제하면 자동으로 수강 등록되려면 연결이 필요합니다.', im.error && bad(`토큰 갱신 실패 (${when(im.errorAt)}): ${esc(im.error)}`)], `<button type="button" class="btn" id="imc">${im.connected ? '다시 연결' : '아임웹 연결'}</button>`)}
-  ${card('주문 맞추기', '', [`마지막 점검 ${when(im.lastSync)}`, `확인한 주문 ${im.checked}건 · 조회 실패 ${im.failed}건 · 보류 ${im.held.length}건`, `본인 확인: ${esc({ off: '아임웹 회원인지만 확인 (기본)', supabase: '강의실 계정으로 확인', 'imweb-email': '가입 이메일로 확인' }[im.authMode] || im.authMode)}`, `옵션으로 기수 나누기: ${im.cohortField ? '사용 가능' : '서버 설정 전'}`, im.held.length && bad('보류된 주문: ' + im.held.map(esc).join(', '))], '<button type="button" class="btn" id="osync">최근 주문 지금 맞추기</button>')}
+  ${card('주문 맞추기', '', [`마지막 점검 ${when(im.lastSync)}`, im.syncLate ? bad('주문 점검이 10분 넘게 끝나지 않았습니다. [최근 주문 지금 맞추기]를 눌러 주세요' + (im.syncError ? ' (' + esc(im.syncError) + ')' : '')) : im.syncError && bad('점검 오류: ' + esc(im.syncError)), `확인한 주문 ${im.checked}건 · 조회 실패 ${im.failed}건 · 보류 ${im.held.length}건`, `본인 확인: ${esc({ off: '아임웹 회원인지만 확인 (기본)', supabase: '강의실 계정으로 확인', 'imweb-email': '가입 이메일로 확인' }[im.authMode] || im.authMode)}`, `옵션으로 기수 나누기: ${im.cohortField ? '사용 가능' : '서버 설정 전'}`, im.held.length && bad('보류된 주문: ' + im.held.map(esc).join(', ')), (im.unlinked || []).length && `강좌와 연결되지 않은 상품의 최근 90일 결제: ${im.unlinked.map((x) => `<b>${esc(x.name || '상품 ' + x.productNo)}</b> ${x.count}건`).join(', ')}. 강의 상품이면 강좌 편집의 [아임웹 상품 연결]에서 이어 주세요. 책·모임처럼 강의가 아닌 상품은 그대로 두면 됩니다.`], '<button type="button" class="btn" id="osync">최근 주문 지금 맞추기</button>')}
   <p class="muted">아임웹에서 온 결제·취소 알림과 처리 결과입니다. '보류'나 '오류'가 있으면 그 주문의 상품·기수·옵션 연결을 먼저 확인하고, 급하면 수강생 관리에서 직접 등록해주세요.</p><div id="el"></div>`;
   if (!list.length) $('el').innerHTML = none('기록이 없습니다');
   else paged($('el'), list, 20, '건', (rows) => tbl(['시각||170', '주문 번호|주문|190', '회원||140', '강좌', '처리 결과|결과'], rows.map((e) => ({ c: [when(e.created_at), `<span style="overflow-wrap:anywhere">${esc(e.orderNo || '-')}</span>`, esc(e.name || '-'), esc(e.course || '-'), esc(e.result)] }))));
-  $('osync').onclick = (e) => busy(e.currentTarget, async () => { const r = await api('POST', '/admin/sync', {}); toast(`주문 ${r.checked}건을 확인했습니다${r.failed ? ' · 조회 실패 ' + r.failed + '건' : ''}${r.held.length ? ' · 보류 ' + r.held.length + '건' : ''}`); go('events'); });
+  $('osync').onclick = (e) => busy(e.currentTarget, async () => { const r = await api('POST', '/admin/sync', {}); toast(`주문 ${r.checked}건을 확인했습니다${r.failed ? ' · 조회 실패 ' + r.failed + '건' : ''}${r.held.length ? ' · 보류 ' + r.held.length + '건' : ''}`); if (r.error) toast(r.error, true); go('events'); });
   $('imc').onclick = async () => { const r = await api('POST', '/admin/imweb/connect'); window.open(r.url, '_blank', 'noopener'); toast('새 창에서 아임웹 동의를 마치고 돌아오면 연결 상태를 다시 확인합니다'); window.addEventListener('focus', () => { if ($('imc')) go('events'); }, { once: true }); };
 }
 
 // ── 영상 라이브러리: 거르기 · 카드(썸네일·길이·쓰는 강좌) · ⋯ 메뉴 ──
 const VSTATE = { uploading: ['전송 미완료', 'blue'], encoding: ['인코딩 중', 'blue'], failed: ['업로드 실패', 'bad'], checking: ['상태 확인 중', 'blue'] }, VNOTE = { uploading: '전송이 아직 끝나지 않았어요. 중단했다면 같은 원본 파일을 다시 선택해 재개하세요', encoding: '인코딩이 끝나면 선택할 수 있어요' }; // 재생 가능은 배지 없이
-let vidTimer = 0, uploading = 0;
+const VHID = '비공개 — 수강생에게 안 보여요';
+let vidTimer = 0; const sending = new Set(), fkey = (f) => 'sf_vid:' + f.name + ':' + f.size + ':' + f.lastModified; // sending = 지금 보내는 파일
 const VFILT = [['', '전체'], ['used', '사용 중'], ['unused', '사용 안 함'], ['busy', '처리중·실패']], VSORT = [['new', '최신순'], ['old', '오래된순'], ['name', '이름순'], ['long', '길이 긴순'], ['short', '길이 짧은순']];
 async function videosView() {
   clearTimeout(vidTimer); main.before(UPS); let page = 1, use = {};
@@ -1740,7 +1768,7 @@ async function videosView() {
   const cmp = { new: (a, b) => (a.at < b.at ? 1 : -1), old: (a, b) => (a.at > b.at ? 1 : -1), name: (a, b) => a.name.localeCompare(b.name, 'ko'), long: (a, b) => b.duration - a.duration, short: (a, b) => a.duration - b.duration };
   const card = (v) => { const u = use[v.id], st = VSTATE[v.state], names = u ? [...new Set(u.map((x) => x.course))] : [];
     return `<li class="vcd"><div class="vth${st ? ' busy' : ''}">${st ? `No Thumbnail<i class="chip ${st[1]}">${st[0]}</i>` : v.thumb ? `<img src="${esc(v.thumb)}_640x360" alt="" loading="lazy">` : IC.play}${v.duration ? `<span>${clock(v.duration)}</span>` : ''}<button type="button" data-vm="${esc(v.id)}" aria-label="${esc(v.name)} 메뉴" aria-haspopup="menu" aria-expanded="false"><i>${IC.more}</i></button></div>
-    <div class="vb"><div class="vn"><b title="${esc(v.name)}">${esc(v.name)}</b>${st ? '' : `<span class="chip ${u ? 'ok' : ''}">${u ? '사용 중' : '사용 안 함'}</span>`}</div><dl><dt>올린 사람</dt><dd>${esc(v.by || '-')}</dd><dt>올린 날짜</dt><dd>${dot(v.at)}</dd><dt>용량</dt><dd>${v.size ? (v.size >= 2 ** 30 ? (v.size / 2 ** 30).toFixed(1) + 'GB' : Math.max(1, Math.round(v.size / 1048576)) + 'MB') : '-'}</dd></dl>${VNOTE[v.state] ? `<div class="vu nt">${VNOTE[v.state]}</div>` : u ? `<div class="vu"><small>사용 강좌</small><b>${esc(names[0])}${names.length > 1 ? ` 외 ${names.length - 1}개 강좌` : ''}</b></div>` : ''}</div></li>`; };
+    <div class="vb"><div class="vn"><b title="${esc(v.name)}">${esc(v.name)}</b>${st ? '' : `<span class="chip ${u ? 'ok' : ''}">${u ? '사용 중' : '사용 안 함'}</span>`}</div><dl><dt>올린 사람</dt><dd>${esc(v.by || '-')}</dd><dt>올린 날짜</dt><dd>${dot(v.at)}</dd><dt>용량</dt><dd>${v.size ? (v.size >= 2 ** 30 ? (v.size / 2 ** 30).toFixed(1) + 'GB' : Math.max(1, Math.round(v.size / 1048576)) + 'MB') : '-'}</dd></dl>${VNOTE[v.state] ? `<div class="vu nt">${VNOTE[v.state]}</div>` : (!st && v.hidden ? `<div class="vu nt bad">${VHID}</div>` : '') + (u ? `<div class="vu"><small>사용 강좌</small><b>${esc(names[0])}${names.length > 1 ? ` 외 ${names.length - 1}개 강좌` : ''}</b></div>` : '')}</div></li>`; };
   const draw = (p = page) => {
     const host = $('vl'); if (!host) return; [...$('vfl').options].forEach((o, i) => { o.textContent = VFILT[i][1] + ' ' + vids.filter((v) => hit(v, VFILT[i][0])).length; }); if ($('vfl').redraw) $('vfl').redraw();
     const q = $('fq').value, l = vids.filter((v) => hit(v, $('vfl').value) && has(q, v.name, v.id)).sort(cmp[$('vso').value]), n = Math.max(1, Math.ceil(l.length / 12)); page = Math.min(p, n);
@@ -1755,15 +1783,15 @@ async function videosView() {
   const load = async () => {
     clearTimeout(vidTimer); const [d, cs] = await Promise.all([api('GET', '/admin/videos'), getCourses()]); if (!$('vl')) return; vids = d.videos; courses = cs;
     use = {}; cs.concat(trash).forEach((c) => c.lessons.forEach((l) => { if (l.vimeo_id) (use[l.vimeo_id] = use[l.vimeo_id] || []).push({ id: c.id, course: c.title, gone: trash.includes(c) }); }));
-    draw(); const tick = () => { vidTimer = setTimeout(() => { if (!$('vf')) return; if (document.hidden || uploading || pop || document.querySelector('dialog[open]')) return tick(); load(); }, 5000); };
+    draw(); const tick = () => { vidTimer = setTimeout(() => { if (!$('vf')) return; if (document.hidden || sending.size || pop || document.querySelector('dialog[open]')) return tick(); load(); }, 5000); };
     if (vids.some((v) => v.state !== 'ready' && v.state !== 'failed')) tick();
   };
   onBar(() => draw(1)); await load();
 }
-const isVideo = (f) => /^video\//.test(f.type) || /\.(mp4|mov|avi|mkv|webm)$/i.test(f.name) || (toast('지원하지 않는 파일 형식입니다', true), false);
+const isVideo = (f) => { const no = !(/^video\//.test(f.type) || /\.(mp4|mov|avi|mkv|webm)$/i.test(f.name)) ? '지원하지 않는 파일 형식입니다' : sending.has(fkey(f)) ? '이미 올리는 중입니다' : ''; if (no) toast(no, true); return !no; };
 // 파일을 나눠 보내고 영상번호를 돌려줘요(영상 라이브러리와 강의 창이 같이 씀). 인터넷이 잠깐 끊기면 서버가 받은 자리부터 저절로 이어 보내고, 멈췄다가 같은 파일을 고르면 이어서, 다 보낸 파일이면 다시 보내지 않아요
 async function sendVideo(file, show, signal) {
-  const key = 'sf_vid:' + file.name + ':' + file.size + ':' + file.lastModified; let s = JSON.parse(localStorage.getItem(key) || 'null'), off = 0, fails = 0;
+  const key = fkey(file); let s = JSON.parse(localStorage.getItem(key) || 'null'), off = 0, fails = 0;
   const pause = (ms) => new Promise((ok) => setTimeout(ok, ms)).then(() => signal.throwIfAborted());
   // 서버가 받은 자리. 영상이 없어졌으면 null, 끊긴 것이면 20초쯤 다시 물어보고 그래도 안 되면 멈춰요(새 영상을 만들지 않게)
   const got = async () => {
@@ -1775,12 +1803,12 @@ async function sendVideo(file, show, signal) {
       await pause(i * 2000);
     }
   };
-  uploading++;
+  sending.add(key);
   try {
-    if (s && s.done) { if ((await raw('GET', '/admin/videos/' + s.id)).ok) return s.id; s = null; }
+    if (s && s.done) { const r = await raw('GET', '/admin/videos/' + s.id); if (r.ok && r.d.state !== 'failed') { toast('이미 올린 영상입니다. ' + file.name); return s.id; } s = null; } // 처리에 실패한 영상이면 새로 올려요
     if (s) { off = await got(); if (off === null) { s = null; off = 0; } }
     signal.throwIfAborted();
-    if (!s) { s = await api('POST', '/admin/videos', { name: file.name, size: file.size }); localStorage.setItem(key, JSON.stringify(s)); }
+    if (!s) { s = await api('POST', '/admin/videos', { name: file.name, size: file.size }, false, true); localStorage.setItem(key, JSON.stringify(s)); }
     while (off < file.size) {
       show(Math.floor(off / file.size * 100));
       const r = await fetch(s.uploadLink, { method: 'PATCH', signal, headers: { 'Tus-Resumable': '1.0.0', 'Upload-Offset': String(off), 'Content-Type': 'application/offset+octet-stream' }, body: file.slice(off, off + 8 * 1024 * 1024) }).catch(() => null);
@@ -1791,17 +1819,21 @@ async function sendVideo(file, show, signal) {
       if (to > off) fails = 0; off = to;
     }
     show(100); localStorage.setItem(key, JSON.stringify({ id: s.id, done: true })); toast('업로드 완료! ' + file.name); return s.id;
-  } catch (e) {
-    if (!signal.aborted && !e.said) toast('업로드가 중단되었습니다. 같은 파일을 다시 선택하면 이어서 업로드합니다', true);
-    throw said(e);
-  } finally { uploading--; }
+  } catch (e) { throw said(e); /* 멈춘 까닭은 부른 화면이 남겨 보여요 */ } finally { sending.delete(key); }
 }
 async function uploadVideo(file) {
   if (!isVideo(file)) return;
   const box = document.createElement('div'), ac = new AbortController(); box.className = 'upbox';
   box.innerHTML = `<div class="row"><span>${esc(file.name)} 업로드 중...</span><span><button type="button">취소</button> <b>0%</b></span></div><div class="bar" role="progressbar" aria-label="${esc(file.name)} 업로드" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width:0"></i></div>`; UPS.appendChild(box);
   box.querySelector('button').onclick = () => { ac.abort(); toast('업로드를 취소했습니다. 같은 파일을 다시 선택하면 이어서 업로드합니다'); };
-  try { await sendVideo(file, (n) => { box.querySelector('b').textContent = n + '%'; box.querySelector('i').style.width = n + '%'; box.lastChild.setAttribute('aria-valuenow', n); }, ac.signal); } finally { box.remove(); if ($('vf')) videosView(); }
+  try { await sendVideo(file, (n) => { box.querySelector('b').textContent = n + '%'; box.querySelector('i').style.width = n + '%'; box.lastChild.setAttribute('aria-valuenow', n); }, ac.signal); box.remove(); } catch (e) {
+    if (ac.signal.aborted || e.status === 401) box.remove();
+    else { // 멈춘 까닭과 [이어 올리기]를 닫을 때까지 남겨요
+      box.innerHTML = `<p role="alert" style="margin:0 0 12px;overflow-wrap:anywhere">${esc(file.name)} — ${esc(e.status ? e.message : '업로드가 중단되었습니다. 이어 올리기를 누르면 멈춘 곳부터 다시 보냅니다')}</p><div class="row" style="justify-content:flex-start;gap:28px"><button type="button">이어 올리기</button><button type="button">닫기</button></div>`;
+      const [go2, x] = box.querySelectorAll('button'); go2.onclick = () => { box.remove(); uploadVideo(file); }; x.onclick = () => box.remove();
+    }
+  }
+  if ($('vf')) videosView();
 }
 // ── 강사·조교 관리: 담당 강좌·기수는 강좌 편집의 「담당 강사」·「기수」에서 정해요 ──
 async function staffView() {
@@ -1929,7 +1961,7 @@ async function settingsView() {
   const vinfo = async () => {
     const a = await api('GET', '/admin/videos/account', null, true).catch((e) => ({ fail: e.message })), h = $('vinfo'); if (!h) return; const gb = (n) => (n / 2 ** 30).toFixed(n < 2 ** 30 * 10 ? 1 : 0) + 'GB', li = (ok, t) => `<li><span class="chip ${ok ? 'ok' : 'bad'}">${ok ? '확인' : '점검'}</span> ${esc(t)}</li>`;
     h.innerHTML = a.fail ? `<p class="hint">${esc(a.fail)}</p>` : !a.connected ? '<p class="hint">Vimeo가 아직 연결되지 않았습니다. 서버에 Vimeo 연결 열쇠를 넣으면 이 칸이 바뀝니다.</p>'
-      : `<ul class="chks">${li(true, 'Vimeo에 연결되어 있습니다. Vimeo에서 올린 영상이 영상 라이브러리에 그대로 나옵니다')}${li(!a.free, '요금제: ' + (a.free ? '무료. 이 화면에서 바로 올리기와 재생 잠금은 유료 요금제로 바꾸면 저절로 켜집니다' : a.plan) + (a.max ? ` · 강의용 저장 용량 ${gb(a.used)} / ${gb(a.max)}` : ''))}${li(!a.open.length, a.open.length ? `다른 사이트에서도 재생되는 강의 영상 ${a.open.length}개: ` + a.open.map((x) => x.name).join(', ') : '강의에 쓰는 영상은 모두 우리 사이트에서만 재생됩니다')}</ul>` + (a.open.length ? '<p class="end"><button type="button" class="btn sm main" id="vlock">우리 사이트에서만 재생되게 하기</button></p>' : '');
+      : `<ul class="chks">${li(true, 'Vimeo에 연결되어 있습니다. Vimeo에서 올린 영상이 영상 라이브러리에 그대로 나옵니다')}${li(!a.free, '요금제: ' + (a.free ? '무료. 이 화면에서 바로 올리기와 재생 잠금은 유료 요금제로 바꾸면 저절로 켜집니다' : a.plan) + (a.max ? ` · 강의용 저장 용량 ${gb(a.used)} / ${gb(a.max)}` : ''))}${li(!a.open.length, a.open.length ? `다른 사이트에서도 재생되는 강의 영상 ${a.open.length}개: ` + a.open.map((x) => x.name).join(', ') : '강의에 쓰는 영상은 모두 우리 사이트에서만 재생됩니다')}${(a.hidden || []).length ? li(false, `Vimeo 요금제가 끝나 비공개로 바뀐 영상 ${a.hidden.length}개(수강생에게 안 보여요): ${a.hidden.map((x) => x.name).join(', ')}. Core 이상 요금제를 결제하면 저절로 다시 보입니다`) : ''}</ul>` + (a.open.length ? '<p class="end"><button type="button" class="btn sm main" id="vlock">우리 사이트에서만 재생되게 하기</button></p>' : '');
     if ($('vlock')) $('vlock').onclick = async (e) => { const b = e.currentTarget; if (await sure('강의 영상을 잠그시겠습니까?', 'Vimeo 사이트와 다른 사이트에서는 더 이상 보이지 않고, 우리 강의실에서만 재생됩니다.', '잠그기')) busy(b, vsync); };
   };
   const vsync = async () => { const r = await api('POST', '/admin/videos/domains'); toast(r.blocked ? `영상 ${r.blocked}개는 지금 Vimeo 요금제로 잠글 수 없습니다` : `영상 ${r.videos}개에 재생 허용을 다시 맞췄습니다`, !!r.blocked); await vinfo(); };
