@@ -3,7 +3,7 @@
 // app.mjs 는 아래 함수가 돌려주는 '정리된 모양'만 써요:
 //   getMember → { name, email, phone, groups } | null(없는 회원). 아임웹이 답하지 못하면 오류를 던져요
 //   주문 → { orderNo, memberCode, name, email, phone, productNos:[살아 있는 상품], canceledNos:[취소·반품 끝난 상품], options:[{ no, key }], paid, canceled }
-// env(서버에만): IMWEB_CLIENT_ID, IMWEB_CLIENT_SECRET, IMWEB_REDIRECT_URI, IMWEB_SITE_CODE, (선택) IMWEB_UNIT_CODE, IMWEB_API_BASE, IMWEB_COHORT_FIELD(주문 품목에서 옵션 값이 든 칸, 예: productInfo.optionDetailCode — 실제 주문으로 확인 필요)
+// env(서버에만): IMWEB_CLIENT_ID, IMWEB_CLIENT_SECRET, IMWEB_REDIRECT_URI, IMWEB_SITE_CODE, (선택) IMWEB_UNIT_CODE, IMWEB_API_BASE, IMWEB_COHORT_FIELD(주문 품목에서 옵션 값이 든 칸, productInfo.optionDetailCode — 12/27 실제 주문에 이 칸이 있는 것 확인, supabase-entry 의 기본값)
 // 토큰(Access 2시간·Refresh 90일, 갱신할 때마다 둘 다 바뀜)은 DB settings 표의 'imweb' 줄에 둬요.
 
 const BASE = (env) => env.IMWEB_API_BASE || 'https://openapi.imweb.me';

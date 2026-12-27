@@ -17,6 +17,6 @@ async function loadEnv() {
     const rnd = () => crypto.randomUUID() + crypto.randomUUID();
     row = await store.insert('settings', { key: 'secrets', value: { SESSION_SECRET: rnd(), CRON_SECRET: rnd() }, updated_at: new Date().toISOString() });
   }
-  return { ALLOW_ORIGINS: 'https://seniorfuture.kr,https://www.seniorfuture.kr,https://seniorfuture100-pixel.github.io', ...row.value, ...base, verifyMember: memberVerifier(base) };
+  return { ALLOW_ORIGINS: 'https://seniorfuture.kr,https://www.seniorfuture.kr,https://seniorfuture100-pixel.github.io', IMWEB_COHORT_FIELD: 'productInfo.optionDetailCode', ...row.value, ...base, verifyMember: memberVerifier(base) };
 }
 Deno.serve(async (req) => handle(req, await (envP = envP || loadEnv().catch((e) => { envP = null; throw e; })), store));
