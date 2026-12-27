@@ -256,10 +256,11 @@ const logins = (pg) => { const n = { v: 0 }; pg.on('request', (r) => { if (r.url
   await pg.route(LIST, async (r) => { const x = await r.fetch(), o = await x.json(); o.courses[1] = { ...o.courses[1], full: true }; r.fulfill(J(o)); });
   await pg.goto(B + '/#/courses'); await pg.waitForSelector('.lms-card'); assert.match(await pg.locator('.lms-card').nth(1).innerText(), /정원 마감/);
   // 승인 대기·승인 거절은 재생 자리에 까닭을 적음 (B5-05·B5-10)
-  for (const [more, re] of [[{ pending: true, full: true }, /정원이 차서 대기 중[\s\S]*승인 대기 중/], [{ closed: 'rejected', apply: true }, /승인되지 않았어요[\s\S]*수강 신청하기/]]) {
+  // 그림은 개강 전·기간 끝에만(D23)
+  for (const [more, re, pic] of [[{ pending: true, full: true }, /정원이 차서 대기 중[\s\S]*승인 대기 중/, 0], [{ closed: 'rejected', apply: true }, /승인되지 않았어요[\s\S]*수강 신청하기/, 0], [{ startsAt: '2027-02-03T00:00:00Z' }, /부터 수강할 수 있습니다/, 1], [{ expired: true, productNo: 82 }, /수강 기간이 끝났습니다/, 1]]) {
     const one = async (r) => { const x = await r.fetch(), o = await x.json(), l = { id: C1, courseId: C1, locked: true, ...more }; r.fulfill(/lessons/.test(r.request().url()) ? { ...J(l), status: 403 } : J({ ...o, enrolled: false, finish: null, ...more })); };
     await pg.route('**/api/student/courses/' + C1, one); await pg.route('**/api/student/lessons/' + L(1), one);
-    await pg.goto('about:blank'); await pg.goto(B + '/#/courses/' + C1 + '/' + L(1)); await pg.waitForSelector('.lms-lock'); assert.match(await pg.locator('.lms-lock').innerText(), re);
+    await pg.goto('about:blank'); await pg.goto(B + '/#/courses/' + C1 + '/' + L(1)); await pg.waitForSelector('.lms-lock'); assert.match(await pg.locator('.lms-lock').innerText(), re); assert.equal(await pg.locator('.lms-lock svg').count(), pic, '잠김 상자 그림 ' + re);
   }
   await pg.route('**/api/student/config', (r) => r.fulfill(J({ theme: {}, teach: true })));
   await pg.route('**/api/student/teach', (r) => r.fulfill(J([{ id: C1, title: '맡은 강좌', students: [], submissions: [{ key: TASK + '/m1', name: '김', assignment: '과제', status: 'passed', score: null, total: 0, pass: 0, body: '글', link: '', files: [], answers: null, qs: [], feedback: '좋아요', late: false, at: '2026-12-25T16:40:00.000Z' }] }])));
@@ -403,7 +404,7 @@ const adm = async (m, p, body) => { const r = await fetch(B + '/api/admin/' + p,
   }
   // 그룹 전용 강좌: 그룹 밖 회원에게는 재생 칸에 까닭
   await adm('PATCH', 'courses/' + C2, { groups: ['VIP'], groupsForce: true });
-  for (const w of [1440, 390]) { const { ctx, pg } = await fresh(w, 844); await pg.goto(B + '/#/courses/' + C2 + '/' + L(4)); await pg.waitForSelector('.lms-lock'); await pg.waitForTimeout(400); assert.match(await pg.innerText('.lms-video'), /지정된 회원만 볼 수 있는 강좌입니다\s+이 강좌는 사이트 운영자가 지정한 회원 그룹에게만 공개되어 있어요\.\n수강을 원하시면 사이트 운영자에게 문의해 주세요\.\s*$/); assert.equal(await pg.locator('.lms-lock a, .lms-lock button').count(), 0); await pg.screenshot({ path: path.join(out, 'w2-' + w + '-group.png'), fullPage: true }); await ctx.close(); }
+  for (const w of [1440, 390]) { const { ctx, pg } = await fresh(w, 844); await pg.goto(B + '/#/courses/' + C2 + '/' + L(4)); await pg.waitForSelector('.lms-lock'); await pg.waitForTimeout(400); assert.match(await pg.innerText('.lms-video'), /지정된 회원만 볼 수 있는 강좌입니다\s+이 강좌는 사이트 운영자가 지정한 회원 그룹에게만 공개되어 있어요\.\n수강을 원하시면 사이트 운영자에게 문의해 주세요\.\s*$/); assert.equal(await pg.locator('.lms-lock a, .lms-lock button').count(), 0); assert.equal(await pg.locator('.lms-lock svg').count(), 1); await pg.screenshot({ path: path.join(out, 'w2-' + w + '-group.png'), fullPage: true }); await ctx.close(); }
   await adm('PATCH', 'courses/' + C2, { groups: [] }); await adm('PATCH', 'courses/' + C1, { materials: course.materials || [] }); await adm('PATCH', 'config', { rules: { lockTasks: false } }); for (const id of [pick1, photo, link, survey]) await adm('PATCH', 'assignments/' + id, { published: false });
 }
 { // 16) 3회 채점: 사진 과제 확인 창 글(H20) · 강사가 새 창으로 여는 관리 화면(A42)
@@ -413,7 +414,8 @@ const adm = async (m, p, body) => { const r = await fetch(B + '/api/admin/' + p,
     const { ctx, pg, errs } = await fresh(w, 844); await pg.goto(B + '/#/assignments/' + id); await pg.waitForSelector('.lms-shotadd'); await pg.locator('.lms-taskform input[type=file]').setInputFiles([png, png]); await pg.waitForFunction(() => document.querySelectorAll('.lms-shot').length === 2 && !document.querySelector('.lms-fs .is-busy'));
     const q = await pg.locator('.lms-shot').first().boundingBox(); assert.ok(Math.abs(q.width - (w === 1440 ? 136 : 141)) <= 1 && Math.abs(q.height - q.width) <= 1, w + ' 올리는 사진 네모'); await pg.screenshot({ path: path.join(out, 'w3-' + w + '-photo-edit.png'), fullPage: true });
     await pg.click('.lms-tp__go'); assert.match(await pg.innerText('.lms-win'), /답안을 제출하시겠습니까\?\s+제출 후에는 답안을 수정할 수 없습니다\./); await pg.keyboard.press('Escape');
-    const go = pg.locator('.lms-gnb__teach'); assert.deepEqual([await go.getAttribute('target'), await go.getAttribute('rel')], ['_blank', 'noopener noreferrer']); assert.match(await go.getAttribute('href'), /^\/admin\/\?api=%2Fapi#t=m20261205testmember001\.\d+\.[\w-]+$/);
+    const go = pg.locator('.lms-gnb__teach'); assert.deepEqual(await go.locator('span').evaluate((e) => { const c = getComputedStyle(e); return [e.offsetHeight, c.paddingLeft, c.borderTopWidth, c.backgroundColor, c.color]; }), [32, '12px', '0px', 'rgb(255, 111, 15)', 'rgb(255, 255, 255)'], w + ' 강사 화면 단추(A42-3)');
+    assert.deepEqual([await go.getAttribute('target'), await go.getAttribute('rel')], ['_blank', 'noopener noreferrer']); assert.match(await go.getAttribute('href'), /^\/admin\/\?api=%2Fapi#t=m20261205testmember001\.\d+\.[\w-]+$/);
     const [win] = await Promise.all([ctx.waitForEvent('page'), go.click()]); await win.waitForSelector('#logout', { state: 'attached' }); await win.waitForFunction(() => /(시험 강사|김시험)님/.test(document.querySelector('#whon').textContent)); assert.ok(!/#t=/.test(win.url()), '주소에서 토큰을 지움');
     assert.match(pg.url(), new RegExp('#/assignments/' + id), '강의실 창은 그대로'); await win.waitForSelector('.dsite, .phead, #main h2'); await win.screenshot({ path: path.join(out, 'w3-' + w + '-desk.png') });
     assert.deepEqual(errs, []); await ctx.close();
