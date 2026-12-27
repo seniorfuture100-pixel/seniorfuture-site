@@ -3,6 +3,7 @@
 // (test-ui.mjs 보다 먼저 돌려요 — 처음 상태의 자료를 기대해요. 플레이라이트 위치는 PW_PATH)
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import fsm from 'node:fs';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PW_PATH || 'playwright');
@@ -55,6 +56,8 @@ const logins = (pg) => { const n = { v: 0 }; pg.on('request', (r) => { if (r.url
   await pg.keyboard.press('Escape');
   assert.equal(await pg.locator('.lms-certview').count(), 0);
   assert.equal(await pg.evaluate(() => document.activeElement.getAttribute('data-act')), 'cert');
+  // PDF 는 새 창 없이 바로 받아요. 이름은 런런과 같은 certificate-번호.pdf
+  const [pdf] = await Promise.all([pg.waitForEvent('download'), pg.click('[data-act=certpdf]')]); assert.equal(pdf.suggestedFilename(), 'certificate-SF-20261226-TEST01.pdf'); const pf = fsm.readFileSync(await pdf.path()); assert.equal(pf.subarray(0, 5).toString(), '%PDF-'); assert.ok(pf.length > 20000, 'PDF 에 그림이 들어 있음'); assert.equal(await pg.locator('.lms-win,.lms-certview,.lms-certtmp').count(), 0);
   await pg.click('[data-act=cert]'); await pg.goBack(); await pg.waitForTimeout(300);
   assert.equal(await pg.locator('.lms-certview').count(), 0, '뒤로 가면 창이 닫힘');
   // 인쇄: 수료증 창이 없으면 화면을 숨기지 않음 (B1-18)
@@ -265,6 +268,22 @@ const logins = (pg) => { const n = { v: 0 }; pg.on('request', (r) => { if (r.url
   await pg.click('.lms-acc summary'); await pg.click('[data-act=grade]'); assert.equal(await pg.inputValue('.lms-grade textarea'), '좋아요'); await pg.keyboard.press('Escape'); assert.equal(await pg.locator('.lms-win').count(), 0);
   assert.deepEqual(errs, []);
   await ctx.close();
+}
+{ // 12-0) 이어보기 덮개·순차 잠금·마감 과제 (런런 12/27 실측)
+  const api = async (m, p, body, tok) => { const r = await fetch(B + '/api' + p, { method: m, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: body && JSON.stringify(body) }); assert.ok(r.ok, m + p); return r.json(); };
+  const admin = (m, p, body) => api(m, '/admin' + p, body, 'dev-admin'), me = (await api('POST', '/auth/session', { memberCode: 'm20261205testmember001' }, '-')).token;
+  await api('POST', '/student/progress', { lessonId: L(2), position: 16, watched: 16, duration: 62, device: 'x', claim: true }, me);
+  await admin('PATCH', '/courses/' + C1, { thumb: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' }); // 표지가 있어야 덮개가 나와요
+  const day = (n) => new Date(Date.now() + n * 864e5).toISOString(), mk = async (title, late) => { const id = (await admin('POST', '/courses/' + C1 + '/assignments', { title })).id; await admin('PATCH', '/assignments/' + id, { kind: 'link', due_at: day(-1), body: '늦은 과제', opts: { late, max: 100, lesson_id: L(1) }, published: true }); return id; };
+  const shutId = await mk('마감 시험', 'block'), lateId = await mk('지각 시험', 'mark');
+  const { ctx, pg } = await fresh(1440, 900);
+  await pg.goto(B + '/#/courses/' + C1); await pg.waitForSelector('.lms-video__from:not([hidden])'); assert.match(await pg.innerText('.lms-video__from'), /^2강\. 내 사업/, '덮개는 처음부터 보이고 번호를 겹쳐 쓰지 않음');
+  await pg.click('[data-act=fromfirst]'); await pg.waitForFunction(() => { const e = document.querySelector('.lms-video__from'), c = document.querySelector('.lms-cover'); return (!e || e.hidden) && c && !c.disabled; }); assert.match(await pg.innerText('.lms-lesson[aria-current]'), /1강/);
+  await pg.goto(B + '/#/assignments/' + shutId); await pg.waitForSelector('.lms-taskform'); assert.match(await pg.innerText('.lms-taskform'), /마감일이 지나 제출할 수 없습니다[\s\S]*제출한 내용이 없습니다/); assert.equal(await pg.locator('.lms-tp__go').count(), 0);
+  await pg.goto(B + '/#/assignments/' + lateId); await pg.waitForSelector('.lms-tp__go'); assert.match(await pg.innerText('.lms-taskform'), /지금 제출하면 지각 제출로 표시됩니다/);
+  await pg.goto(B + '/#/assignments'); await pg.waitForSelector('.lms-taskcard'); await pg.click('.lms-pick__b'); await pg.click('[data-v=need]'); assert.match(await pg.locator('.lms-taskcard', { hasText: '마감 시험' }).innerText(), /마감됨/, '제출필요에 마감된 과제도 보임');
+  await admin('PATCH', '/courses/' + C1, { opts: { mode: 'seq' } }); await pg.goto(B + '/#/learn/' + C1 + '/' + L(3)); await pg.waitForSelector('.lms-lock'); assert.match(await pg.innerText('.lms-lock'), /순차 수강 강좌입니다\. 이전 강의를 먼저 완료해주세요\./); assert.equal(await pg.locator('.lms-lock svg, .lms-lock .lms-btn, .lms-lesson__no svg').count(), 0, '자물쇠·버튼 없음');
+  await admin('PATCH', '/courses/' + C1, { opts: { mode: 'free' } }); for (const id of [shutId, lateId]) await admin('PATCH', '/assignments/' + id, { published: false }); await ctx.close();
 }
 { // 12) 8개 폭: 옆으로 넘침 0. 누르는 곳은 휴대폰·태블릿(1023 이하) 44px, PC 는 런런 실측 크기(32~40)를 따르되 24px 이상. 390·1440 은 캡처
   const pages = [['my', '#/my', '.lms-mycard'], ['courses', '#/courses', '.lms-card'], ['course', '#/courses/' + C1, '.lms-learn'], ['learn', '#/learn/' + C1 + '/' + L(2), '.lms-video'], ['qna', '#/qna', '.lms-h1'], ['tasks', '#/assignments', '.lms-taskcard'], ['task', '#/assignments/' + TASK, '.lms-taskform'], ['quiz', '#/quiz/' + C1, '.lms-h1, .lms-empty'], ['certs', '#/certificates', '.lms-h1'], ['locked', '#/learn/' + C2 + '/' + L(4), '.lms-locked']];
