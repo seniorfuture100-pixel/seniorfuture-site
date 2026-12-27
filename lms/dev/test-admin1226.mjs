@@ -1,7 +1,9 @@
 // 관리 화면 점검(12/26 결함 수정 + 12/27 런런 배치·문구 기준): 새로 켠 시험 서버에서  LMS_URL=http://localhost:4642 node lms/dev/test-admin1226.mjs <캡처 폴더>
 // (처음 상태의 자료를 기대해요. 플레이라이트 위치는 PW_PATH)
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
@@ -63,7 +65,7 @@ await pg.evaluate(() => document.activeElement.blur()); await pg.fill('#capacity
 assert.equal((await adm('GET', '/courses')).filter((c) => c.title === '두 번 누르기 강좌').length, 1); assert.equal(await pg.locator('.msg').count(), 1);
 await pg.click('#addl'); await pg.waitForSelector('#l_t'); await pg.click('dialog [data-x]'); await pg.waitForSelector('dialog', { state: 'detached' }); assert.equal(await pg.locator('.les').count(), 0); // [취소]
 await pg.click('#addl'); assert.equal(await pg.isDisabled('dialog [data-ok]'), true); await pg.fill('#l_t', '한 번만'); assert.equal(await pg.isDisabled('dialog [data-ok]'), true); // 제목·영상이 있어야 [추가]
-await pg.fill('#v_q', '76979871'); await pg.keyboard.press('Enter'); await pg.locator('.vrow').first().click(); const add = pg.locator('dialog [data-ok]'); await add.click(); await add.click({ timeout: 250 }).catch(() => {}); await pg.waitForSelector('.les'); await pg.waitForTimeout(500); assert.equal(await pg.locator('.les').count(), 1);
+assert.equal(await pg.getAttribute('#vt_u', 'aria-selected'), 'true'); await pg.click('#vt_s'); await pg.fill('#v_q', '76979871'); await pg.keyboard.press('Enter'); await pg.locator('.vrow').first().click(); const add = pg.locator('dialog [data-ok]'); await add.click(); await add.click({ timeout: 250 }).catch(() => {}); await pg.waitForSelector('.les'); await pg.waitForTimeout(500); assert.equal(await pg.locator('.les').count(), 1);
 await pg.fill('#summary', '저장 안 한 설명'); // 다른 칸에 안 저장한 내용
 await pg.click('[data-le]'); await pg.waitForSelector('#l_t'); await pg.fill('#l_t', ''); await pg.click('dialog [data-ok]'); await said(/강의 제목을 입력해주세요/); await pg.fill('#l_t', '고친 이름'); await pg.click('dialog [data-ok]'); await said(/강의가 수정되었습니다/); await pg.locator('.les', { hasText: '고친 이름' }).waitFor();
 assert.equal(await pg.inputValue('#summary'), '저장 안 한 설명'); // 강의를 고쳐도 위 칸에 적던 글은 그대로
@@ -149,6 +151,18 @@ await saved('/courses/' + C1, () => pg.click('.phead [form=tf]')); await pg.wait
 await tab('events', '#imc'); await pg.click('#imc'); await said(/앱 정보/); // 서버가 거절해도 처리 안 된 오류 없음
 step('강사·설정·수료증');
 
+// ── 영상 올리기: 라이브러리(검색 줄 위 상자 · 취소 · 이어 올리기)와 강의 창([영상 업로드] → 처리가 끝나면 고른 영상) ──
+const vfile = (n, size) => { const f = path.join(os.tmpdir(), 'sf-lms-' + process.pid + '-' + n); fs.writeFileSync(f, Buffer.alloc(size, 1)); return f; }, V1 = vfile('a.mp4', 9 << 20), V2 = vfile('b.mp4', 3000);
+let free, gate = new Promise((y) => { free = y; }); await pg.route('**/tus/**', async (r) => { if (r.request().method() === 'PATCH') await gate; await r.continue().catch(() => {}); });
+await tab('videos', '#vfl'); await pg.setInputFiles('#vf', { name: '그림.png', mimeType: 'image/png', buffer: Buffer.alloc(9) }); await said(/지원하지 않는 파일 형식입니다/); assert.equal(await pg.locator('.upbox').count(), 0);
+await pg.setInputFiles('#vf', V1); await pg.locator('main .upbox', { hasText: /a\.mp4 업로드 중\.\.\./ }).waitFor(); await pg.click('.upbox button'); await pg.locator('.vcd', { hasText: /No Thumbnail[\s\S]*전송 미완료[\s\S]*다시 선택해 재개하세요/ }).waitFor(); assert.equal(await pg.locator('.upbox').count(), 0);
+await pg.setInputFiles('#vf', V1); await pg.waitForSelector('.upbox'); await tab('courses', '[data-open]'); assert.equal(await pg.isVisible('.upbox'), true); await tab('videos', '#vfl'); free(); await said(/업로드 완료! .*a\.mp4/); await pg.locator('.vcd', { hasText: '사용 안 함' }).waitFor(); assert.equal((await adm('GET', '/videos')).videos.length, 1); // 이어 올려도 영상은 하나
+await pg.click('[data-vm]'); assert.deepEqual(await pg.locator('.pop button').allInnerTexts(), ['영상번호 복사', '삭제']); await pg.keyboard.press('Escape');
+await hash('course/' + C1, '#lcard .les'); const had = await pg.locator('.les').count(); await pg.click('#addl'); await pg.fill('#l_t', '올린 강의'); await pg.setInputFiles('#v_f', V2); await pg.locator('.vwait', { hasText: '처리 완료 후 길이가 자동 반영됩니다' }).waitFor(); assert.equal(await pg.isDisabled('dialog [data-ok]'), true); // 처리 중에는 [추가] 잠김
+await adm('GET', '/videos'); await pg.locator('#v_sel', { hasText: /선택된 영상: .*b\.mp4\(\d+\)/ }).waitFor(); await pg.click('dialog [data-ok]'); await said(/강의가 추가되었습니다/); await pg.waitForFunction((n) => document.querySelectorAll('.les').length === n + 1, had); assert.match(await pg.locator('.les').last().innerText(), /올린 강의[\s\S]*1:02분/);
+await pg.click('#addl'); await pg.setInputFiles('#v_f', V2); await pg.waitForSelector('#v_sel span'); await pg.click('dialog [data-x]'); await pg.waitForSelector('dialog', { state: 'detached' }); assert.equal((await adm('GET', '/videos')).videos.length, 2); // 이미 보낸 파일은 다시 보내지 않음
+await pg.unroute('**/tus/**'); [V1, V2].forEach((f) => fs.unlinkSync(f)); await quietly();
+step('영상 올리기');
 // ── 키보드: 메뉴에서 본문까지 Tab, 초점 테두리가 보이고 숨은 칸에는 안 감 · ☰ 서랍과 목록은 Esc 로 닫힘 ──
 await adm('PATCH', '/config', { groups: [] });
 const VIEW = [['dash', '.dsite'], ['courses', '[data-open]'], ['course/' + C1, '#lcard .les'], ['expose', '#xsave'], ['tasks', '[data-a]'], ['task', '#t_title'], ['subs/' + TASK, '[data-s]'], ['materials', '[data-pen]'], ['videos', '#vfl'], ['students', '[data-mem]'], ['groups', '#gnew'], ['staff', '#sadd'], ['qa', '.post'], ['comments', '#pl'], ['settings', '#thf'], ['cert', '#pv'], ['events', '#imc']];
