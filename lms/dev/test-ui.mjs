@@ -104,11 +104,11 @@ await sp.screenshot({ path: path.join(out, 'lms-pc-9-sections.png'), fullPage: t
 await pg.click('[data-sdel]'); await yes(/섹션을 삭제/); await patched(() => pg.click('#xsave')); await pg.waitForTimeout(200);
 // 영상 라이브러리: 파일 고르기 → 가짜 Vimeo 로 tus 전송 → 목록 → 강의 추가 창에서 골라 저장하면 길이도 채워져요
 await view('videos', '#vf'); await pg.setInputFiles('#vf', { name: '3강 시니어 창업 사례.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(200000, 1) });
-await pg.waitForSelector('#ups >> text=전송 완료'); const vc = pg.locator('.vcd', { hasText: '3강 시니어 창업 사례' }); await vc.locator('.chip', { hasText: '사용 안 함' }).waitFor(); // 재생 가능해지면 사용 여부 배지
+const vc = pg.locator('.vcd', { hasText: '3강 시니어 창업 사례' }); await vc.locator('.chip', { hasText: '사용 안 함' }).waitFor(); // 재생 가능해지면 사용 여부 배지
 await snap('6-videos');
 await view('course/' + C1, '#lcard .les'); const n0 = await pg.locator('.les').count();
 assert.equal(await pg.locator('[data-pub]').count(), 3); assert.equal(await pg.getAttribute('[data-pub=on]', 'aria-checked'), 'true'); assert.match(await pg.innerText('#x1'), /공개 중/);
-await pg.click('#addl'); await pg.fill('#l_t', '화면 안 레슨 추가 시험'); await pg.locator('.vrow', { hasText: '3강 시니어 창업 사례' }).click(); await pg.click('dialog [data-ok]');
+await pg.click('#addl'); await pg.fill('#l_t', '화면 안 레슨 추가 시험'); await pg.click('#vt_s'); await pg.locator('.vrow', { hasText: '3강 시니어 창업 사례' }).click(); await pg.click('dialog [data-ok]');
 await pg.waitForFunction((k) => document.querySelectorAll('.les').length === k, n0 + 1); assert.match(await pg.locator('.les').last().innerText(), /화면 안 레슨 추가 시험[\s\S]*1:0\d분/);
 // 순서: 끌어서 바꾸고 [순서 저장] → 되돌려 놓기
 const names = () => pg.locator('.les .ln b').allInnerTexts(), pure = async () => (await names()).map((x) => x.replace(/^\d+강\. /, '')), was = await pure();

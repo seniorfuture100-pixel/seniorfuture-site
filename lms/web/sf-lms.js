@@ -281,7 +281,7 @@
     if (a && g.scrollWidth > g.clientWidth) g.scrollLeft += a.getBoundingClientRect().right - g.getBoundingClientRect().right + 20;
   }
   function thumb(c, more) {
-    return '<div class="lms-thumb' + (c.thumb ? '' : ' lms-thumb--none') + '">' + (c.thumb ? '<img src="' + esc(c.thumb) + '" alt="" loading="lazy">' : '<span aria-hidden="true">No Image</span>') + (more || '') + '</div>';
+    return '<div class="lms-thumb' + (c.thumb ? '' : ' lms-thumb--none') + '"' + (/^\d+$/.test(c.previewVideo || '') ? ' data-pv="' + c.previewVideo + '"' : '') + '>' + (c.thumb ? '<img src="' + esc(c.thumb) + '" alt="" loading="lazy">' : '<span aria-hidden="true">No Image</span>') + (more || '') + '</div>';
   }
   function bar(pct) { return '<div class="lms-bar" role="progressbar" aria-label="진도" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div>'; }
 
@@ -1405,7 +1405,25 @@
         });
       }, no);
     });
-    window.addEventListener('resize', fit);
+    // 카드에 마우스를 0.5초 올리면 썸네일 위에 소리 없는 미리보기(번호는 서버가 수강 중인 사람에게만 줘요). 움직임 줄이기를 켠 기기와 휴대폰은 안 나와요
+  var pvCard = null, pvTimer = 0;
+  function preview(e) {
+    var c = e.type === 'mouseover' && e.target.closest ? e.target.closest('.lms-card,.lms-mycard') : null;
+    if (c === pvCard) return;
+    clearTimeout(pvTimer);
+    var old = pvCard && pvCard.querySelector('.lms-thumb iframe'), t = c && c.querySelector('[data-pv]');
+    if (old) old.parentNode.removeChild(old);
+    pvCard = c;
+    if (!t || !window.matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches) return;
+    pvTimer = setTimeout(function () {
+      var f = document.createElement('iframe');
+      f.title = '강좌 미리보기 영상'; f.tabIndex = -1; f.setAttribute('allow', 'autoplay');
+      f.src = 'https://player.vimeo.com/video/' + t.getAttribute('data-pv') + '?autoplay=1&muted=1&background=1&loop=1';
+      t.appendChild(f);
+    }, 500);
+  }
+  app.addEventListener('mouseover', preview); app.addEventListener('mouseleave', preview);
+  window.addEventListener('resize', fit);
     window.addEventListener('hashchange', route);
     window.addEventListener('pagehide', saveLeaving);
     document.addEventListener('visibilitychange', function () {
