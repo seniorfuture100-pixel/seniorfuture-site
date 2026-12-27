@@ -21,23 +21,26 @@ for (const [w, h, tag, mobile] of [[1280, 900, 'pc', false], [390, 844, 'm', tru
   await open('', '.lms-mycard');                                   // 첫 화면 = 내 학습
   assert.equal(await pg.locator('#learnrun-app').isVisible(), false); // 런런 칸은 숨김
   assert.match(await pg.locator('.lms-gnb').innerText(), /강좌목록\s*내 학습\s*내 Q&A\s*내 과제\s*내 수료증/);
-  assert.match(await pg.locator('.lms-mycard .lms-btn').innerText(), /이어보기|다시 보기/);
+  assert.match(await pg.locator('.lms-mycard .lms-btn').textContent(), /이어보기/); // 휴대폰에서만 보이는 버튼(PC 는 카드 전체를 눌러요 — 런런과 같음)
+  assert.equal(await pg.locator('.lms-mycard .lms-btn').isVisible(), mobile);
   await shot('1-my');
 
   await open('#/courses', '.lms-card');
   assert.equal(await pg.locator('.lms-card').count(), 2);          // 비공개 강좌는 안 보임
   await shot('2-courses');
 
-  await open('#/courses/' + C1, '.lms-lessons');
+  await open('#/courses/' + C1, '.lms-learn');
+  if (mobile) await pg.waitForFunction(() => location.hash.indexOf('#/learn/') === 0); // 휴대폰은 수강 중인 강좌를 열면 바로 레슨 화면
   await shot('3-course');
 
   await open('#/learn/' + C1 + '/' + L(2), '.lms-video');
   await pg.waitForTimeout(2500);
   assert.equal(await pg.locator('.lms-lesson.is-current').count(), 1);
   if (mobile) { await pg.locator('.lms-sheet-open').click(); await pg.waitForTimeout(400); assert.ok(await pg.locator('.lms-side').isVisible()); await shot('4b-sheet'); await pg.locator('.lms-sheet-close').click(); }
-  await pg.locator('[data-panel=comment]').click();
+  await pg.locator('[data-panel=comment]:visible').click();                  // PC 는 탭, 휴대폰은 접는 칸
   await pg.locator('#lms-in-comment').fill('잘 봤어요 ' + tag);
   await pg.locator('[data-box=comment] button[type=submit]').click();
+  await pg.waitForSelector('.lms-win >> text=댓글을 등록했습니다'); await pg.click('.lms-win [data-act=winclose]');
   await pg.waitForSelector('[data-box=comment] .lms-post');
   await shot('4-learn');
 
@@ -46,14 +49,14 @@ for (const [w, h, tag, mobile] of [[1280, 900, 'pc', false], [390, 844, 'm', tru
   await shot('5-locked');
 
   await open('#/certificates', '.lms-empty, .lms-cert');
-  await open('#/qna', '.lms-empty, .lms-post');
+  await open('#/qna', '.lms-nobox, .lms-myqa');
   // 과제 제출
-  await open('#/assignments', '.lms-taskform');
+  await open('#/assignments', '.lms-taskcard'); await pg.locator('.lms-taskcard .lms-btn').first().click(); await pg.waitForSelector('.lms-taskform');
   await pg.locator('.lms-taskform textarea').fill('소감 ' + tag);
   await pg.locator('.lms-taskform input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') }); // 파일도 같이 올려요
-  await pg.locator('.lms-taskform button[type=submit]').click();
-  await pg.waitForSelector('.lms-task .lms-chip');
-  assert.match(await pg.locator('.lms-task').first().innerText(), /올린 파일이 있어요/);
+  await pg.waitForSelector('.lms-frow >> text=photo.png'); await pg.locator('.lms-tp__go').click(); await pg.click('[data-act=wingo]');
+  await pg.waitForSelector('.lms-win >> text=/과제를 (제출|수정)했습니다/'); await pg.click('.lms-win [data-act=winclose]');
+  assert.match(await pg.locator('.lms-taskform').innerText(), /photo\.png\s*낸 파일/);
   await shot('7-task');
   // 수료 시험: 남은 강의를 본 것으로 만든 뒤 시험 → 통과 → 수료증
   const tok = (await (await fetch(B + '/api/auth/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ memberCode: 'm20261205testmember001' }) })).json()).token;
@@ -72,7 +75,7 @@ for (const [w, h, tag, mobile] of [[1280, 900, 'pc', false], [390, 844, 'm', tru
 
   // 로그인 안 한 손님
   await pg.goto(B + '/guest'); await pg.waitForSelector('.lms-empty');
-  assert.match(await pg.locator('.lms-empty').innerText(), /로그인이 필요해요/);
+  assert.match(await pg.locator('.lms-empty').innerText(), /로그인이 필요합니다/);
   await shot('6-guest');
   await ctx.close();
 }
@@ -164,7 +167,7 @@ await pg.click('[data-tab=cert]'); await pg.waitForSelector('#pv'); await pg.cli
 await pg.screenshot({ path: path.join(out, 'lms-admin-10-cert.png'), fullPage: true });
 await pg.goto(B + '/#/courses/' + C1); await pg.waitForSelector('.lms-files a[data-file]');
 await pg.waitForFunction(() => document.getElementById('sf-lms-app').style.getPropertyValue('--o') === '#0a7a4b'); // 테마 색이 손님 화면에
-const [mw] = await Promise.all([ctx.waitForEvent('page'), pg.click('.lms-files a[data-file]')]); await mw.waitForURL(/dev-upload\/materials\//); await mw.close(); // 올린 자료 파일 열기
+const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('.lms-files a[data-file]')]); assert.equal(dl.suggestedFilename(), '점검 자료.pdf'); // 올린 자료는 새 창 없이 원래 이름으로 받아요(런런과 같음)
 await pg.goto(B + '/shop_view/?idx=103'); await pg.waitForSelector('.buy_btns .lms-go');                   // 상품 화면: 수강 중이면 [수강하기]만
 assert.equal(await pg.locator('._btn_buy').isVisible(), false);
 // 런런처럼 [새 강좌]는 바로 편집 화면: 이름·상품을 적고 저장하면 그때 만들어져요

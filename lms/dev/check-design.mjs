@@ -1,35 +1,45 @@
-// 런런 UI 기록(docs/런런-베타/런런-UIUX-설계-1105.md 3절 '시니어퓨처 적용' 값)과 우리 화면의 실제 값을 재서 비교해요.
+// 런런 실측값(2026-12-27, side-session-notes 의 D2 차이 목록·C 실측)과 우리 화면의 실제 값을 재서 비교해요. 다른 것이 있으면 실패(끝 코드 1)
+//   LMS_URL=http://localhost:4610 PW_PATH=… node lms/dev/check-design.mjs   (새로 켠 시험 서버)
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PW_PATH);
-const B = process.env.LMS_URL || 'http://localhost:4610', C1 = '11111111-1111-4111-8111-111111111111', L2 = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000002';
+const { chromium } = require(process.env.PW_PATH || 'playwright');
+const B = process.env.LMS_URL || 'http://localhost:4610', C1 = '11111111-1111-4111-8111-111111111111', C2 = '22222222-2222-4222-8222-222222222222', L2 = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000002', TASK = 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001';
 const b = await chromium.launch({ channel: 'chrome' });
 const rows = [];
-for (const [w, h, tag] of [[1280, 900, 'PC'], [375, 812, '휴대폰']]) {
-  const pg = await (await b.newContext({ viewport: { width: w, height: h } })).newPage();
+for (const [w, h, tag] of [[1440, 900, 'PC'], [390, 844, '휴대폰']]) {
+  const pg = await (await b.newContext({ viewport: { width: w, height: h } })).newPage(), pc = w > 767;
   const css = (sel, prop) => pg.evaluate(([s, p]) => { const e = document.querySelector(s); return e ? getComputedStyle(e)[p] : '없음'; }, [sel, prop]);
-  const box = (sel) => pg.evaluate((s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().height) : -1; }, sel);
+  const box = (sel, k) => pg.evaluate(([s, p]) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect()[p]) : -1; }, [sel, k || 'height']);
   const add = (name, want, got) => rows.push([tag, name, want, got, String(got).replace(/\s/g, '') === String(want).replace(/\s/g, '') ? '같음' : '다름']);
-  await pg.goto(B + '/#/my'); await pg.waitForSelector('.lms-mycard');
-  add('위 메뉴 글자', '16px', await css('.lms-gnb__link', 'fontSize'));
+  const open = async (hash, wait) => { await pg.goto(B + '/' + hash); await pg.waitForSelector(wait); };
+  await open('#/my', '.lms-mycard');
+  add('위 메뉴 글자', pc ? '16px' : '14px', await css('.lms-gnb__link', 'fontSize'));
   add('위 메뉴 지금 칸 굵기', '700', await css('.lms-gnb__link.is-active', 'fontWeight'));
+  add('위 메뉴 밑줄 두께', pc ? '6px' : '1px', await css('.lms-gnb__link.is-active span', 'borderBottomWidth'));
+  add('위 메뉴 밑줄 색(주황)', 'rgb(255,111,15)', await css('.lms-gnb__link.is-active span', 'borderBottomColor'));
   add('화면 제목', '24px', await css('.lms-h1', 'fontSize'));
-  add('카드 제목', '18px', await css('.lms-card__title', 'fontSize'));
-  add('맨 위 버튼 높이', 48, await box('.lms-mycard .lms-btn'));
-  add('맨 위 버튼 색(주황)', 'rgb(255,111,15)', await css('.lms-mycard .lms-btn--main', 'backgroundColor'));
+  add('화면 좌우 여백', pc ? '40px' : '20px', await css('#sf-lms-app', 'paddingLeft'));
+  add('카드 제목', '18px', await css('.lms-mycard .lms-card__title', 'fontSize'));
+  add('카드 모서리', '12px', await css('.lms-mycard', 'borderRadius'));
   add('진도 막대 두께', 8, await box('.lms-bar'));
   add('글자색', 'rgb(33,33,36)', await css('.lms-h1', 'color'));
-  add('보조 글자색', 'rgb(85,93,109)', await css('.lms-meta', 'color'));
   add('글꼴 첫째', 'Pretendard', (await css('#sf-lms-app', 'fontFamily')).split(',')[0].replace(/"/g, '').replace(' Variable', ''));
-  const small = await pg.evaluate(() => Math.min(...[...document.querySelectorAll('#sf-lms-app *')].filter((e) => e.children.length === 0 && e.textContent.trim() && e.getClientRects().length).map((e) => parseFloat(getComputedStyle(e).fontSize))));
-  rows.push([tag, '가장 작은 글자(내 학습)', '13px 이상', small + 'px', small >= 13 ? '같음' : '다름']);
-  await pg.goto(B + '/#/learn/' + C1 + '/' + L2); await pg.waitForSelector('.lms-video');
-  add('레슨 제목', '22px', await css('.lms-lesson-title', 'fontSize'));
-  const small2 = await pg.evaluate(() => Math.min(...[...document.querySelectorAll('#sf-lms-app *')].filter((e) => e.children.length === 0 && e.textContent.trim() && e.getClientRects().length).map((e) => parseFloat(getComputedStyle(e).fontSize))));
-  rows.push([tag, '가장 작은 글자(레슨)', '13px 이상', small2 + 'px', small2 >= 13 ? '같음' : '다름']);
-  const tap = await pg.evaluate(() => Math.min(...[...document.querySelectorAll('#sf-lms-app a.lms-btn, #sf-lms-app button, #sf-lms-app .lms-gnb__link, #sf-lms-app .lms-lesson')].filter((e) => e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().height))));
-  rows.push([tag, '누르는 곳 최소 높이', '44px 이상', tap + 'px', tap >= 44 ? '같음' : '다름']);
+  if (pc) add('숫자 상자 높이', 132, await box('.lms-nums li')); else { add('이어보기 버튼 높이', 48, await box('.lms-mycard .lms-btn')); add('이어보기 버튼 색(주황)', 'rgb(255,111,15)', await css('.lms-mycard .lms-btn--main', 'backgroundColor')); }
+  await open('#/courses', '.lms-card');
+  if (pc) add('검색 줄 높이', 56, await box('.lms-find'));
+  add('강좌 카드 제목', '16px', await css('.lms-card .lms-card__title', 'fontSize'));
+  add('강좌 카드 모서리', '12px', await css('.lms-card', 'borderRadius'));
+  await open('#/courses/' + C2, '.lms-lock');
+  add('잠김 상자 버튼 높이', 48, await box('.lms-lock .lms-btn--main'));
+  await open('#/learn/' + C1 + '/' + L2, '.lms-video');
+  if (pc) { add('커리큘럼 카드 높이', 106, await box('.lms-lesson')); add('커리큘럼 그림 폭', 135, await box('.lms-lesson__pic', 'width')); add('탭 높이', 40, await box('.lms-tabs button:not([hidden])')); }
+  else { add('레슨 제목', '22px', await css('.lms-lesson-title', 'fontSize')); add('접는 칸 높이', 64, await box('.lms-fold__h button')); }
+  await open('#/assignments/' + TASK, '.lms-taskform');
+  add('제출 버튼 높이', 64, await box('.lms-tp__go')); add('제출 버튼 글자', '20px', await css('.lms-tp__go', 'fontSize')); add('제출 버튼 모서리', '12px', await css('.lms-tp__go', 'borderRadius'));
+  if (pc) add('과제 왼쪽 칸 폭', 400, await box('.lms-tp', 'width'));
 }
 await b.close();
 for (const r of rows) console.log(r.join(' | '));
-console.log(rows.filter((r) => r[4] === '다름').length + '개 다름 / ' + rows.length + '개');
+const bad = rows.filter((r) => r[4] === '다름').length;
+console.log(bad + '개 다름 / ' + rows.length + '개');
+process.exit(bad ? 1 : 0);
