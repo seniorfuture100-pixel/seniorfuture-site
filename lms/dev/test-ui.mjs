@@ -68,7 +68,10 @@ for (const [w, h, tag, mobile] of [[1280, 900, 'pc', false], [390, 844, 'm', tru
   await pg.locator('input[name=q0][value="0"]').check(); await pg.locator('input[name=q1][value="0"]').check();
   await pg.locator('.lms-quiz button').click();
   await pg.waitForSelector('.lms-empty__t');
-  await open('#/certificates', '.lms-cert');
+  // 과제는 채점에서 합격해야 수료(그 전에는 '채점을 기다리고 있어요')
+  const grade = (status) => fetch(B + '/api/admin/submissions/bbbbbbbb-bbbb-4bbb-8bbb-000000000001/m20261205testmember001', { method: 'PATCH', headers: { 'content-type': 'application/json', authorization: 'Bearer dev-admin' }, body: JSON.stringify({ status }) });
+  await open('#/courses/' + C1, '.lms-finish >> visible=true'); if (tag === 'pc') assert.match(await pg.locator('.lms-finish >> visible=true').first().innerText(), /과제 채점을 기다리고 있어요/);
+  await grade('passed'); await open('#/certificates', '.lms-cert'); await grade('returned'); // 다음 폭에서 다시 내요
   // 가로 넘침 없음
   assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), tag + ' 가로 넘침');
   assert.deepEqual(errs, []);

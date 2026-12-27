@@ -62,7 +62,9 @@ for (const pg of [false, true]) {
     await me('POST', '/student/courses/' + C1 + '/quiz', { answers: [0, 0] });
     await me('POST', '/student/assignments/' + TASK, { body: '소감' });
     let row = (await s.adm('GET', '/admin/enrollments?course=' + C1)).data[0];
-    assert.deepEqual([row.percent, row.done, row.quizScore, row.ungraded, !!row.doneAt], [100, true, 100, 1, true], T('수료·수료일·점수·미채점'));
+    assert.deepEqual([row.percent, row.done, row.quizScore, row.ungraded, !!row.doneAt], [100, false, 100, 1, false], T('채점 전에는 수료 아님'));
+    await s.adm('PATCH', '/admin/submissions/' + TASK + '/' + MEMBER, { status: 'passed' }); row = (await s.adm('GET', '/admin/enrollments?course=' + C1)).data[0];
+    assert.deepEqual([row.percent, row.done, row.quizScore, row.ungraded, !!row.doneAt], [100, true, 100, 0, true], T('수료·수료일·점수'));
     const d = (await s.adm('GET', '/admin/dashboard')).data; assert.deepEqual([d.completed, d.perCourse[0].completed], [1, 1], T('수료 인원'));
     // 진도 초기화: 본 기록만 처음으로, 시험·과제는 그대로
     assert.equal((await s.adm('POST', '/admin/enrollments/' + row.id + '/reset-progress')).data.ok, true);

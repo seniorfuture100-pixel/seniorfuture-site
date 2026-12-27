@@ -319,7 +319,7 @@
     if (!f || (f.quiz === 'none' && !f.tasks)) return '';
     if (f.done) return '<p class="lms-finish is-done">' + ico('check') + '수료했어요.' + (f.cert ? ' <a href="#/certificates">수료증 보기</a>' : '') + '</p>';
     if (f.quiz !== 'none') h += '<li>' + (f.quiz === 'passed' ? '수료 시험 통과' : f.lessonsDone ? '<a href="#/quiz/' + c.id + '">수료 시험 보기</a>' : '수료 시험은 모든 강의를 본 뒤') + '</li>';
-    if (f.tasks) h += '<li>' + (f.tasksLeft ? '<a href="#/assignments">과제 ' + f.tasksLeft + '개 남음</a>' : '과제 제출 완료') + '</li>';
+    if (f.tasks) h += '<li>' + (f.tasksLeft > f.tasksWait ? '<a href="#/assignments">과제 ' + (f.tasksLeft - f.tasksWait) + '개 남음</a>' : f.tasksWait ? '과제 채점을 기다리고 있어요' : '과제 완료') + '</li>';
     if (f.tasksClosed) h += '<li>마감된 과제 ' + f.tasksClosed + '개는 낼 수 없어요. 고객센터로 문의해 주세요.</li>';
     return '<div class="lms-finish"><b>수료까지</b><ul>' + h + '</ul></div>';
   }
@@ -600,6 +600,7 @@
         if (player) player.pause();
         return over('else');
       }
+      if (st === 403) { state.lesson = null; stopPlayer(); return openLesson(); } // 보는 중에 환불·만료·제외됐어요 → 영상을 닫고 까닭을 보여요
       if (st !== 200) return;
       if (d.done && !state.done) { state.done = true; state.fresh = true; markDone(); }
       var k = $('.lms-video__skip'); if (k) k.hidden = !(state.ended && !d.done); // 건너뛰어 끝낸 강의는 완료가 아니라고 알려요
@@ -1181,7 +1182,7 @@
     };
     var load = function (was) { // was: 신청하는 사이 동의문·마감이 바뀌어(409) 다시 그릴 때, 적어 둔 이름·번호
       xhr('GET', '/public/webinars/' + id, null, null, function (st, d) {
-        if (st !== 200) { card.innerHTML = '<p class="closed">웨비나 정보를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.</p>'; return; }
+        if (st !== 200) { card.innerHTML = '<p class="closed">' + (st === 404 ? '종료되었거나 없는 웨비나입니다.' : '웨비나 정보를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.') + '</p>'; return; }
         w = d;
         card.innerHTML = '<h3>' + esc(w.title) + '</h3><p class="meta">' + when() + ' · 강사 ' + esc(w.instructor) + ' · ' + esc(w.place || '온라인 라이브') + '</p>' +
           (!w.ready || !w.consent ? '<p class="closed" role="status">신청 준비 중입니다. 잠시 뒤 다시 확인해 주세요.</p>' : !w.isOpen ? '<p class="closed" role="status">신청이 마감되었습니다.</p>' :

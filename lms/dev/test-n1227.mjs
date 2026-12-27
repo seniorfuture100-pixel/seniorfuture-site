@@ -101,8 +101,8 @@ for (const pg of [false, true]) {
     assert.equal((await s.adm('GET', A + '?q=0001')).data.total, 1); assert.equal((await s.adm('GET', A + '?q=' + encodeURIComponent('둘'))).data.total, 1); assert.equal((await s.adm('GET', A + '?q=' + encodeURIComponent('없음'))).data.total, 0);
     const p1 = A + '/' + row().id; assert.equal((await s.adm('PATCH', p1, { attended: true })).data.attended, true); assert.equal((await s.adm('PATCH', p1, { attended: 'yes' })).status, 400); assert.equal((await s.adm('GET', A)).data.summary.attended, 1); assert.equal((await s.adm('PATCH', p1, { attended: null })).data.attended, null);
     assert.ok((await s.adm('POST', p1 + '/cancel')).data.canceled_at); l = (await s.adm('GET', A)).data; assert.deepEqual([l.total, l.summary.applicants, l.summary.canceled], [2, 1, 1]);
-    assert.equal((await ask(w.id, { ...ok, name: '홍 다시' })).status, 200); assert.deepEqual([row().name, row().canceled_at, s.db.webinar_applicants.length], ['홍 다시', null, 2], T('취소한 번호는 다시 신청하면 되살아남'));
-    const csv = (await s.adm('GET', A + '/csv')).data; assert.deepEqual([csv.name, csv.lines.length, csv.lines[0].slice(0, 6)], ['웨비나신청자_무료 웨비나.csv', 3, ['이름', '휴대폰', '회원', '신청 일시', '상태', '참석']]); assert.ok(csv.lines.some((x) => x[0] === '홍 다시' && x[2] === '회원' && x[6] === '동의'));
+    assert.equal((await ask(w.id, { ...ok, name: '홍 다시' })).status, 200); assert.deepEqual([row().name, row().canceled_at, s.db.webinar_applicants.length], ['홍 시험', null, 2], T('취소한 번호는 다시 신청하면 되살아나지만 이름·동의는 처음 것 그대로'));
+    const csv = (await s.adm('GET', A + '/csv')).data; assert.deepEqual([csv.name, csv.lines.length, csv.lines[0].slice(0, 6)], ['웨비나신청자_무료 웨비나.csv', 3, ['이름', '휴대폰', '회원', '신청 일시', '상태', '참석']]); assert.ok(csv.lines.some((x) => x[0] === '홍 시험' && x[2] === '회원' && x[6] === '동의'));
 
     // 개인정보 파기 · 발송은 연결 전
     assert.equal((await s.adm('POST', p1 + '/purge')).status, 200); assert.deepEqual([row().name, row().phone, row().agree], [null, null, null]); assert.equal((await s.adm('GET', A)).data.total, 1); assert.equal((await s.adm('PATCH', p1, { attended: true })).status, 404);

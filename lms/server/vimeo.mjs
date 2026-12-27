@@ -50,7 +50,7 @@ export async function create(env, name, size) {
     embed: { title: { name: 'hide', owner: 'hide', portrait: 'hide' }, buttons: { like: false, watchlater: false, share: false, embed: false }, logos: { vimeo: false } }
   });
   const id = j.uri.split('/').pop();
-  await allow(env, id);
+  try { await allow(env, id); } catch (e) { await remove(env, id).catch(() => {}); throw e; } // 도메인을 못 넣으면 방금 만든 빈 자리를 지워요(다시 누를 때마다 빈 영상이 쌓이지 않게)
   return { id, uploadLink: j.upload.upload_link };
 }
 

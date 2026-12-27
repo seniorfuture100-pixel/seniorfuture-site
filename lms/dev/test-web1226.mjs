@@ -358,7 +358,7 @@ const adm = async (m, p, body) => { const r = await fetch(B + '/api/admin/' + p,
     if (v === 390 || v === 1440) await pg.screenshot({ path: path.join(out, 'n3-card-' + v + '.png') });
   }
   await adm('PATCH', W, { open: false }); await pg.reload(); await says('신청이 마감되었습니다.'); assert.equal(await C.locator('form').count(), 0);
-  await pg.evaluate(() => { const e = document.createElement('div'); e.className = 'learnrun-webinar'; e.setAttribute('data-webinar', '99999999-9999-4999-8999-999999999999'); document.body.appendChild(e); }); await pg.locator('.learnrun-webinar >> text=웨비나 정보를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.').waitFor(); // 늦게 생긴 자리·없는 웨비나
+  await pg.evaluate(() => { const e = document.createElement('div'); e.className = 'learnrun-webinar'; e.setAttribute('data-webinar', '99999999-9999-4999-8999-999999999999'); document.body.appendChild(e); }); await pg.locator('.learnrun-webinar >> text=종료되었거나 없는 웨비나입니다.').waitFor(); // 늦게 생긴 자리·없는 웨비나
   assert.deepEqual(errs, []);
   await ctx.close();
 }

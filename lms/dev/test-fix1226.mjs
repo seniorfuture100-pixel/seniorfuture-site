@@ -137,7 +137,8 @@ for (const pg of [false, true]) {
     assert.equal((await s.call('GET', '/student/courses/' + C1, null, await s.login('m20261227notenrolled1'))).status, 404);
     await s.adm('PATCH', '/admin/courses/' + C1, { published: true, open_at: new Date(Date.now() + 864e5).toISOString() });
     assert.equal((await prog({})).status, 404);
-    assert.equal((await s.call('GET', '/student/lessons/' + L(1), null, me)).status, 404);
+    const soon = await s.call('GET', '/student/lessons/' + L(1), null, me); assert.deepEqual([soon.status, !!soon.data.startsAt, JSON.stringify(soon.data).includes('vimeo')], [403, true, false], tag + '산 사람에게는 개강 예정으로');
+    assert.equal((await s.call('GET', '/student/lessons/' + L(1), null, other)).status, 404); assert.equal((await s.call('GET', '/student/lessons/' + L(1) + '/comments', null, me)).status, 404);
     assert.equal((await s.call('POST', '/student/assignments/' + A1, { body: '글' }, me)).status, 404);
     assert.equal((await s.call('POST', '/student/courses/' + C1 + '/materials', { title: '강의안' }, me)).status, 404);
     assert.equal((await s.call('GET', '/student/assignments', null, me)).data.length, 0);
@@ -169,6 +170,9 @@ for (const pg of [false, true]) {
     assert.equal(qz.score, 0, tag + 'false·[] 는 1번 보기가 아니에요');
     const ok = (await s.call('POST', '/student/courses/' + C1 + '/quiz', { answers: [0, 0] }, me)).data;
     assert.equal(ok.passed, true); assert.equal(ok.best, 100);
+    assert.equal((await s.call('GET', '/student/certificates', null, me)).data.length, 0, tag + '채점 전에는 수료증이 안 나와요');
+    assert.deepEqual((({ tasks, tasksLeft, tasksWait, done }) => [tasks, tasksLeft, tasksWait, done])((await s.call('GET', '/student/courses/' + C1, null, me)).data.finish), [1, 1, 1, false]);
+    await s.adm('PATCH', '/admin/submissions/' + A1 + '/' + MEMBER, { status: 'passed' });
     // 수료증: 한 번 발급되면 수강 기간이 끝나거나 강의가 더해져도 번호·날짜 그대로
     const c0 = (await s.call('GET', '/student/certificates', null, me)).data;
     assert.equal(c0.length, 1); assert.match(c0[0].no, /^CERT-103-\d{6}-00001$/); assert.equal(c0[0].no.slice(9, 15), c0[0].doneDay.replace(/-/g, '').slice(0, 6));
@@ -215,6 +219,67 @@ for (const pg of [false, true]) {
     assert.equal((await s.adm('GET', '/admin/dashboard')).status, 200);
     assert.equal((await s.call('GET', '/health')).data.v.length > 0, true);
   }
+}
+
+// ── 12/27 흐름 검수: 예약 공개 · 보류 알림 · 환불 · 신청 중 결제 · 설정 동시 저장 · 횟수 제한 ──
+for (const pg of [false, true]) {
+  const tag = pg ? '[실제형 DB] ' : '[시험 DB] ', DAY = 864e5, near = (x, ms) => Math.abs(Date.parse(x) - ms) < 60000;
+  { // 예약 공개 강좌를 산 사람: 구매 버튼 대신 개강 예정, 기간은 공개일부터
+    const s = mk({ pg, imweb: true }), open = Date.now() + 10 * DAY;
+    s.im.members[M2] = { memberCode: M2, name: '이회원', email: 'm2@example.com', callnum: '' };
+    await s.adm('PATCH', '/admin/courses/' + C1, { open_at: new Date(open).toISOString() });
+    const t = await s.login(M2), prod = async () => (await s.call('GET', '/student/product/103', null, t)).data;
+    assert.deepEqual([(await prod()).courseId, (await prod()).startsAt], [null, null]); assert.equal((await s.call('GET', '/student/courses/' + C1, null, t)).status, 404, tag + '안 산 사람에게는 없는 강좌');
+    // 결제하고 같은 탭으로 돌아오면(앞 확인에서 1분 뒤부터) 다시 로그인하지 않아도 바뀌어요
+    s.im.orders.S1 = order('S1', M2, [103]); const real = Date.now; Date.now = () => real() + 61000;
+    let p; try { p = await prod(); } finally { Date.now = real; }
+    assert.deepEqual([p.button, p.courseId, near(p.startsAt, open)], [false, C1, true], tag + '상품 화면');
+    const e = live(s.db, M2, C1)[0]; assert.ok(near(e.starts_at, open) && near(e.ends_at, open + 30 * DAY), tag + '30일은 공개일부터');
+    const v = (await s.call('GET', '/student/courses/' + C1, null, t)).data; assert.deepEqual([v.enrolled, near(v.startsAt, open)], [false, true]);
+    assert.ok((await s.call('GET', '/student/courses', null, t)).data.some((c) => c.id === C1), tag + '내 학습에도 보여요');
+    // 공개 시각을 바꾸면 시작·끝도 따라와요
+    await s.adm('PATCH', '/admin/courses/' + C1, { open_at: new Date(open - 4 * DAY).toISOString() }); assert.ok(near(live(s.db, M2, C1)[0].starts_at, open - 4 * DAY) && near(live(s.db, M2, C1)[0].ends_at, open + 26 * DAY));
+    await s.adm('PATCH', '/admin/courses/' + C1, { open_at: null }); assert.ok(near(live(s.db, M2, C1)[0].ends_at, Date.now() + 30 * DAY)); assert.equal((await s.call('GET', '/student/lessons/' + L(1), null, t)).status, 200); assert.equal((await prod()).button, true);
+  }
+  { // 끝난 기수·다른 기수를 산 결제도 알림에 나와요. 기수를 옮기거나 등록하면 사라져요
+    const s = mk({ pg, imweb: true }), day = (n) => new Date(Date.now() + n * DAY).toISOString().slice(0, 10), unset = async () => (await s.adm('GET', '/admin/unset-orders')).data, per = (a, b) => ({ cohorts: ['1기', '2기'], periods: [{ cohort: '1기', start: day(-9), end: day(9) }, { cohort: '2기', start: day(a), end: day(b) }] });
+    await s.adm('PATCH', '/admin/courses/' + C1, { cohort: '2기', opts: per(-5, 20) });
+    const e = live(s.db, MEMBER, C1)[0]; await s.adm('PATCH', '/admin/enrollments/' + e.id, { cohort: '1기' });
+    s.im.orders.K1 = order('K1', MEMBER, [103]); await s.call('POST', '/cron/sync', {}, 'dev-cron');
+    assert.deepEqual((await unset()).map((x) => [x.orderNo, x.why, x.cohort, x.current]), [['K1', 'other', '2기', '1기']], tag + '다른 기수'); assert.equal((await s.adm('GET', '/admin/dashboard')).data.alerts.unset, 1);
+    await s.adm('PATCH', '/admin/enrollments/' + e.id, { cohort: '2기' }); assert.equal((await unset()).length, 0);
+    s.im.members[M2] = { memberCode: M2, name: '이회원', email: 'm2@example.com', callnum: '' }; s.im.orders.K2 = order('K2', M2, [103]);
+    await s.adm('PATCH', '/admin/courses/' + C1, { opts: per(-9, -2) });
+    await s.call('POST', '/cron/sync', {}, 'dev-cron'); const mine = async () => (await unset()).filter((x) => x.memberCode === M2); assert.deepEqual((await mine()).map((x) => [x.why, x.cohort]), [['ended', '2기']], tag + '끝난 기수');
+    assert.equal((await s.adm('POST', '/admin/unset-orders', { orderNo: 'K2', courseId: C1, cohort: '1기' })).status, 200); assert.equal((await mine()).length, 0);
+  }
+  { // 환불: 기간만 늘려 준 수강은 닫히고, 다 지난 연장의 환불은 새로 산 수강에 손대지 않아요. 신청 대기 중 결제하면 그 줄이 주문 수강이 돼요
+    const { enrollByOrder, cancelByOrder } = await import('../server/app.mjs'), s = mk({ pg }), past = (n) => new Date(Date.now() - n * DAY).toISOString(), buy = (no, pn = 103) => enrollByOrder(s.store, { orderNo: no, memberCode: M2, productNos: [pn] }), row = (no) => s.db.enrollments.find((e) => e.order_no === no);
+    await buy('A'); await buy('B'); Object.assign(row('A'), { starts_at: past(70), ends_at: past(5) }); Object.assign(row('B'), { starts_at: past(35), ends_at: past(5) }); await buy('C');
+    const end = row('C').ends_at; await cancelByOrder(s.store, 'B'); assert.deepEqual([row('B').status, row('C').status, row('C').ends_at], ['canceled', 'active', end], tag + '지난 연장 환불');
+    Object.assign(row('C'), { status: 'expired', ends_at: past(1) }); await s.adm('PATCH', '/admin/enrollments/' + row('C').id, { days: 10 }); assert.equal(row('C').status, 'active');
+    assert.equal(await cancelByOrder(s.store, 'C'), '1건 제외', tag + '기간만 늘린 수강 환불'); assert.equal(row('C').status, 'canceled');
+    await s.adm('PATCH', '/admin/enrollments/' + row('C').id, { status: 'active' }); assert.match(await cancelByOrder(s.store, 'C'), /손으로 바꾼 수강 1건/);
+    await s.adm('PATCH', '/admin/courses/' + C3, { published: true, apply_open: true, approval: true, product_no: 555 }); await s.call('POST', '/student/courses/' + C3 + '/apply', {}, await s.login(M2)); await s.adm('PATCH', '/admin/courses/' + C3, { approval: false });
+    await buy('D', 555); assert.deepEqual(s.db.enrollments.filter((e) => e.member_code === M2 && e.course_id === C3).map((e) => [e.order_no, e.source, e.status]), [['D', 'order', 'active']], tag + '신청 대기 중 결제');
+  }
+  { // 설정을 동시에 저장해도 서로 지우지 않아요
+    const s = mk({ pg }); await Promise.all([{ categories: ['가'] }, { productText: '나' }, { rules: { lockTasks: true } }].map((b) => s.adm('PATCH', '/admin/config', b)));
+    const c = (await s.adm('GET', '/admin/config')).data; assert.deepEqual([c.categories, c.productText, c.rules.lockTasks], [['가'], '나', true], tag + '동시 저장');
+  }
+  { // 주소를 꾸며 가며(x-forwarded-for) 틀려도 암호 횟수 제한이 걸려요. 전에 맞게 들어온 주소는 그동안에도 들어와요
+    const s = mk({ pg }), real = Date.now; Date.now = () => real() + (pg ? 4 : 2) * 3600e3;
+    try {
+      const go = (ip, k, h) => s.call('GET', '/admin/dashboard', null, k, { headers: { 'x-forwarded-for': ip, ...h } });
+      assert.equal((await go('8.8.8.8', 'dev-admin')).status, 200); let last; for (let i = 0; i < 302; i++) last = await go('10.1.' + (i >> 7) + '.' + (i & 127), 'wrong');
+      assert.equal(last.status, 429, tag + '주소를 바꿔 가며 틀려도 막힘'); assert.equal((await go('8.8.8.8', 'dev-admin')).status, 200);
+    } finally { Date.now = real; }
+  }
+}
+{ // 도메인을 못 넣으면 방금 만든 빈 영상을 지워요
+  const { fakeVimeo } = await import('./fake-vimeo.mjs'), vf = fakeVimeo('http://x'), gone = [];
+  const s = mk({ env: { ALLOW_ORIGINS: 'https://example.org', VIMEO_TOKEN: 'dev-vimeo', VIMEO_FETCH: async (r, i) => { const q = new Request(r, i); if (q.url.includes('/privacy/domains/')) return new Response('{}', { status: 500 }); if (q.method === 'DELETE') gone.push(q.url); return vf(q); } } });
+  assert.equal((await s.adm('POST', '/admin/videos', { name: '영상', size: 5 })).status, 502); assert.equal(gone.length, 1);
 }
 
 // ── 실제형 DB 만: 1,000줄 넘는 표를 끝까지 읽어요 (B4-12) ──

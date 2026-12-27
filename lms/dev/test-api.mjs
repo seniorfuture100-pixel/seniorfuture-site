@@ -93,6 +93,8 @@ assert.equal((await call('GET', '/student/certificates', null, token)).data.leng
 assert.equal((await call('POST', '/student/assignments/' + task.id, { link: 'javascript:1' }, token)).status, 400);
 assert.equal((await call('POST', '/student/assignments/' + task.id, { body: '좋았어요' }, token)).status, 200);
 assert.equal((await call('GET', '/student/assignments', null, token)).data[0].submission.status, 'submitted');
+assert.equal((await call('GET', '/student/certificates', null, token)).data.length, 0); // 채점 전에는 아직
+await call('PATCH', '/admin/submissions/' + task.id + '/' + MEMBER, { status: 'passed' }, 'dev-admin');
 assert.equal((await call('GET', '/student/certificates', null, token)).data.length, 1);
 await call('PATCH', '/admin/submissions/' + task.id + '/' + MEMBER, { status: 'returned', feedback: '조금 더 써 주세요' }, 'dev-admin');
 assert.equal((await call('GET', '/student/certificates', null, token)).data.length, 0); // 다시 내기 = 미제출
