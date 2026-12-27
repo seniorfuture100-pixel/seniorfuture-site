@@ -83,7 +83,7 @@ const logins = (pg) => { const n = { v: 0 }; pg.on('request', (r) => { if (r.url
   await pg.unroute(LIST);
   await pg.goto(B + '/#/assignments'); await pg.waitForSelector('.lms-taskcard');
   assert.equal(await fs('.lms-taskcard .lms-btn'), '15px/700'); assert.match(await pg.locator('.lms-taskcard').innerText(), /제출필요[\s\S]*과제 제출하기/);
-  await pg.click('.lms-taskcard .lms-btn'); await pg.waitForSelector('.lms-taskform'); assert.equal(await fs('.lms-tp__go'), '20px/500'); assert.match(pg.url(), new RegExp('#/assignments/' + TASK));
+  await pg.click('.lms-taskcard .lms-btn'); await pg.waitForSelector('.lms-taskform'); assert.equal(await fs('.lms-tp__go'), '15px/700'); assert.match(pg.url(), new RegExp('#/assignments/' + TASK));
 
   // 6) 느릴 때 메뉴를 연달아 눌러도 늦게 온 앞 화면이 덮어쓰지 않음 (B1-03·B6-03)
   await pg.route('**/api/student/assignments', async (r) => { await new Promise((ok) => setTimeout(ok, 1200)); r.continue(); });
