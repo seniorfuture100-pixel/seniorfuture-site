@@ -171,6 +171,15 @@ for (const pg of [false, true]) {
     ord('920002', 'op3'); await s.adm('POST', '/admin/sync', {}); im.orders['920002'].payments[0].paymentStatus = 'REFUND_COMPLETE'; assert.equal((await put({ orderNo: '920002', cohort: '1기' })).status, 409, T('그사이 환불한 주문은 등록 안 됨'));
   }
 
+  { // 알림의 가장 최근 시각(B11): 세는 글만, 없으면 null
+    const s = mk({ pg }), ME = 'm20261227latest0000' + +pg, me = await at(s, ME), LA = async (p) => { const { data } = await s.adm('GET', '/admin/' + p), a = data.alerts || data; return [a.latestQAAt, a.latestSubmissionAt, a.latestCommentAt]; }, talk = '/student/lessons/' + L(1) + '/comments', same = (x, y) => Math.abs(Date.parse(x) - Date.parse(y)) < 1; await enroll(s, ME, C1);
+    assert.deepEqual(await LA('alerts'), [null, null, null]);
+    for (const n of ['1', '2']) await me('POST', talk, { body: '질문 ' + n, kind: 'qa' }); await me('POST', '/student/assignments/' + TASK, { body: '소감' }); await me('POST', talk, { body: '댓글' });
+    const row = (x) => s.db.comments.find((y) => y.body === x); row('질문 1').created_at = '2026-12-01T00:00:00.000Z'; row('질문 2').created_at = '2026-12-02T00:00:00.000Z'; Object.assign(s.db.submissions[0], { created_at: '2026-12-03T00:00:00.000Z', updated_at: '2026-12-04T00:00:00.000Z' });
+    for (const p of ['alerts', 'dashboard']) { const v = await LA(p); assert.ok(same(v[0], '2026-12-02') && same(v[1], '2026-12-04') && same(v[2], row('댓글').created_at), T(p + ' ' + v)); }
+    await s.adm('PATCH', '/admin/comments/' + row('질문 2').id, { answer: '답' }); await s.adm('PATCH', '/admin/submissions/' + TASK + '/' + ME, { status: 'passed' }); await new Promise((r) => setTimeout(r, 5)); await s.adm('POST', '/admin/comments/read'); const v = await LA('alerts'); assert.ok(same(v[0], '2026-12-01'), T('답한 질문은 빠짐')); assert.deepEqual(v.slice(1), [null, null], T('채점한 것·읽은 댓글은 빠짐'));
+  }
+
   { // 강사로 관리 화면: 맡은 강좌·기수만
     const s = mk({ pg }); await enroll(s, M2, C1, { cohort: '2기' }); await enroll(s, M3, C2); s.db.members.push({ code: TEACH, name: '박강사', email: 't@example.com', phone: null, groups: null, created_at: new Date().toISOString() });
     const me = await at(s), b = await at(s, M2), d = await at(s, M3), say = async (f, n) => (await f('POST', '/student/lessons/' + L(n) + '/comments', { body: '질문', kind: 'qa' })).data.pop(), q1 = await say(me, 1), q2 = await say(b, 1), q3 = await say(d, 4);
@@ -186,7 +195,10 @@ for (const pg of [false, true]) {
     await me('POST', '/student/assignments/' + TASK, { body: '소감' }); const fp = (n) => tc('GET', '/admin/file?path=' + encodeURIComponent(n)); assert.equal((await fp('tasks/' + TASK + '/' + MEMBER + '/a.pdf')).status, 200); assert.equal((await fp('materials/' + C2 + '/a.pdf')).status, 403);
     await staff({ cohorts: ['2기'] }); assert.deepEqual(await see(), [1, 1, 1, 1, 1], T('맡은 기수만')); assert.equal((await tc('GET', '/admin/submissions')).data.length, 0); assert.equal((await tc('PATCH', '/admin/submissions/' + TASK + '/' + MEMBER, { status: 'passed' })).status, 404); assert.equal((await tc('PATCH', '/admin/comments/' + q2.id, { answer: '답' })).status, 200);
     await staff({ courses: [] }); assert.deepEqual(await see(), [0, 0, 0, 0, 0], T('담당이 없으면 아무것도 못 봄'));
-    await s.adm('PATCH', '/admin/config', { instructorScope: false }); assert.equal((await tc('GET', '/admin/enrollments')).data.length, 3, T('제한을 끄면 전체')); await s.adm('PATCH', '/admin/config', { instructorScope: true });
+    await s.adm('PATCH', '/admin/config', { instructorScope: false }); assert.equal((await tc('GET', '/admin/enrollments')).data.length, 3, T('제한을 끄면 전체'));
+    // 연동 배지: 참·거짓만. 끊겼으면 false
+    const im = async (f) => (await f('GET', '/admin/dashboard')).data.imwebConnected; assert.deepEqual([await im(tc), await im(s.adm)], [false, false]); s.db.settings.push({ key: 'imweb', value: { refreshToken: 'dev' }, updated_at: new Date().toISOString() }); assert.deepEqual([await im(tc), await im(s.adm)], [true, true], T('연동됨')); s.db.settings.pop();
+    await s.adm('PATCH', '/admin/config', { instructorScope: true });
     // 조교: 관리 화면 없음. 모든 강의 열람은 스위치를 켠 뒤에만
     await staff({ role: 'ta', courses: [] }); assert.equal((await tc('GET', '/admin/me')).status, 401); assert.equal((await tc('GET', '/student/lessons/' + L(1))).status, 403); await s.adm('PATCH', '/admin/config', { rules: { assistantAll: true } }); assert.equal((await tc('GET', '/student/lessons/' + L(1))).status, 200); assert.equal((await tc('POST', '/student/comments/' + q1.id + '/answer', { answer: 'x' })).status, 403, T('조교는 답변 못 함'));
     // 본인 확인이 없는 운영 서버에서는 강사 입장을 열지 않아요
@@ -194,32 +206,37 @@ for (const pg of [false, true]) {
     const cfg = (await s.adm('GET', '/admin/config')).data.staff[0]; assert.deepEqual([cfg.memberName, cfg.email], ['박강사', 't@example.com']); assert.equal(s.db.settings.find((x) => x.key === 'config').value.staff[0].email, undefined, T('연락처는 설정에 저장 안 함'));
   }
 
-  { // 강사: 맡은 강좌의 생성·수정·영상·수강생·카테고리·노출·수료증(런런 권한 표). 남의 것과 사이트 설정은 그대로
+  { // 강사: 맡은 강좌의 내용·영상·수강생만. 공개 설정·강좌옵션·새 강좌·노출·카테고리·수강 등록과 취소는 범위 제한을 끈 뒤에만(12/27 채점 A42)
     const vf = fakeVimeo('http://x'), s = mk({ pg, env: { VIMEO_TOKEN: 'dev-vimeo', VIMEO_FETCH: vf } }), conf = (b) => s.adm('PATCH', '/admin/config', b), staff = (x) => conf({ staff: [{ code: TEACH, role: 'instructor', name: '박 선생님', courses: [C1], ...x }, { code: M3, role: 'ta', courses: [] }] });
     await staff(); await conf({ rules: { teacherAdmin: true }, categories: ['가', '나'], sections: [{ id: 's1', name: '추천', courses: [{ id: C2 }, { id: C1 }] }] }); await s.adm('PATCH', '/admin/courses/' + C2, { categories: ['나'] }); await enroll(s, M2, C2); const e2 = s.db.enrollments.find((e) => e.course_id === C2).id;
     const tc = await at(s, TEACH), all = async () => (await s.adm('GET', '/admin/courses')).data; assert.deepEqual([(await tc('GET', '/student/config')).data.teacherAdmin, (await (await at(s))('GET', '/student/config')).data.teacherAdmin], [true, false], T('강사에게만 관리 화면 링크'));
     // 강좌·강의·과제
-    const mine = (await tc('POST', '/admin/courses', { title: '강사 강좌' })).data; assert.ok(mine.id && mine.sort > 3); assert.deepEqual((await tc('GET', '/admin/courses')).data.map((c) => c.id), [C1, mine.id], T('만든 강사가 담당이 됨')); assert.deepEqual((await s.adm('GET', '/admin/config')).data.staff.map((x) => x.courses), [[C1, mine.id], []]);
-    assert.equal((await tc('PATCH', '/admin/courses/' + C1, { title: '고친 제목', product_no: 103, groups: [], published: false })).data.title, '고친 제목', T('상품·그룹이 그대로면 저장됨'));
+    const mine = (await s.adm('POST', '/admin/courses', { title: '강사 강좌' })).data; await staff({ courses: [C1, mine.id] }); assert.deepEqual((await tc('GET', '/admin/courses')).data.map((c) => c.id), [C1, mine.id]);
+    const before = JSON.stringify([s.db.courses, s.db.enrollments, s.db.settings.find((x) => x.key === 'config')]), OWNER_DID = [['POST', '/admin/courses', { title: 'x' }], ...[{ published: false }, { published: true }, { open_at: null }, { opts: { cohorts: ['9기'] } }, { opts: { cert_tpl: null } }, { days: 3 }, { apply_open: true }, { approval: true }, { capacity: 1 }, { cohort: '1기' }, { sort: 1 }, { section: '추천' }].map((x) => ['PATCH', '/admin/courses/' + C1, { title: 'x', ...x }]), ['PATCH', '/admin/config', { sections: [] }], ['PATCH', '/admin/config', { categories: ['가', '나', '다'] }], ['POST', '/admin/categories/rename', { from: '가', to: '다' }], ['POST', '/admin/categories/delete', { name: '가' }], ['POST', '/admin/enrollments', { member_code: M2, course_id: C1 }]];
+    for (const [m, p, x] of OWNER_DID) { const q = await tc(m, p, x); assert.deepEqual([q.status, q.data.error], [403, '운영자만 할 수 있습니다'], T(m + ' ' + p + ' ' + JSON.stringify(x))); } assert.equal(JSON.stringify([s.db.courses, s.db.enrollments, s.db.settings.find((x) => x.key === 'config')]), before, T('아무것도 바뀌지 않음'));
+    assert.equal((await tc('PATCH', '/admin/courses/' + C1, { title: '고친 제목', summary: '소개', categories: ['가'], product_no: 103, groups: [] })).data.title, '고친 제목', T('상품·그룹이 그대로면 저장됨'));
     const l = (await tc('POST', '/admin/courses/' + mine.id + '/lessons', { title: '첫 강의' })).data; assert.equal((await tc('PATCH', '/admin/lessons/' + l.id, { title: '1강' })).data.title, '1강'); assert.equal((await tc('POST', '/admin/lessons/' + l.id + '/delete', {})).status, 200);
     assert.equal((await tc('PATCH', '/admin/lessons/' + L(4), { title: 'x' })).status, 404); assert.equal((await tc('POST', '/admin/lessons/' + L(4) + '/delete', {})).status, 404); assert.equal(s.db.lessons.find((x) => x.id === L(4)).title, '1주차. 오리엔테이션', T('남의 강의는 그대로'));
     const a = (await tc('POST', '/admin/courses/' + mine.id + '/assignments', { title: '과제' })).data; assert.equal((await tc('PATCH', '/admin/assignments/' + a.id, { title: '과제 1' })).status, 200);
     // 영상: 내가 올린 것과 맡은 강좌에 쓰는 것만
     const theirs = (await s.adm('POST', '/admin/videos', { name: '남의 영상', size: 3 })).data.id, own = (await tc('POST', '/admin/videos', { name: '내 영상', size: 3 })).data.id; assert.deepEqual((await tc('GET', '/admin/videos')).data.videos.map((x) => [x.id, x.by]), [[own, '박 선생님']]); assert.deepEqual([(await tc('GET', '/admin/videos/' + own)).status, (await tc('GET', '/admin/videos/' + theirs)).status], [200, 404]);
-    // 수강생: 회원 코드로 등록·기간·해제·진도 초기화. 남의 강좌 수강생은 못 보고 못 바꿔요
-    const e = (await tc('POST', '/admin/enrollments', { member_code: M2, course_id: C1 })).data; assert.equal(e.status, 'active'); assert.equal((await tc('PATCH', '/admin/enrollments/' + e.id, { days: 5 })).status, 200); assert.equal((await tc('POST', '/admin/enrollments/' + e.id + '/reset-progress', {})).status, 200);
-    assert.deepEqual([(await tc('POST', '/admin/enrollments', { member_code: M2, course_id: C2 })).status, (await tc('PATCH', '/admin/enrollments/' + e2, { status: 'canceled' })).status, (await tc('POST', '/admin/enrollments/' + e2 + '/reset-progress', {})).status], [404, 404, 404]);
-    assert.deepEqual((await tc('GET', '/admin/members/list')).data.list.map((x) => x.code).sort(), [MEMBER, M2].sort()); assert.equal((await tc('PATCH', '/admin/enrollments/' + e.id, { status: 'canceled' })).status, 200);
-    // 설정: 카테고리·맡은 강좌의 노출만 보이고 바뀜
+    // 수강생: 기간·진도 초기화만. 등록·취소는 끝나는 날로 돌려서도 못 해요. 남의 강좌 수강생은 못 보고 못 바꿔요
+    const e = (await enroll(s, M2, C1)).data, set = async (x) => (await tc('PATCH', '/admin/enrollments/' + e.id, x)).status; assert.equal((await tc('PATCH', '/admin/enrollments/' + e.id, { days: 5 })).status, 200); assert.equal((await tc('POST', '/admin/enrollments/' + e.id + '/reset-progress', {})).status, 200);
+    assert.deepEqual([(await tc('POST', '/admin/enrollments', { member_code: M2, course_id: C2 })).status, (await tc('PATCH', '/admin/enrollments/' + e2, { status: 'canceled' })).status, (await tc('POST', '/admin/enrollments/' + e2 + '/reset-progress', {})).status], [403, 404, 404]);
+    assert.deepEqual((await tc('GET', '/admin/members/list')).data.list.map((x) => x.code).sort(), [MEMBER, M2].sort()); assert.deepEqual([await set({ status: 'canceled' }), await set({ status: 'canceled', reason: '기수에서 제외' }), await set({ status: 'expired' }), await set({ ends_at: '2026-01-01' })], [403, 403, 403, 403], T('수강 취소'));
+    await s.adm('PATCH', '/admin/enrollments/' + e.id, { status: 'expired' }); assert.deepEqual([await set({ status: 'active' }), await set({ days: 5 })], [403, 403], T('다시 등록')); await s.adm('PATCH', '/admin/enrollments/' + e.id, { status: 'active', ends_at: '2026-01-01' }); assert.equal(await set({ days: 5 }), 403, T('끝나는 날이 지난 줄을 다시 열기')); await s.adm('PATCH', '/admin/enrollments/' + e.id, { status: 'canceled' });
+    // 설정: 맡은 강좌의 것만 보이고, 범위 제한을 끄면 노출·카테고리·새 강좌·공개·옵션·수강 등록도 돼요(운영진·사이트 설정은 여전히 운영자만)
     let c = (await tc('GET', '/admin/config')).data; assert.deepEqual([c.staff, c.groups, c.origins, c.sections[0].courses], [[], [], undefined, [{ id: C1, isVisible: true }]]);
-    c = (await tc('PATCH', '/admin/config', { sections: [{ id: 's1', name: '바꾼 이름', courses: [{ id: C1, isVisible: false }, { id: mine.id }, { id: C3 }] }] })).data; assert.equal(c.staff.length, 0);
-    assert.deepEqual((await s.adm('GET', '/admin/config')).data.sections, [{ id: 's1', name: '추천', courses: [{ id: C2, isVisible: true }, { id: C1, isVisible: false }, { id: mine.id, isVisible: true }] }], T('남의 강좌 자리는 그대로')); assert.equal((await tc('PATCH', '/admin/config', { sections: [{ id: 's9', name: '새', courses: [] }] })).status, 403);
-    assert.deepEqual([(await tc('PATCH', '/admin/config', { categories: ['가'] })).status, (await tc('POST', '/admin/categories/rename', { from: '나', to: '다' })).status, (await tc('PATCH', '/admin/config', { categories: ['나', '라'] })).status, (await tc('POST', '/admin/categories/rename', { from: '라', to: '마' })).status], [403, 403, 200, 200], T('남이 쓰는 카테고리는 못 지움')); assert.deepEqual((await s.adm('GET', '/admin/config')).data.categories, ['나', '마']); assert.equal((await s.adm('GET', '/admin/config')).data.staff.length, 2, T('운영진 목록은 그대로'));
+    await conf({ instructorScope: false }); assert.equal((await tc('GET', '/admin/me')).data.scoped, false);
+    c = (await tc('PATCH', '/admin/config', { sections: [{ id: 's1', name: '바꾼 이름', courses: [{ id: C1, isVisible: false }, { id: C2 }] }] })).data; assert.equal(c.staff.length, 0);
+    assert.deepEqual((await s.adm('GET', '/admin/config')).data.sections, [{ id: 's1', name: '추천', courses: [{ id: C1, isVisible: false }, { id: C2, isVisible: true }] }], T('섹션 이름은 그대로')); assert.equal((await tc('PATCH', '/admin/config', { sections: [{ id: 's9', name: '새', courses: [] }] })).status, 403);
+    assert.deepEqual([(await tc('PATCH', '/admin/config', { categories: ['나', '라'] })).status, (await tc('POST', '/admin/categories/rename', { from: '라', to: '마' })).status], [200, 200]); assert.deepEqual((await s.adm('GET', '/admin/config')).data.categories, ['나', '마']);
+    assert.ok((await tc('POST', '/admin/courses', { title: '새 강좌' })).data.id); assert.deepEqual([(await tc('PATCH', '/admin/courses/' + C1, { published: true, days: 30, opts: { show_count: true } })).status, (await tc('POST', '/admin/enrollments', { member_code: M2, course_id: C1 })).data.status, (await tc('PATCH', '/admin/enrollments/' + e2, { status: 'canceled' })).data.status], [200, 'active', 'canceled']); assert.equal((await s.adm('GET', '/admin/config')).data.staff.length, 2, T('운영진 목록은 그대로'));
     // 강좌 전용 수료증
-    const logo = 'data:image/png;base64,AAAA'; assert.equal((await tc('PATCH', '/admin/courses/' + C1, { opts: { cert_tpl: { title: '수료', logo } } })).status, 200); assert.deepEqual([(await tc('GET', '/admin/courses/' + C1 + '/cert')).data.logo, (await tc('PATCH', '/admin/config', { cert: { title: 'x' } })).status], [logo, 403]);
+    const logo = 'data:image/png;base64,AAAA'; assert.equal((await tc('PATCH', '/admin/courses/' + C1, { opts: { cert_tpl: { title: '수료', logo } } })).status, 200); assert.deepEqual([(await tc('GET', '/admin/courses/' + C1 + '/cert')).data.logo, (await tc('PATCH', '/admin/config', { cert: { title: 'x' } })).status], [logo, 403]); await conf({ instructorScope: true });
     // 기수만 맡은 강사: 그 기수 수강생만 관리하고, 강좌 내용은 못 바꿔요
     await staff({ cohorts: ['2기'] }); assert.deepEqual([(await tc('PATCH', '/admin/courses/' + C1, { title: 'x' })).status, (await tc('POST', '/admin/courses', { title: 'x' })).status, (await tc('PATCH', '/admin/lessons/' + L(1), { title: 'x' })).status, (await tc('GET', '/admin/videos')).status], [403, 403, 403, 403]);
-    assert.equal((await tc('POST', '/admin/enrollments', { member_code: M2, course_id: C1, cohort: '1기' })).status, 403); const e3 = (await tc('POST', '/admin/enrollments', { member_code: M2, course_id: C1, cohort: '2기' })).data; assert.equal(e3.cohort, '2기'); assert.equal((await tc('PATCH', '/admin/enrollments/' + e3.id, { cohort: '1기' })).status, 403, T('다른 기수로 옮기지 못함'));
+    assert.equal((await tc('POST', '/admin/enrollments', { member_code: M3, course_id: C1, cohort: '2기' })).status, 403); const e3 = (await enroll(s, M3, C1, { cohort: '2기' })).data; assert.equal(e3.cohort, '2기'); assert.equal((await tc('PATCH', '/admin/enrollments/' + e3.id, { cohort: '1기' })).status, 403, T('다른 기수로 옮기지 못함'));
     assert.equal((await all()).find((x) => x.id === C1).title, '고친 제목'); assert.equal((await (await at(s, M3))('GET', '/admin/me')).status, 401, T('조교는 못 들어옴'));
   }
 
@@ -234,9 +251,8 @@ for (const pg of [false, true]) {
     // 통째로 맡은 강좌의 내용은 고치고, 기수만 맡은 강좌는 못 고쳐요
     assert.equal((await tc('PATCH', '/admin/courses/' + C1, { title: '내 강좌' })).status, 200); assert.equal((await tc('PATCH', '/admin/lessons/' + L(1), { title: '1강' })).status, 200);
     for (const [m, p, b] of [['PATCH', '', { title: 'x' }], ['POST', '/lessons', { title: 'x' }], ['POST', '/assignments', { title: 'x' }], ['POST', '/materials/upload', { type: 'application/pdf', size: 9 }], ['POST', '/materials/rename', { from: 'a', to: 'b' }], ['GET', '/cert']]) assert.equal((await tc(m, '/admin/courses/' + C2 + p, b)).status, 403, T('기수만 맡은 강좌: ' + m + p));
-    assert.equal((await tc('PATCH', '/admin/lessons/' + L(4), { title: 'x' })).status, 403); assert.equal((await tc('POST', '/admin/lessons/' + L(4) + '/delete', {})).status, 403); assert.equal((await tc('POST', '/admin/categories/rename', { from: '나', to: '다' })).status, 403, T('기수만 맡은 강좌의 카테고리')); assert.equal((await tc('POST', '/admin/categories/rename', { from: '가', to: '라' })).status, 200);
+    assert.equal((await tc('PATCH', '/admin/lessons/' + L(4), { title: 'x' })).status, 403); assert.equal((await tc('POST', '/admin/lessons/' + L(4) + '/delete', {})).status, 403); 
     assert.equal((await tc('GET', '/admin/courses/' + C2 + '/materials/opens?title=x')).data.not.length, 1);
-    await s.adm('PATCH', '/admin/config', { sections: [{ id: 's1', name: '추천', courses: [{ id: C2 }, { id: C1 }] }] }); await tc('PATCH', '/admin/config', { sections: [{ id: 's1', name: '추천', courses: [{ id: C1, isVisible: false }, { id: C2, isVisible: false }] }] }); assert.deepEqual((await s.adm('GET', '/admin/config')).data.sections[0].courses, [{ id: C2, isVisible: true }, { id: C1, isVisible: false }], T('노출 자리'));
     // 수강생: 기수만 맡은 강좌는 그 기수 안에서만
     const row = (c, m) => s.db.enrollments.find((e) => e.course_id === c && e.member_code === m); assert.deepEqual([(await tc('PATCH', '/admin/enrollments/' + row(C2, M3).id, { days: 5 })).status, (await tc('PATCH', '/admin/enrollments/' + row(C2, M2).id, { cohort: '2기' })).status, (await tc('PATCH', '/admin/enrollments/' + row(C1, M2).id, { cohort: '2기' })).status], [404, 403, 200]);
     // 공지도 강좌마다
@@ -258,9 +274,9 @@ for (const pg of [false, true]) {
     // 끝난 기수에서 옮겨 온 사람은 만료로, 없어진 기수면 취소
     await put({ status: 'active', cohort: '1기' }); get().ends_at = get().starts_at = '2026-12-01T00:00:00.000Z'; await put({ status: 'active', cohort: '2기' }); assert.equal(get().prev.cohort, '1기'); r = (await put(LEAVE)).data; assert.deepEqual([r.status, r.cohort], ['expired', '1기'], T('끝난 기수는 만료 상태로'));
     await put({ status: 'active', cohort: '2기' }); await s.adm('PATCH', '/admin/courses/' + C1, { opts: { cohorts: ['2기', '3기'], periods: [] } }); assert.equal((await put(LEAVE)).data.status, 'canceled', T('이전 기수가 강좌에서 없어짐'));
-    // 옮긴 기수만 맡은 강사도 뺄 수 있고, 주문 수강은 되돌린 뒤에도 환불하면 닫혀요
+    // 기수만 맡은 강사는 빼지 못하고(수강 취소는 운영자만), 주문 수강은 되돌린 뒤에도 환불하면 닫혀요
     await s.adm('PATCH', '/admin/config', { staff: [{ code: TEACH, role: 'instructor', courses: [], cohorts: { [C1]: ['3기'] } }], rules: { teacherAdmin: true } }); await put({ status: 'active', cohort: '2기' }); await put({ cohort: '3기' }); const tc = await at(s, TEACH);
-    assert.deepEqual([(await put(LEAVE, tc)).data.cohort, (await put({ days: 3 }, tc)).status], ['2기', 404], T('기수 담당 강사'));
+    assert.deepEqual([(await put(LEAVE, tc)).status, (await put(LEAVE)).data.cohort, (await put({ days: 3 }, tc)).status], [403, '2기', 404], T('기수 담당 강사'));
     const o = s.db.enrollments.find((x) => x.member_code === MEMBER); for (const k of ['2기', '3기']) await s.adm('PATCH', '/admin/enrollments/' + o.id, { cohort: k }); r = (await s.adm('PATCH', '/admin/enrollments/' + o.id, LEAVE)).data; assert.deepEqual([r.cohort, r.locked || false, r.order_no], ['2기', false, o.order_no]);
   }
 

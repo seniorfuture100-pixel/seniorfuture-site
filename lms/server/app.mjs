@@ -8,7 +8,7 @@ const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const now = () => new Date().toISOString();
 const uid = () => crypto.randomUUID();
-export const VERSION = 'lms-1227s3'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
+export const VERSION = 'lms-1227s4'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
 const MEMBER_RE = /^m[0-9a-zA-Z]{8,40}$/; // 아임웹 회원 코드
 const isId = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 // 글자 하나씩 끝까지 비교(어디서 틀렸는지 시간으로 새지 않게)
@@ -459,10 +459,12 @@ const thumbOf = (v, kb) => { const s = String(v || '').trim(); if (/^data:/i.tes
 const kst = (iso) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString(); // 날짜는 한국 시각으로 세요
 
 // ── 강사로 들어온 관리 화면 ──
-// 런런 권한 표와 같게 맡은 강좌에서: 강좌 생성·수정, 영상 올리기, 수강생 관리, 답변·채점, 수료증·카테고리·노출. 운영진 지정·환경설정·그룹·상품 연결·주문은 운영자 암호로만
-const TEACHER_CAN = [/^GET \/admin\/(me|alerts|dashboard|config|courses|submissions|enrollments|comments|file)$/, /^GET \/admin\/members\/(list|m[0-9a-zA-Z]{8,40})$/, /^GET \/admin\/courses\/[\w-]{36}\/materials\/opens$/, /^PATCH \/admin\/submissions\/[\w-]{36}\/\w+$/, /^PATCH \/admin\/(comments|enrollments)\/[\w-]{36}$/, /^POST \/admin\/comments\/([\w-]{36}\/(replies|image|delete)|read)$/, /^POST \/admin\/enrollments(\/[\w-]{36}\/reset-progress)?$/];
+// 런런과 같게 맡은 강좌에서: 강좌 내용 고치기, 강의에 쓸 영상 올리기, 수강생 보기, 답변·채점. 새 강좌·수강 등록·카테고리·노출은 '강사 열람 범위 제한'을 끈 때만(TEACHER_ALL). 운영진 지정·환경설정·그룹·상품 연결·주문은 운영자 암호로만
+const TEACHER_CAN = [/^GET \/admin\/(me|alerts|dashboard|config|courses|submissions|enrollments|comments|file)$/, /^GET \/admin\/members\/(list|m[0-9a-zA-Z]{8,40})$/, /^GET \/admin\/courses\/[\w-]{36}\/materials\/opens$/, /^PATCH \/admin\/submissions\/[\w-]{36}\/\w+$/, /^PATCH \/admin\/(comments|enrollments)\/[\w-]{36}$/, /^POST \/admin\/comments\/([\w-]{36}\/(replies|image|delete)|read)$/, /^POST \/admin\/enrollments\/[\w-]{36}\/reset-progress$/];
 // 강좌를 통째로 맡은 강사만(기수만 맡은 강사는 다른 기수 수강생에게도 보이는 것을 바꾸지 않아요)
-const TEACHER_COURSE = [/^POST \/admin\/courses(\/[\w-]{36}\/(lessons|assignments|materials\/(upload|rename)))?$/, /^PATCH \/admin\/(courses|lessons|assignments)\/[\w-]{36}$/, /^POST \/admin\/(lessons|assignments)\/[\w-]{36}\/delete$/, /^GET \/admin\/courses\/[\w-]{36}\/cert$/, /^GET \/admin\/videos(\/\d+)?$/, /^POST \/admin\/(videos|categories\/(rename|delete))$/, /^PATCH \/admin\/config$/];
+const TEACHER_COURSE = [/^POST \/admin\/courses\/[\w-]{36}\/(lessons|assignments|materials\/(upload|rename))$/, /^PATCH \/admin\/(courses|lessons|assignments)\/[\w-]{36}$/, /^POST \/admin\/(lessons|assignments)\/[\w-]{36}\/delete$/, /^GET \/admin\/courses\/[\w-]{36}\/cert$/, /^GET \/admin\/videos(\/\d+)?$/, /^POST \/admin\/videos$/];
+// 범위 제한이 꺼진 강사만. 강좌에서는 공개 설정·강좌옵션·기수·노출 순서(ALL_KEYS)도 이때만 바꿔요
+const TEACHER_ALL = [/^POST \/admin\/(courses|enrollments|categories\/(rename|delete))$/, /^PATCH \/admin\/config$/], ALL_KEYS = ['published', 'open_at', 'opts', 'days', 'apply_open', 'approval', 'capacity', 'cohort', 'sort', 'section'];
 // 공지: 강사는 기수만 맡았어도 쓸 수 있고, 조교가 관리 화면에서 쓰는 것은 공지뿐이에요
 const NOTICES = [/^(GET|POST) \/admin\/notices$/, /^PATCH \/admin\/notices\/[\w-]{36}$/, /^POST \/admin\/notices\/[\w-]{36}\/delete$/], TA_CAN = [/^GET \/admin\/me$/, ...NOTICES];
 const readKey = (me) => 'comments_read' + (me ? ':' + me.code : '');
@@ -496,11 +498,12 @@ async function teacherStore(store, me) {
 }
 // 메뉴 숫자: 지운 강좌·강의·과제에 딸린 것은 세지 않아요. 새 댓글 = 댓글 관리를 마지막으로 연 뒤의 댓글(연 적이 없으면 최근 7일)
 function alertCounts(t, readAt, unset) {
-  const ids = (rows) => new Set(rows.map((x) => x.id)), cs = ids(t.courses.filter((c) => !gone(c))), on = (rows) => ids(rows.filter((x) => !x.deleted_at && cs.has(x.course_id))), ls = on(t.lessons), as = on(t.assignments);
+  const ids = (rows) => new Set(rows.map((x) => x.id)), cs = ids(t.courses.filter((c) => !gone(c))), on = (rows) => ids(rows.filter((x) => !x.deleted_at && cs.has(x.course_id))), ls = on(t.lessons), as = on(t.assignments), last = (rows, k) => rows.map((x) => x[k]).sort().pop() || null; // 가장 최근 시각(없으면 null)
   const talk = t.comments.filter((c) => !c.deleted_at && !c.hidden && ls.has(c.lesson_id)), from = readAt ? Date.parse(readAt) : Date.now() - 7 * 864e5;
+  const qa = talk.filter((c) => c.kind === 'qa' && !c.answer), subs = t.submissions.filter((s) => s.status === 'submitted' && as.has(s.assignment_id)), fresh = talk.filter((c) => c.kind !== 'qa' && c.member_code && Date.parse(c.created_at) > from);
   return {
-    unanswered: talk.filter((c) => c.kind === 'qa' && !c.answer).length, ungraded: t.submissions.filter((s) => s.status === 'submitted' && as.has(s.assignment_id)).length,
-    newComments: talk.filter((c) => c.kind !== 'qa' && c.member_code && Date.parse(c.created_at) > from).length,
+    unanswered: qa.length, ungraded: subs.length, newComments: fresh.length,
+    latestQAAt: last(qa, 'created_at'), latestSubmissionAt: last(subs, 'updated_at'), latestCommentAt: last(fresh, 'created_at'), // 다시 낸 과제는 다시 낸 시각
     pending: t.enrollments.filter((e) => e.status === 'pending' && cs.has(e.course_id)).length, unset
   };
 }
@@ -564,11 +567,11 @@ const MAX_PHONES = 5, PHONE = /^01[016789]\d{7,8}$/, digits = (v) => String(v ==
 
 // me: 강사로 들어왔으면 { code, name, staff, store: 거르지 않은 DB }, 운영자(암호)면 없음
 async function admin(store, env, req, path, body, me) {
-  const m = req.method, sp = new URL(req.url).searchParams, by = me ? { name: me.name, role: me.staff.role } : { name: '시니어퓨처', role: 'admin' }, full = me ? me.store : store, whole = (c) => !me || !cohortLimit(me.staff, c.id); // whole: 강좌 내용까지 바꿀 수 있는 강좌(기수만 맡은 강좌가 아님)
+  const m = req.method, sp = new URL(req.url).searchParams, by = me ? { name: me.name, role: me.staff.role } : { name: '시니어퓨처', role: 'admin' }, full = me ? me.store : store, scoped = !!me && !me.staff.all, whole = (c) => !me || !cohortLimit(me.staff, c.id); // scoped: 열람 범위가 제한된 강사. whole: 강좌 내용까지 바꿀 수 있는 강좌(기수만 맡은 강좌가 아님)
   { const c = me && path.match(/^\/admin\/courses\/([\w-]{36})(\/|$)/); const x = c && (await store.get('courses', { id: c[1] }) || bad(403, '맡은 강좌가 아닙니다')); if (x && !whole(x) && !/\/materials\/opens$/.test(path)) bad(403, '강좌 전체를 맡은 강사만 할 수 있습니다'); }
   // 강사에게 주는 설정: 카테고리·맡은 강좌의 노출 자리·수료증 양식만(운영진 연락처·그룹 회원·테마 등은 빼요)
   const teacherCfg = async (c) => { const ids = new Set((await store.list('courses')).map((x) => x.id)); return { categories: c.categories || [], sections: (c.sections || []).map((x) => ({ ...x, courses: x.courses.filter((y) => ids.has(y.id)) })), rules: rulesOf(c), instructorScope: c.instructorScope !== false, staff: [], groups: [], cert: { ...(c.cert || {}), ...(await certImg(store)) }, domains: vimeo.domains(env) }; };
-  if (path === '/admin/me' && m === 'GET') return { ...by, role: me ? me.staff.role : 'owner', scoped: !!me && !me.staff.all, courses: me ? (await store.list('courses')).map((c) => c.id) : null };
+  if (path === '/admin/me' && m === 'GET') return { ...by, role: me ? me.staff.role : 'owner', scoped, courses: me ? (await store.list('courses')).map((c) => c.id) : null };
   if (path === '/admin/alerts' && m === 'GET') {
     const names = ['courses', 'lessons', 'assignments', 'comments', 'submissions', 'enrollments'], rows = await Promise.all(names.map((t) => store.list(t))), t = Object.fromEntries(names.map((k, i) => [k, rows[i]]));
     const [seen, chk] = await Promise.all([store.get('settings', { key: readKey(me) }), store.get('settings', { key: 'order_recheck' })]);
@@ -576,7 +579,7 @@ async function admin(store, env, req, path, body, me) {
   }
   if (path === '/admin/comments/read' && m === 'POST') { const at = now(); await store.upsert('settings', { key: readKey(me), value: { at }, updated_at: at }, ['key']); return { ok: true, at }; }
   if (path === '/admin/dashboard' && m === 'GET') {
-    const [courses0, enrolls0, lessons0, prog0, cs0, subs0, cfg, tasks0, ms, qrs, seenAt, chk] = await Promise.all([store.list('courses'), store.list('enrollments'), store.list('lessons'), store.list('progress'), store.list('comments'), store.list('submissions'), config(store), store.list('assignments'), store.list('members'), store.list('quiz_results'), store.get('settings', { key: readKey(me) }), store.get('settings', { key: 'order_recheck' })]);
+    const [courses0, enrolls0, lessons0, prog0, cs0, subs0, cfg, tasks0, ms, qrs, seenAt, chk] = await Promise.all([store.list('courses'), store.list('enrollments'), store.list('lessons'), store.list('progress'), store.list('comments'), store.list('submissions'), config(store), store.list('assignments'), store.list('members'), store.list('quiz_results'), store.get('settings', { key: readKey(me) }), store.get('settings', { key: 'order_recheck' })]), im = await imweb.status(env, full);
     const alerts = alertCounts({ courses: courses0, lessons: lessons0, assignments: tasks0, comments: cs0, submissions: subs0, enrollments: enrolls0 }, seenAt && seenAt.value.at, unsetRows(chk, courses0, enrolls0).length), progAt = new Map(prog0.map((p) => [p.member_code + p.lesson_id, p]));
     // 지운 강좌와 거기 딸린 것, 지운 레슨·과제·글은 어떤 숫자에도 넣지 않아요
     const courses = courses0.filter((c) => !gone(c)), perMember = {}, keep = (rows, key, on) => { const ids = new Set(on.map((x) => x.id)); return rows.filter((x) => !x.deleted_at && ids.has(x[key])); };
@@ -593,7 +596,7 @@ async function admin(store, env, req, path, body, me) {
     return {
       completed: perCourse.reduce((n, c) => n + c.completed, 0),
       courses: courses.length, students: new Set(live.map((e) => e.member_code)).size,
-      alerts, setupChecked: !!cfg.setupChecked, imwebLost: !me && (await imweb.status(env, store)).lost,
+      alerts, setupChecked: !!cfg.setupChecked, imwebLost: !me && im.lost, imwebConnected: im.connected && !im.lost,
       monthNew: enrolls.filter((e) => e.status !== 'extended' && kst(e.created_at).slice(0, 7) === today.slice(0, 7)).length,
       todayActive: new Set(prog.filter((p) => kst(p.updated_at).slice(0, 10) === today).map((p) => p.member_code)).size,
       unanswered: cs.filter((c) => c.kind === 'qa' && !c.answer && !c.hidden).length,
@@ -677,7 +680,7 @@ async function admin(store, env, req, path, body, me) {
   if (path.startsWith('/admin/videos')) {
     const usedIds = async () => new Set((await store.list('lessons')).map((l) => l.vimeo_id).filter(Boolean));
     const uploads = async () => new Map((await full.list('admin_log', { action: 'video' })).map((x) => [String((x.detail || {}).id), x.detail])); // 우리 관리 화면에서 올릴 때 남긴 기록
-    const seeVideo = async (up) => { const used = me && !me.staff.all ? await usedIds() : null; return (id) => !used || used.has(id) || (up.get(id) || {}).code === me.code; }; // 강사: 내가 올렸거나 맡은 강좌에 쓰는 영상만
+    const seeVideo = async (up) => { const used = scoped ? await usedIds() : null; return (id) => !used || used.has(id) || (up.get(id) || {}).code === me.code; }; // 강사: 내가 올렸거나 맡은 강좌에 쓰는 영상만
     if (!vimeo.configured(env)) { if (path === '/admin/videos/account') return { connected: false }; bad(400, '서버에 Vimeo 토큰(VIMEO_TOKEN)이 아직 없습니다'); }
     try {
       if (path === '/admin/videos' && m === 'GET') { // 올린 사람·용량은 우리 관리 화면에서 올릴 때 남긴 기록에서(Vimeo 에서 바로 올린 영상은 비어 있어요)
@@ -771,7 +774,6 @@ async function admin(store, env, req, path, body, me) {
       sort: body.sort != null && body.sort !== '' ? ord(body.sort) : all.reduce((n, c) => Math.max(n, c.sort || 0), 0) + 1, created_at: now() }; // 새 강좌는 맨 뒤 순서로
     await productFree(row.product_no);
     const made = await full.insert('courses', row);
-    if (me && !me.staff.all) await saveConfig(full, (cur) => ({ staff: cur.staff.map((x) => (x.code === me.code ? { ...x, courses: (x.courses || []).concat(row.id) } : x)) })); // 만든 강사가 담당이 돼요
     await log(store, 'course.create', { id: row.id, title: row.title });
     return made;
   }
@@ -780,6 +782,7 @@ async function admin(store, env, req, path, body, me) {
     const patch = pick(body, ['title', 'summary', 'thumb', 'product_no', 'days', 'published', 'sort', 'quiz', 'pass_score', 'materials', 'category', 'open_at', 'section', 'capacity', 'approval', 'groups', 'cohort', 'apply_open', 'opts']);
     const row = await store.get('courses', { id: mm[1] }) || bad(404, '강좌가 없습니다');
     if (me && (('product_no' in patch && +(patch.product_no || 0) !== (row.product_no || 0)) || ('groups' in patch && JSON.stringify(patch.groups || []) !== JSON.stringify(row.groups || [])) || (patch.opts || {}).deleted)) bad(403, OWNER);
+    if (scoped && ALL_KEYS.some((k) => k in patch)) bad(403, '운영자만 할 수 있습니다');
     if ('title' in patch) patch.title = txt(patch.title, 200, '강좌 제목을 입력해주세요');
     if ('summary' in patch) patch.summary = txt(patch.summary, 2000);
     if ('thumb' in patch) patch.thumb = thumbOf(patch.thumb);
@@ -1021,12 +1024,13 @@ async function admin(store, env, req, path, body, me) {
     if ('days' in body && body.days !== null && body.days !== '') { const d = int(body.days, 0, 36500, DAYS); end = d ? iso(Date.now() + d * 864e5) : null; }
     else if (hasEnd) { if (isNaN(Date.parse(body.ends_at))) bad(400, '끝나는 날을 다시 확인해주세요'); end = iso(Date.parse(body.ends_at)); }
     if (patch.status === undefined && old.status === 'expired' && (end === null || end > now())) patch.status = 'active'; // 만료된 수강의 기간을 늘리면 다시 열려요
+    if (scoped && (patch.status !== undefined || (end !== undefined && ended({ ends_at: end }) !== ended(old)))) bad(403, '운영자만 할 수 있습니다'); // 수강 등록·취소. 끝나는 날로 닫거나 다시 여는 것도 같아요
     const c = await store.get('courses', { id: old.course_id }) || {};
     // 관리 화면의 「기수에서 제외」는 이 까닭(reason)으로 와요. 옮기기 전에 듣던 기수가 있으면 취소하지 않고 그 기수·기간으로 되돌려요. locked 를 걸지 않아 환불·그룹 처리는 그대로 따라가요
     // shortcut: 바로 앞 기수 하나만, 옮길 때의 기간 그대로 되돌려요. 그 뒤 기수 날짜가 바뀌었거나 재구매로 늘었으면 기간을 손으로 맞춰야 해요 — 자주 생기면 기간을 다시 계산하도록
     if (patch.status === 'canceled' && body.reason === '기수에서 제외' && old.prev && ((c.opts || {}).cohorts || []).includes(old.prev.cohort)) {
       const back = { ...old.prev, status: ended(old.prev) ? 'expired' : old.prev.status, closed: null, reason: null, prev: null };
-      const r = (await full.update('enrollments', { id: old.id }, back).catch((e) => (e.dup ? bad(409, '이 회원은 이 강좌에 이미 수강(대기) 중인 줄이 있습니다') : Promise.reject(e))))[0]; // full: 이전 기수를 맡지 않은 강사도 자기 기수에서는 뺄 수 있어요
+      const r = (await store.update('enrollments', { id: old.id }, back).catch((e) => (e.dup ? bad(409, '이 회원은 이 강좌에 이미 수강(대기) 중인 줄이 있습니다') : Promise.reject(e))))[0];
       await log(store, 'enroll.status', { id: old.id, status: r.status, reason: '기수에서 제외', cohort: r.cohort });
       return r;
     }
@@ -1405,7 +1409,7 @@ export async function handle(req, env, store) {
         const ta = !!staff && staff.role === 'ta' && dutyIds(staff).length > 0; if (ta) staff.all = false; // 조교: 맡은 강좌의 공지만(모든 강의 열람을 켜도 쓰기는 맡은 강좌에만)
         if (!staff || (staff.role !== 'instructor' && !ta)) { if (bearer) { over('admin:' + ip, 10, 60000); over('admin', 300, 60000); } bad(401, '관리자 로그인이 필요합니다'); }
         if (!env.LMS_AUTH_MODE && env.DEV_LOGIN !== '1') bad(403, '강사 로그인은 본인 확인을 켠 뒤에 쓸 수 있습니다');
-        const what = req.method + ' ' + path; if (!(ta ? TA_CAN : TEACHER_CAN.concat(NOTICES, onlyCohorts(staff) ? [] : TEACHER_COURSE)).some((r) => r.test(what))) bad(403, '운영자만 할 수 있습니다');
+        const what = req.method + ' ' + path; if (!(ta ? TA_CAN : TEACHER_CAN.concat(NOTICES, onlyCohorts(staff) ? [] : TEACHER_COURSE, staff.all ? TEACHER_ALL : [])).some((r) => r.test(what))) bad(403, '운영자만 할 수 있습니다');
         const me = { code, staff, store, name: staff.name || ((await store.get('members', { code })) || {}).name || (ta ? '조교' : '강사') };
         return out(await admin(await teacherStore(store, me), env, req, path, body, me));
       }
