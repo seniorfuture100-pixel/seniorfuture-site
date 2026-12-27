@@ -191,6 +191,11 @@ async function readPages(env, store, query) {
 export const memberOrders = async (env, store, code) => (await readPages(env, store, { memberCode: code })).filter((o) => o.memberCode === code);
 // 최근 90일 주문(정기 점검). 테스트 연동 앱은 웹훅이 오지 않아서 이 길이 주문 연동의 본선이에요.
 export const recentOrders = (env, store) => readPages(env, store, { startWtime: new Date(Date.now() - 90 * 864e5).toISOString() });
+// 새로 생긴 일만(30초마다): 최근 하루의 새 주문 + 최근 이틀에 접수된 취소 + 최근 일주일에 접수된 반품. 오래된 주문의 취소도 '접수한 때'로 찾아요
+export async function freshOrders(env, store) {
+  const ago = (d) => new Date(Date.now() - d * 864e5).toISOString();
+  return (await Promise.all([{ startWtime: ago(1) }, { startCancelRequestTime: ago(2) }, { startReturnRequestTime: ago(7) }].map((q) => readPages(env, store, q)))).flat();
+}
 // 점검용: 아임웹이 실제로 준 응답을 상태 코드와 함께 그대로 돌려줘요(관리자만 불러요)
 export async function probe(env, store, path) {
   const c = await conf(store); if (!c) return { status: 0, body: null };

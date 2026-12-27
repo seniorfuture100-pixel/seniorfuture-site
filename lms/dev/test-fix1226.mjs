@@ -67,6 +67,17 @@ for (const pg of [false, true]) {
     await s.call('POST', '/cron/sync', {}, 'dev-cron');
     assert.equal(live(s.db, M2, C2).length, 1, tag + '손으로 되살린 줄 유지');
     assert.equal((await s.call('GET', '/student/lessons/' + L(4), null, t2)).status, 200);
+    // 30초마다 도는 가벼운 점검: 새 주문은 바로 등록, 한 달 전 주문도 '취소를 접수한 때'로 찾아 바로 중지. 5분이 지나면 전체를 다시 봐요
+    {
+      const quick = () => s.call('POST', '/cron/sync', { quick: true }, 'dev-cron'), old = new Date(Date.now() - 30 * 864e5).toISOString();
+      s.im.members[M4] = { memberCode: M4, name: '사회원', email: 'm4@example.com', callnum: '' };
+      s.im.orders.Q1 = { ...order('Q1', M4, [82]), wtime: new Date().toISOString() }; s.im.orderReads = [];
+      const q1 = (await quick()).data; assert.equal(live(s.db, M4, C2).length, 1, tag + '30초 점검: 새 주문 바로 등록'); assert.match(q1.orders.join(), /Q1: 상품 82: 등록/); assert.equal(s.im.orderReads.length, 3);
+      s.im.orders.Q1 = { ...order('Q1', M4, [82], 'REFUND_COMPLETE'), wtime: old, cancelAt: new Date().toISOString() };
+      await Promise.all([quick(), quick()]); assert.equal(live(s.db, M4, C2).length, 0, tag + '30초 점검: 오래된 주문의 취소도 바로 중지');
+      s.db.settings.find((x) => x.key === 'order_recheck').value.completedAt = new Date(Date.now() - 3e5).toISOString(); s.im.orderReads = [];
+      await quick(); assert.equal(s.im.orderReads.length, 1, tag + '5분이 지나면 전체 점검');
+    }
     // 토큰 갱신 실패는 연결 상태에 보여요
     s.im.tokenFail = true;
     s.db.settings.find((x) => x.key === 'imweb').value.at = 0;

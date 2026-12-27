@@ -33,7 +33,7 @@ node lms/dev/test-ui.mjs <캡처폴더>   # 이어서 test-admin1226 · test-web
 4. **아임웹 개발자센터**(developers.imweb.me): 앱 만들기 → 권한 `site-info:read member-info:read order:read` → Redirect URI 에 3의 주소 → 시니어퓨처 사이트를 테스트 사이트로 연동.
    관리자 화면 [주문 연동 기록] → [아임웹 연결] → 동의하면 토큰이 DB(`settings`)에 저장되고 그 뒤로는 자동 갱신돼요.
 5. 5분마다 정기 점검(주문 맞추기·기간 만료·토큰 갱신). Supabase SQL 편집기에서 (pg_cron·pg_net 확장 켠 뒤):
-   `select cron.schedule('lms-sync','*/5 * * * *', $$select net.http_post(url:='…/lms/cron/sync', headers:='{"authorization":"Bearer <CRON_SECRET>","content-type":"application/json"}'::jsonb, body:='{}'::jsonb, timeout_milliseconds:=60000)$$);`
+   `select cron.schedule('lms-sync','30 seconds', $$select net.http_post(url:='…/lms/cron/sync', headers:='{"authorization":"Bearer <CRON_SECRET>","content-type":"application/json"}'::jsonb, body:='{"quick":true}'::jsonb, timeout_milliseconds:=60000)$$);`
 6. 사이트 연결: Header Code 의 `SF_SITE` 에 `lms: { api: '…/lms', ref: '태그' }` 추가(= 운영 반영, 사장님 승인 뒤). 빼면 바로 원래대로 돌아가요.
    `/learn-run` 화면의 코드 위젯은 `<div id="sf-lms-app"></div>` 만 남기면 돼요(런런 스크립트는 지워도 돼요).
 

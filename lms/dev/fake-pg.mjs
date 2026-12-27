@@ -149,7 +149,8 @@ export function fakeImweb() {
     let g; if ((g = url.pathname.match(/^\/member-info\/groups\/(.+)\/members$/))) return J({ data: { list: Object.values(im.members).filter((x) => (x.group || []).includes(decodeURIComponent(g[1]))), totalPage: 1 } });
     if (url.pathname === '/products') return J({ data: [{ list: im.products, totalPage: 1 }] }); // 상품 쪽은 문서에 data 가 배열로 적혀 있어요
     if ((g = url.pathname.match(/^\/products\/(\d+)\/option-details$/))) return J({ data: [{ list: im.options[g[1]] || [], totalPage: 1 }] });
-    if (url.pathname === '/orders') { const code = url.searchParams.get('memberCode'); return J({ data: { list: Object.values(im.orders).filter((o) => !code || o.memberCode === code), totalPage: 1 } }); }
+    if (url.pathname === '/orders') { const g = (k) => url.searchParams.get(k), code = g('memberCode'); im.orderReads = (im.orderReads || []).concat(url.search); // 시각이 적힌 주문만 시각 조건으로 걸러요(wtime 주문 · cancelAt 취소 접수)
+      return J({ data: { list: Object.values(im.orders).filter((o) => (!code || o.memberCode === code) && (!g('startWtime') || !o.wtime || o.wtime >= g('startWtime')) && (!g('startCancelRequestTime') || (o.cancelAt || '') >= g('startCancelRequestTime')) && !g('startReturnRequestTime')), totalPage: 1 } }); }
     let m; if ((m = url.pathname.match(/^\/orders\/(.+)$/))) { const o = im.orders[decodeURIComponent(m[1])]; return o ? J({ data: o }) : J({ message: 'nf' }, 404); }
     if (url.pathname === '/site-info') return J({ data: { unitList: [{ unitCode: 'u1' }] } });
     return J({}, 404);

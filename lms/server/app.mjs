@@ -8,7 +8,7 @@ const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const now = () => new Date().toISOString();
 const uid = () => crypto.randomUUID();
-export const VERSION = 'lms-1227s3'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
+export const VERSION = 'lms-1227s4'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
 const MEMBER_RE = /^m[0-9a-zA-Z]{8,40}$/; // 아임웹 회원 코드
 const isId = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 // 글자 하나씩 끝까지 비교(어디서 틀렸는지 시간으로 새지 않게)
@@ -141,7 +141,7 @@ export async function enrollByOrder(store, order, ctx) {
 // 주문 취소로 수강 줄 하나를 내려요. 재구매로 기간을 늘린 경우(extended) 남아 있는 주문의 몫은 지켜요
 async function dropEnroll(store, e) {
   const sib = (await store.list('enrollments', { member_code: e.member_code, course_id: e.course_id })).filter((x) => x.id !== e.id), span = (x) => Date.parse(x.ends_at) - Date.parse(x.starts_at);
-  await store.update('enrollments', { id: e.id }, { status: 'canceled', closed: 'refund' });
+  if (!(await store.update('enrollments', { id: e.id, status: e.status }, { status: 'canceled', closed: 'refund' })).length) return; // 다른 점검이 방금 내린 줄이면 기간을 두 번 빼지 않게 그만둬요
   if (e.status === 'extended') { // 늘린 주문이 취소됨 → 늘렸던 만큼 되돌려요
     const live = sib.find((x) => x.status === 'active' && x.ends_at && Date.parse(x.starts_at) < Date.parse(e.ends_at)); // 늘린 기간이 다 지난 뒤 새로 산 수강에서는 빼지 않아요
     if (live) await store.update('enrollments', { id: live.id }, { ends_at: iso(Date.parse(live.ends_at) - span(e)) });
@@ -233,13 +233,13 @@ async function syncAllGroups(env, store) {
 }
 // 최근 90일 주문 + 그보다 오래된 수강 주문을 돌아가며 10건씩 다시 확인해요(오래전 주문의 환불도 결국 반영되게).
 // 목록에서 안 보인다는 것만으로는 수강을 닫지 않아요. 확인한 때·실패·보류는 settings 의 order_recheck 줄에 남아요
-async function syncAll(env, store) {
+async function syncAll(env, store, quick) {
   const res = { orders: [], checked: 0, linked: 0, failed: 0, held: [] }; // linked = 강좌와 이어진 주문 수
   if (!(await imweb.ready(env, store))) return res;
   await imweb.refresh(env, store, 60); // 토큰은 여기서 미리 새로 받아 둬요
-  const orders = await imweb.recentOrders(env, store), ctx = await orderCtx(store), prev = ((await store.get('settings', { key: 'order_recheck' })) || {}).value || {};
+  const orders = await (quick ? imweb.freshOrders : imweb.recentOrders)(env, store), ctx = await orderCtx(store), prev = ((await store.get('settings', { key: 'order_recheck' })) || {}).value || {};
   const got = new Set(orders.map((o) => o.orderNo)), ids = [...new Set(ctx.rows.filter((e) => e.source === 'order' && e.order_no && ['active', 'pending', 'extended'].includes(e.status) && !got.has(e.order_no)).map((e) => e.order_no))].sort();
-  const batch = ids.filter((id) => id > (prev.after || '')).slice(0, 10);
+  const batch = quick ? [] : ids.filter((id) => id > (prev.after || '')).slice(0, 10);
   for (const id of batch) { const o = await imweb.getOrder(env, store, id).catch(() => null); if (o && o.orderNo === id) orders.push(o); else res.failed++; }
   // 강좌·수강 줄을 한 번만 읽어 두고, 강좌와 이어진 상품이 없는 주문은 DB 를 건드리지 않아요(강의와 무관한 쇼핑 주문자를 회원 표에 쌓지 않아요)
   const ours = (o) => o.productNos.concat(o.canceledNos).some((n) => ctx.courses.some((c) => c.product_no === n)) || ctx.rows.some((e) => e.order_no === o.orderNo);
@@ -247,9 +247,10 @@ async function syncAll(env, store) {
     res.linked++; const r = await syncOrder(store, order, ctx), line = order.orderNo + ': ' + r, hold = /보류/.test(r);
     if (hold) res.held.push(line);
     if (CHANGED.test(r)) res.orders.push(line);
-    if (CHANGED.test(r) || (hold && !(prev.held || []).includes(line))) await store.insert('order_events', { id: uid(), payload: { orderNo: order.orderNo, via: 'sync' }, result: r, created_at: now() }); // 보류는 처음 한 번만 적어요(5분마다 쌓이지 않게)
+    if (CHANGED.test(r) || (hold && !quick && !(prev.held || []).includes(line))) await store.insert('order_events', { id: uid(), payload: { orderNo: order.orderNo, via: 'sync' }, result: r, created_at: now() }); // 보류는 처음 한 번만 적어요(5분마다 쌓이지 않게)
   }
   res.checked = orders.length;
+  if (quick) return res; // 보류·점검 기록은 전체 확인 때만 다시 써요
   await store.upsert('settings', { key: 'order_recheck', value: { after: batch.length === 10 ? batch[9] : '', completedAt: now(), checked: res.checked, failed: res.failed, held: res.held.slice(0, 100), unset: (ctx.unset || []).slice(0, 200) }, updated_at: now() }, ['key']);
   return res;
 }
@@ -1264,7 +1265,8 @@ async function admin(store, env, req, path, body, me) {
   // 점검용: 최근 주문을 아임웹에서 받아 '상태 값·상품 번호·우리가 읽은 결과'만 보여 줘요(이름·연락처는 안 내려가요). ?member=회원코드 를 주면 그 회원 것만
   if (path === '/admin/order-check' && m === 'GET') {
     const sp = new URL(req.url).searchParams, q = { page: 1, limit: 50 };
-    if (sp.get('member')) q.memberCode = sp.get('member'); else q.startWtime = new Date(Date.now() - 90 * 864e5).toISOString();
+    for (const k of ['startCancelRequestTime', 'startReturnRequestTime', 'orderSectionStatus', 'paymentStatus']) if (sp.get(k)) q[k] = sp.get(k);
+      if (sp.get('member')) q.memberCode = sp.get('member'); else if (Object.keys(q).length === 2) q.startWtime = new Date(Date.now() - 90 * 864e5).toISOString();
     if (sp.get('unit')) q.unitCode = sp.get('unit');
     const r = await imweb.probe(env, store, '/orders?' + new URLSearchParams(q)), d = r.body && (r.body.data !== undefined ? r.body.data : r.body), list = (d && d.list) || [];
     return { status: r.status, error: list.length ? undefined : r.body, total: d && (d.totalCount || d.totalPage), keys: list[0] ? Object.keys(list[0]) : [],
@@ -1358,15 +1360,15 @@ export async function handle(req, env, store) {
       return out({ ok: true });
     }
 
-    // 3) 정기 점검(5분마다 호출): 빠진 주문 채우기 + 기간 끝난 수강 닫기
+    // 3) 정기 점검(30초마다 { quick:true } 로 호출 — 새 주문·취소만 보고, 전체 확인한 지 5분이 다 되면 전체): 빠진 주문 채우기 + 기간 끝난 수강 닫기
     if (path === '/cron/sync' && req.method === 'POST') {
       if (!env.CRON_SECRET || !same(bearer, env.CRON_SECRET)) bad(401, '권한이 없어요');
-      const res = { expired: 0, orders: [] };
-      for (const e of await store.list('enrollments', { status: 'active' })) {
+      const res = { expired: 0, orders: [] }, quick = body.quick === true && Date.now() - Date.parse((((await store.get('settings', { key: 'order_recheck' })) || {}).value || {}).completedAt || 0) < 285000;
+      if (!quick) for (const e of await store.list('enrollments', { status: 'active' })) {
         if (!reserved(e)) { await store.update('enrollments', { id: e.id }, { status: 'expired' }); res.expired++; }
       }
       // 아임웹이 답하지 않아도 점검은 200 으로 끝나고 error 에 까닭이 남아요
-      try { Object.assign(res, await syncAll(env, store)); } catch (e) { console.error('정기 점검 실패', e); res.error = String(e.message).slice(0, 200); }
+      try { Object.assign(res, await syncAll(env, store, quick)); } catch (e) { console.error('정기 점검 실패', e); res.error = String(e.message).slice(0, 200); }
       return out(res);
     }
 
