@@ -159,7 +159,7 @@ for (const pg of [false, true]) {
     for (const a of ['2', '0.0', '-1', '네']) assert.equal((await send({ answers: [a, '좋아요'] })).status, 400);
     assert.deepEqual((await send({ answers: ['0', '좋아요'] })).data, { ok: true, status: 'passed', score: null });
     assert.equal((await send({ answers: ['1', '고쳐요'] })).status, 200, T('설문은 다시 낼 수 있음'));
-    await s.adm('PATCH', t, { kind: 'link', opts: { questions: [], photos: 5 } }); s.db.submissions.length = 0;
+    s.db.submissions.length = 0; await s.adm('PATCH', t, { kind: 'link', opts: { questions: [], photos: 5 } });
     for (const l of [['https://a.kr', 'b.kr', 'c.kr', 'd.kr'], ['javascript:alert(1)'], ['https://user:pw@a.kr'], ['https://a.kr/ b'], ['그냥 글자'], ['https://a.kr/' + 'x'.repeat(500)]]) assert.equal((await send({ links: l })).status, 400, T('나쁜 링크 ' + String(l).slice(0, 30)));
     assert.equal((await send({ links: ['example.com/test', '', 'http://b.kr'] })).status, 200);
     const mine = (await me('GET', '/student/assignments?lesson=' + L(1))).data[0]; assert.deepEqual(mine.submission.links, ['https://example.com/test', 'http://b.kr'], T('https 붙임')); assert.equal(mine.submission.link, 'https://example.com/test');

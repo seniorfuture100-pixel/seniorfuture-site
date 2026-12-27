@@ -247,10 +247,40 @@ end $$;
 drop trigger if exists enroll_capacity on enrollments;
 create trigger enroll_capacity before insert on enrollments for each row execute function lms_capacity();
 
+-- ── 12/27 런런과 같게(화면 맞추기에 필요한 값) ──
+-- 마지막으로 강의실에 들어온 때 · 강의마다 그림 · 자료를 받은 횟수
+alter table members add column if not exists seen_at timestamptz;
+alter table lessons add column if not exists thumb text not null default '';
+alter table material_opens add column if not exists times int not null default 1;
+-- 과제: 문항별 점수 [10, null, 5](null = 아직 채점 전), 낸 파일의 원래 이름·크기 [{ file, name, size }]
+alter table submissions add column if not exists scores jsonb;
+alter table submissions add column if not exists files jsonb;
+-- 댓글의 답글(parent_id = 원래 댓글). 운영자가 관리 화면에서 쓴 답글은 회원 코드가 없고 by_name·by_role 에 이름과 역할이 남아요
+alter table comments add column if not exists parent_id uuid references comments(id);
+alter table comments add column if not exists by_name text;
+alter table comments add column if not exists by_role text;
+alter table comments alter column member_code drop not null;
+-- Q&A 답변을 누가 언제 했는지, 답변 사진(3장까지 줄바꿈으로 이음)
+alter table comments add column if not exists answer_by text;
+alter table comments add column if not exists answer_role text;
+alter table comments add column if not exists answer_at timestamptz;
+alter table comments add column if not exists answer_image text;
+-- 수료증 새 번호(CERT-상품번호-연월-순번)는 겹치지 않게. 이미 나간 SF- 번호는 그대로예요
+create unique index if not exists certificates_no_one on certificates(no) where no like 'CERT-%';
+-- 파일 버킷: 오피스 문서 50MB, 사진 GIF·HEIC 도 받아요(사진 10MB 제한은 서버가 봐요)
+update storage.buckets set file_size_limit = 52428800, allowed_mime_types = array[
+  'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif', 'application/pdf',
+  'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'] where id = 'lms-tasks';
+
 -- ── 확인(읽기만 해요). 아래 칸이 모두 true 면 새 서버 코드를 올려도 돼요 ──
 -- 예약 작업(5분 점검)은 따로 확인: cron.job 의 net.http_post 에 timeout_milliseconds := 60000 을 넣어야 주문이 많을 때 중간에 끊기지 않아요
 select
-  (select count(*) = 7 from information_schema.columns where table_schema = 'public' and (table_name, column_name) in (('enrollments', 'locked'), ('enrollments', 'closed'), ('enrollments', 'reason'), ('comments', 'deleted_at'), ('comments', 'image_path'), ('comments', 'edited_at'), ('lessons', 'deleted_at'))) as columns_ready,
+  (select count(*) = 19 from information_schema.columns where table_schema = 'public' and (table_name, column_name) in (('enrollments', 'locked'), ('enrollments', 'closed'), ('enrollments', 'reason'), ('comments', 'deleted_at'), ('comments', 'image_path'), ('comments', 'edited_at'), ('lessons', 'deleted_at'),
+    ('members', 'seen_at'), ('lessons', 'thumb'), ('material_opens', 'times'), ('submissions', 'scores'), ('submissions', 'files'), ('comments', 'parent_id'), ('comments', 'by_name'), ('comments', 'by_role'), ('comments', 'answer_by'), ('comments', 'answer_role'), ('comments', 'answer_at'), ('comments', 'answer_image'))) as columns_ready,
+  (select is_nullable = 'YES' from information_schema.columns where table_schema = 'public' and table_name = 'comments' and column_name = 'member_code') as replies_ready,
+  (select file_size_limit = 52428800 from storage.buckets where id = 'lms-tasks') as files_ready,
   to_regclass('public.certificates') is not null as certificates_ready,
-  (select count(*) = 3 from pg_indexes where schemaname = 'public' and indexname in ('enroll_one_live', 'enroll_order_once', 'courses_product_one')) as indexes_ready,
+  (select count(*) = 4 from pg_indexes where schemaname = 'public' and indexname in ('enroll_one_live', 'enroll_order_once', 'courses_product_one', 'certificates_no_one')) as indexes_ready,
   exists (select 1 from pg_trigger where tgname = 'enroll_capacity' and not tgisinternal) as capacity_ready;

@@ -4,7 +4,7 @@ const match = (row, where) => Object.keys(where || {}).every((k) => row[k] === w
 const live = (r) => r.status === 'active' || r.status === 'pending';
 const UNIQUE = {
   members: [{ keys: ['code'] }], settings: [{ keys: ['key'] }], progress: [{ keys: ['member_code', 'lesson_id'] }], quiz_results: [{ keys: ['member_code', 'course_id'] }],
-  submissions: [{ keys: ['assignment_id', 'member_code'] }], material_opens: [{ keys: ['member_code', 'course_id', 'title'] }], certificates: [{ keys: ['member_code', 'course_id'] }],
+  submissions: [{ keys: ['assignment_id', 'member_code'] }], material_opens: [{ keys: ['member_code', 'course_id', 'title'] }], certificates: [{ keys: ['member_code', 'course_id'] }, { keys: ['no'], when: (r) => /^CERT-/.test(r.no) }],
   enrollments: [{ keys: ['member_code', 'course_id'], when: live }, { keys: ['order_no', 'course_id'], when: (r) => r.source === 'order' && r.order_no != null }],
   courses: [{ keys: ['product_no'], when: (r) => r.product_no != null && !(r.opts && r.opts.deleted) }]
 };
@@ -24,7 +24,7 @@ export function memoryStore(seed) {
     db,
     // 시험용: 진짜 저장소 대신 시험 서버의 /dev-upload/ 주소를 돌려줘요
     async signUpload(path) { return '/dev-upload/' + path; },
-    async signDownload(path) { return '/dev-upload/' + path; },
+    async signDownload(path, name) { return '/dev-upload/' + path + (name ? '?download=' + encodeURIComponent(name) : ''); },
     // opt: { order: 'created_at.desc', limit: 100 }
     async list(table, where, opt) {
       let rows = t(table).filter((r) => match(r, where)).map((r) => ({ ...r }));

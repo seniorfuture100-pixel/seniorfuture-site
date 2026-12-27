@@ -15,7 +15,8 @@ export function fakeVimeo(uploadBase) {
     }
     if (p === '/me/videos' && m === 'GET') {
       for (const v of vids.values()) if (v.status === 'transcoding') v.status = 'available'; // 한 번 더 보면 처리가 끝난 것으로 쳐요
-      return res(200, { total: vids.size, data: [...vids.values()].reverse().map(view) });
+      const per = +u.searchParams.get('per_page') || 25, pg = +u.searchParams.get('page') || 1;
+      return res(200, { total: vids.size, data: [...vids.values()].reverse().slice((pg - 1) * per, pg * per).map(view) });
     }
     let mm = p.match(/^\/videos\/(\d+)\/privacy\/domains\/([^/]+)$/);
     if (mm && m === 'PUT') { const v = vids.get(mm[1]); if (!v) return res(404, { error: '없는 영상' }); if (!v.domains.includes(mm[2])) v.domains.push(mm[2]); return res(204); }

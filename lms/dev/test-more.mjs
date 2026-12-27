@@ -56,7 +56,7 @@ token = await login();
 assert.equal((await call('GET', '/student/courses/' + C3, null, token)).data.enrolled, true);
 await adm('PATCH', '/admin/config', { groups: [{ id: 'lg-test01', name: '1기 모임', members: [] }] });
 token = await login();
-assert.equal((await call('GET', '/student/courses/' + C3, null, token)).status, 404); // 그룹 전용 강좌라 이제 안 보여요
+assert.equal((await call('GET', '/student/courses/' + C3, null, token)).data.locked, 'group'); // 그룹 전용 강좌라 이제 제목만 보여요
 
 // 강좌 지움(보관): 손님에게 안 보이고, 되살릴 수 있어요
 await adm('PATCH', '/admin/courses/' + C3, { groups: [] });

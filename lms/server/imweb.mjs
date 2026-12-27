@@ -14,7 +14,7 @@ const conf = async (store) => { const r = await store.get('settings', { key: 'im
 const save = (store, value) => store.upsert('settings', { key: 'imweb', value, updated_at: new Date().toISOString() }, ['key']);
 
 export const configured = (env) => !!(env.IMWEB_CLIENT_ID && env.IMWEB_CLIENT_SECRET);
-export async function status(env, store) { const c = await conf(store); return { configured: configured(env), connected: !!(c && c.refreshToken), error: (c && c.error) || '', errorAt: c && c.errorAt ? new Date(c.errorAt).toISOString() : null, refreshedAt: c && c.at ? new Date(c.at).toISOString() : null, completed: !!(c && c.completed), completeStatus: (c && c.completeStatus) || 0, completeMsg: (c && c.completeMsg) || '' }; }
+export async function status(env, store) { const c = await conf(store); return { configured: configured(env), connected: !!(c && c.refreshToken), lost: !!c && (!c.refreshToken || !!c.error), error: (c && c.error) || '', errorAt: c && c.errorAt ? new Date(c.errorAt).toISOString() : null, refreshedAt: c && c.at ? new Date(c.at).toISOString() : null, completed: !!(c && c.completed), completeStatus: (c && c.completeStatus) || 0, completeMsg: (c && c.completeMsg) || '' }; }
 export async function ready(env, store) { return configured(env) && !!((await conf(store)) || {}).refreshToken; }
 export const authorizeUrl = (env, state) => BASE(env) + '/oauth2/authorize?' + new URLSearchParams({ responseType: 'code', clientId: env.IMWEB_CLIENT_ID, redirectUri: env.IMWEB_REDIRECT_URI, scope: env.IMWEB_SCOPE || SCOPE, siteCode: env.IMWEB_SITE_CODE || '', state });
 
@@ -74,10 +74,44 @@ async function unit(env, store) {
 export async function getMember(env, store, code) {
   const d = await call(env, store, '/member-info/members?' + new URLSearchParams({ page: 1, limit: 1, unitCode: await unit(env, store), memberCode: code }), false, true);
   const m = d && (d.list || [])[0];
-  return m && m.memberCode === code ? { name: m.name || '', email: m.email || '', phone: m.callnum || '', groups: groupsOf(m) } : null;
+  return m && m.memberCode === code ? person(m) : null;
 }
 // ⚠ group 항목의 모양은 문서에 자세히 없어요(실제 응답으로 확인 필요) → 글자·객체 둘 다 받아 그룹 이름·코드를 모아요
 const groupsOf = (m) => [].concat(m.group || []).reduce((a, g) => a.concat(typeof g === 'string' ? [g] : [g && g.title, g && g.siteGroupCode]), []).filter(Boolean).map(String);
+const person = (m) => ({ code: m.memberCode, name: m.name || '', email: m.email || '', phone: m.callnum || '', groups: groupsOf(m), joinedAt: m.joinTime || null, lastLogin: m.lastLoginTime || null });
+const box = (d) => (Array.isArray(d) ? d[0] : d) || {}; // 상품 쪽 응답은 문서에 data 가 [{ list }] 로 적혀 있어요
+// 회원 목록 한 쪽(관리자 '수강생 관리': 수강이 없는 회원도) → { total, pages, list }. 읽지 못하면 null
+export async function memberPage(env, store, page, limit) {
+  const d = await call(env, store, '/member-info/members?' + new URLSearchParams({ page, limit, unitCode: await unit(env, store) }));
+  return d && Array.isArray(d.list) ? { total: d.totalCount || d.list.length, pages: d.totalPage || 1, list: d.list.filter((m) => m && m.memberCode).map(person) } : null;
+}
+// 최근 30일에 가입한 회원, 새로 가입한 순서로 20명. shortcut: 300명(3쪽)까지만 훑어요
+export async function recentMembers(env, store) {
+  const out = [], unitCode = await unit(env, store);
+  for (let page = 1; page <= 3; page++) {
+    const d = await call(env, store, '/member-info/members?' + new URLSearchParams({ page, limit: 100, unitCode, joinTimeRangeType: 'GTE', joinTimeRangeValue: new Date(Date.now() - 30 * 864e5).toISOString() }));
+    if (!d) return page === 1 ? null : out;
+    out.push(...(d.list || []).filter((m) => m && m.memberCode).map(person));
+    if (page >= (d.totalPage || 1)) break;
+  }
+  return out.sort((a, b) => (String(a.joinedAt) < String(b.joinedAt) ? 1 : -1)).slice(0, 20);
+}
+// 회원 그룹 [{ code, name }] / 그 그룹의 회원(이름이나 코드로 찾아요). 읽지 못하면 null
+export async function groups(env, store) {
+  const d = await call(env, store, '/member-info/groups?' + new URLSearchParams({ page: 1, limit: 100 }));
+  return d ? (d.list || []).map((g) => ({ code: g.siteGroupCode, name: g.title || g.siteGroupCode })) : null;
+}
+export async function groupMembers(env, store, key) {
+  const g = ((await groups(env, store)) || []).find((x) => x.code === key || x.name === key), out = [];
+  if (!g) return null;
+  for (let page = 1; page <= 20; page++) {
+    const d = await call(env, store, '/member-info/groups/' + encodeURIComponent(g.code) + '/members?' + new URLSearchParams({ page, limit: 100, unitCode: await unit(env, store) }));
+    if (!d) return null;
+    out.push(...(d.list || []).filter((m) => m && m.memberCode).map(person));
+    if (page >= (d.totalPage || 1)) break;
+  }
+  return out;
+}
 // 모든 회원의 그룹(관리자 '회원·그룹 동기화'). 중간에 답이 없으면 오류를 던져요 — 반만 읽고 그룹에서 빠진 것으로 보지 않게
 export async function allMembers(env, store) {
   const out = [], unitCode = await unit(env, store);
@@ -96,21 +130,26 @@ export async function searchMembers(env, store, q) {
   for (let page = 1; page <= 20 && out.length < 20; page++) {
     const d = await call(env, store, '/member-info/members?' + new URLSearchParams({ page, limit: 100, unitCode }));
     if (!d) break;
-    out.push(...(d.list || []).filter((m) => m && m.memberCode && [m.memberCode, m.name, m.email].some((v) => String(v || '').toLowerCase().includes(q))).map((m) => ({ code: m.memberCode, name: m.name || '', email: m.email || '' })));
+    out.push(...(d.list || []).filter((m) => m && m.memberCode && [m.memberCode, m.name, m.email, m.callnum].some((v) => String(v || '').toLowerCase().includes(q))).map((m) => ({ code: m.memberCode, name: m.name || '', email: m.email || '', phone: m.callnum || '' })));
     if (page >= (d.totalPage || 1)) break;
   }
   return out;
 }
-// 상품 목록(상품 동기화). 권한(product:read)이 없으면 null. ⚠ 목록 항목 이름(prodNo·name·prodStatus)은 실제 응답으로 확인 필요
+// 상품 목록(상품 동기화). 권한(product:read)이 없으면 null. status: sale 판매 중 · soldout 품절 · nosale 판매 중지. 칸 이름은 공식 문서 기준(12/27), 실제 응답으로는 아직 확인 못 함
 export async function products(env, store) {
   const out = [], unitCode = await unit(env, store);
   for (let page = 1; page <= 5; page++) {
-    const d = await call(env, store, '/products?' + new URLSearchParams({ page, limit: 100, unitCode }));
-    if (!d) return page === 1 ? null : out;
-    out.push(...(d.list || []).map((x) => ({ no: +(x.prodNo || x.no) || 0, name: String(x.name || x.prodName || ''), status: String(x.prodStatus || '') })).filter((x) => x.no));
+    const r = await call(env, store, '/products?' + new URLSearchParams({ page, limit: 100, unitCode })), d = box(r);
+    if (!r) return page === 1 ? null : out;
+    out.push(...(d.list || []).map((x) => ({ no: +(x.prodNo || x.no) || 0, name: String(x.name || x.prodName || ''), status: String(x.prodStatus || ''), price: x.priceNone === 'Y' || x.price == null ? null : +x.price })).filter((x) => x.no));
     if (page >= (d.totalPage || 1)) break;
   }
   return out;
+}
+// 상품의 필수 옵션 값 [{ key, label:'기수: 1기', status }] — key 는 주문 품목의 productInfo.optionDetailCode 와 같은 값(공식 문서 기준, 실제 주문으로 확인 필요)
+export async function options(env, store, no) {
+  const r = await call(env, store, '/products/' + no + '/option-details?' + new URLSearchParams({ page: 1, limit: 100, unitCode: await unit(env, store) }));
+  return r ? (box(r).list || []).filter((x) => x && x.optionDetailCode && x.isRequire !== 'N').map((x) => ({ key: String(x.optionDetailCode), label: (x.optionDetailInfoList || []).map((i) => i.name + ': ' + ((i.optionValue || {}).optionValueName || '')).join(' / '), status: String(x.status || '') })) : null;
 }
 
 const DEAD = /^(CANCEL_COMPLETE|RETURN_COMPLETE)$/;
@@ -121,6 +160,8 @@ function optionKey(item, field) {
   const v = field.split('.').reduce((x, k) => (x && typeof x === 'object' && Object.hasOwn(x, k) ? x[k] : null), item);
   return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
 }
+// 사람이 읽을 옵션 글('기수: 1기'). optionInfo 는 문서에 '옵션 명, 옵션 값' 객체라고만 적혀 있어요(실제 주문으로 확인 필요)
+const optionLabel = (item) => { const o = (item.productInfo || {}).optionInfo; return o && typeof o === 'object' ? Object.entries(o).filter(([, v]) => typeof v === 'string' || typeof v === 'number').map(([k, v]) => k + ': ' + v).join(' / ').slice(0, 200) : ''; };
 export function shape(o, field) {
   if (!o || !o.orderNo) return null;
   const pays = o.payments || [], secs = o.sections || [], alive = secs.filter((s) => !DEAD.test(s.orderSectionStatus)), nos = prodNos(alive);
@@ -128,7 +169,7 @@ export function shape(o, field) {
   return {
     orderNo: String(o.orderNo), memberCode: o.memberCode || '', name: o.ordererName || '', email: o.ordererEmail || '', phone: o.ordererCall || '',
     productNos: nos, canceledNos: prodNos(secs.filter((s) => DEAD.test(s.orderSectionStatus))).filter((n) => !nos.includes(n)), // 같은 상품을 2개 사서 1개만 취소했으면 수강은 그대로
-    options: alive.flatMap((s) => (s.sectionItems || []).map((i) => ({ no: +((i.productInfo || {}).prodNo) || 0, key: optionKey(i, field) }))),
+    options: alive.flatMap((s) => (s.sectionItems || []).map((i) => ({ no: +((i.productInfo || {}).prodNo) || 0, key: optionKey(i, field), label: optionLabel(i) }))),
     paid: !refunded && pays.some((p) => /^(PAYMENT_COMPLETE|PARTIAL_REFUND_COMPLETE)$/.test(p.paymentStatus)), canceled: refunded
   };
 }

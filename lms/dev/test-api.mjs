@@ -210,13 +210,13 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.match((await enrollByOrder(st, { orderNo: 'A3', memberCode: NEW, productNos: [103] }))[0], /정원 초과/);
   const v1 = (await c3('GET', '/student/courses/' + C1, null, nw)).data;
   assert.equal(v1.full, true); assert.equal(v1.pending, true); assert.equal(v1.section, '추천 강좌');
-  // 그룹별 공개: 그 그룹 회원과 이미 수강 중인 사람에게만 보여요
+  // 그룹별 공개: 그 그룹 회원과 이미 수강 중인 사람에게만 열리고, 그 밖의 회원에게는 제목만 보여요(12/27 런런과 같게)
   await adm('PATCH', '/admin/courses/' + C2, { groups: ['VIP', ' '], groupsForce: true }); // 처음 보는 그룹 값은 확인했을 때만 받아요
-  assert.ok(!(await c3('GET', '/student/courses', null, me)).data.some((c) => c.id === C2));
-  assert.equal((await c3('GET', '/student/courses/' + C2, null, me)).status, 404);
+  assert.equal((await c3('GET', '/student/courses', null, me)).data.find((c) => c.id === C2).locked, 'group');
+  const shut = (await c3('GET', '/student/courses/' + C2, null, me)).data; assert.deepEqual([shut.locked, shut.lessons, shut.materials, shut.productNo], ['group', [], [], null]);
   assert.equal((await c3('GET', '/student/courses/' + C2, null, nw)).status, 200);                  // 수강 중
   st.db.members.find((m) => m.code === MEMBER).groups = ['VIP'];
-  assert.ok((await c3('GET', '/student/courses', null, me)).data.some((c) => c.id === C2));
+  assert.equal((await c3('GET', '/student/courses', null, me)).data.find((c) => c.id === C2).locked, null);
   // 자료 열람 기록
   assert.equal((await c3('POST', '/student/courses/' + C1 + '/materials', { title: '없는 자료' }, me)).status, 404);
   await c3('POST', '/student/courses/' + C1 + '/materials', { title: '강의안' }, me);
@@ -279,7 +279,7 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   // 그룹: 강좌 2 에 그룹을 걸면 그 그룹 회원은 들어올 때 자동 등록, 그룹에서 빠지면 해제
   await a('PATCH', '/admin/courses/' + C2, { groups: ['g1'], cohort: '12기', groupsForce: true });
   let tk = await login();
-  assert.equal((await c('GET', '/student/courses/' + C2, null, tk)).status, 404);          // 그룹 밖 회원에게는 안 보여요
+  assert.equal((await c('GET', '/student/courses/' + C2, null, tk)).data.locked, 'group'); // 그룹 밖 회원에게는 제목만
   s.db.members[0].groups = ['g1'];
   tk = await login();
   let v = (await c('GET', '/student/courses/' + C2, null, tk)).data;
@@ -317,8 +317,8 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal((await a('PATCH', '/admin/courses/' + C2, { materials: [{ title: '남의 자리', file: up.file }] })).status, 400); // 다른 강좌 자리의 파일은 거절
   assert.equal((await a('PATCH', '/admin/courses/' + C1, { materials: [{ title: '강의안', file: up.file }, { title: '링크', url: 'https://example.com/a' }] })).status, 200);
   v = (await c('GET', '/student/courses/' + C1, null, tk)).data;
-  assert.deepEqual(v.materials, [{ title: '강의안', url: '', file: true, lessonId: '' }, { title: '링크', url: 'https://example.com/a', file: false, lessonId: '' }]);
-  assert.equal((await c('POST', '/student/courses/' + C1 + '/materials', { title: '강의안' }, tk)).data.url, '/dev-upload/' + up.file);
+  assert.deepEqual(v.materials, [{ title: '강의안', url: '', file: true, lessonId: '', type: 'PDF', size: 0 }, { title: '링크', url: 'https://example.com/a', file: false, lessonId: '', type: '', size: 0 }]);
+  assert.equal((await c('POST', '/student/courses/' + C1 + '/materials', { title: '강의안' }, tk)).data.url, '/dev-upload/' + up.file + '?download=' + encodeURIComponent('강의안.pdf')); // 자료 이름으로 저장
   assert.equal((await c('POST', '/student/courses/' + C1 + '/materials', { title: '링크' }, tk)).data.url, 'https://example.com/a');
   // 테마·수료증·상품 화면 버튼 설정
   const png = 'data:image/png;base64,iVBORw0KGgo=';
@@ -328,7 +328,7 @@ assert.equal(dash.perCourse.find((c) => c.id === C1).percent, 100);
   assert.equal(cfg.cert.logo, png); assert.equal(cfg.cert.seal, ''); assert.equal(cfg.cert.template, 'B');
   assert.equal(s.db.settings.find((x) => x.key === 'config').value.cert.logo, undefined);   // 그림은 설정과 따로 둬요
   assert.deepEqual((await c('GET', '/student/config', null, tk)).data.theme, { preset: 'blue', color: '#1d4ed8', bg: '', width: 1200, css: '.x{color:red}/style>script>' });
-  assert.deepEqual((await c('GET', '/student/product/103', null, tk)).data, { button: true, pending: false, startsAt: null, courseId: C1, text: '' });
+  assert.deepEqual((await c('GET', '/student/product/103', null, tk)).data, { button: true, pending: false, startsAt: null, courseId: C1, text: '', before: '' });
   assert.equal((await c('GET', '/student/product/999', null, tk)).data.button, false);
   await a('PATCH', '/admin/config', { productButton: false });
   assert.equal((await c('GET', '/student/product/103', null, tk)).data.button, false);

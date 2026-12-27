@@ -95,7 +95,7 @@ for (const pg of [false, true]) {
     assert.equal((await s.adm('PATCH', '/admin/lessons/abc', { title: 'x' })).status, 404);
     assert.equal((await s.adm('PATCH', '/admin/lessons/' + L(1), {})).status, 200, tag + '빈 수정은 지금 줄을 돌려줘요');
     assert.equal((await s.adm('PATCH', '/admin/config', { theme: { width: 99 } })).status, 400);
-    assert.equal((await s.call('POST', '/admin/courses', null, 'dev-admin', { raw: '{"title":"' + 'x'.repeat(1100000) + '"}' })).status, 413);
+    assert.equal((await s.call('POST', '/admin/courses', null, 'dev-admin', { raw: '{"title":"' + 'x'.repeat(1600000) + '"}' })).status, 413);
     // 강의 지우기(보관)·되살리기
     assert.equal((await s.adm('POST', '/admin/lessons/' + L(3) + '/delete', {})).status, 200);
     assert.equal((await s.adm('GET', '/admin/courses')).data.find((c) => c.id === C1).lessons.length, 2);
@@ -123,18 +123,22 @@ for (const pg of [false, true]) {
     assert.equal((await s.call('GET', '/student/lessons/' + L(2) + '/comments', null, me)).data[0].body, '고친 글');
     assert.equal((await s.call('POST', '/student/comments/' + cm.id + '/delete', {}, me)).status, 200);
     assert.equal((await s.call('GET', '/student/lessons/' + L(2) + '/comments', null, me)).data.length, 0);
-    // 숨긴 강의·비공개 강좌는 수강생이어도 진도·댓글·과제·자료가 모두 닫혀요
+    // 숨긴 강의·예약 공개 전 강좌는 수강생이어도 진도·댓글·과제·자료가 모두 닫혀요
     await s.adm('PATCH', '/admin/lessons/' + L(2), { published: false });
     assert.equal((await prog({})).status, 404);
     assert.equal((await s.call('GET', '/student/lessons/' + L(2) + '/comments', null, me)).status, 404);
     await s.adm('PATCH', '/admin/lessons/' + L(2), { published: true });
     await s.adm('PATCH', '/admin/courses/' + C1, { published: false, materials: [{ title: '강의안', url: 'https://example.com/a' }] });
+    // 비공개로 바꾼 강좌는 이미 수강 중인 사람만 계속 봐요(12/27 런런과 같게)
+    assert.equal((await s.call('GET', '/student/courses/' + C1, null, me)).data.hidden, true); assert.equal((await s.call('GET', '/student/lessons/' + L(1), null, me)).status, 200);
+    assert.equal((await s.call('GET', '/student/courses/' + C1, null, await s.login('m20261227notenrolled1'))).status, 404);
+    await s.adm('PATCH', '/admin/courses/' + C1, { published: true, open_at: new Date(Date.now() + 864e5).toISOString() });
     assert.equal((await prog({})).status, 404);
     assert.equal((await s.call('GET', '/student/lessons/' + L(1), null, me)).status, 404);
     assert.equal((await s.call('POST', '/student/assignments/' + A1, { body: '글' }, me)).status, 404);
     assert.equal((await s.call('POST', '/student/courses/' + C1 + '/materials', { title: '강의안' }, me)).status, 404);
     assert.equal((await s.call('GET', '/student/assignments', null, me)).data.length, 0);
-    await s.adm('PATCH', '/admin/courses/' + C1, { published: true, opts: { mode: 'seq' } });
+    await s.adm('PATCH', '/admin/courses/' + C1, { open_at: null, opts: { mode: 'seq' } });
     // 순차 수강: 앞 강의를 안 끝냈으면 뒤 강의의 진도 저장도 막혀요
     assert.equal((await prog({ lessonId: L(3) })).status, 403);
     // 아임웹 연결용 서명 같은 '회원 코드가 아닌' 토큰은 강의실에서 안 받아요
@@ -164,7 +168,7 @@ for (const pg of [false, true]) {
     assert.equal(ok.passed, true); assert.equal(ok.best, 100);
     // 수료증: 한 번 발급되면 수강 기간이 끝나거나 강의가 더해져도 번호·날짜 그대로
     const c0 = (await s.call('GET', '/student/certificates', null, me)).data;
-    assert.equal(c0.length, 1); assert.match(c0[0].no, /^SF-\d{8}-[A-Z0-9]{6}$/); assert.equal(c0[0].no.slice(3, 11), c0[0].doneDay.replace(/-/g, ''));
+    assert.equal(c0.length, 1); assert.match(c0[0].no, /^CERT-103-\d{6}-00001$/); assert.equal(c0[0].no.slice(9, 15), c0[0].doneDay.replace(/-/g, '').slice(0, 6));
     await s.adm('POST', '/admin/courses/' + C1 + '/lessons', { title: '새 강의', vimeo: '76979871', duration: 60 });
     await s.adm('PATCH', '/admin/enrollments/' + s.db.enrollments[0].id, { status: 'expired' });
     const c1 = (await s.call('GET', '/student/certificates', null, me)).data;

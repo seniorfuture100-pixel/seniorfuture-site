@@ -12,24 +12,25 @@ const NOW = () => new Date().toISOString();
 const c = (type, nn, def, fk) => ({ type, nn: !!nn, def, fk });
 const ts = () => c('ts', true, NOW), id = () => c('uuid', true);
 export const SCHEMA = {
-  members: { pk: ['code'], cols: { code: c('text', true), name: c('text'), email: c('text'), phone: c('text'), created_at: ts(), groups: c('jsonb') } },
+  members: { pk: ['code'], cols: { code: c('text', true), name: c('text'), email: c('text'), phone: c('text'), created_at: ts(), groups: c('jsonb'), seen_at: c('ts') } },
   courses: { pk: ['id'], cols: { id: id(), title: c('text', true), summary: c('text', true, ''), thumb: c('text', true, ''), product_no: c('int'), days: c('int'), published: c('bool', true, false), sort: c('int', true, 0), created_at: ts(), quiz: c('jsonb'), pass_score: c('int', true, 60), materials: c('jsonb'), category: c('text'), open_at: c('ts'), section: c('text'), capacity: c('int'), approval: c('bool', true, false), groups: c('jsonb'), cohort: c('text'), apply_open: c('bool', true, false), opts: c('jsonb') } },
-  lessons: { pk: ['id'], cols: { id: id(), course_id: c('uuid', true, undefined, 'courses.id'), sort: c('int', true, 0), title: c('text', true), summary: c('text', true, ''), vimeo_id: c('text', true, ''), duration: c('int', true, 0), published: c('bool', true, true), preview: c('bool', true, false), created_at: ts(), deleted_at: c('ts') } },
+  lessons: { pk: ['id'], cols: { id: id(), course_id: c('uuid', true, undefined, 'courses.id'), sort: c('int', true, 0), title: c('text', true), summary: c('text', true, ''), vimeo_id: c('text', true, ''), duration: c('int', true, 0), published: c('bool', true, true), preview: c('bool', true, false), created_at: ts(), deleted_at: c('ts'), thumb: c('text', true, '') } },
   enrollments: { pk: ['id'], cols: { id: id(), member_code: c('text', true, undefined, 'members.code'), course_id: c('uuid', true, undefined, 'courses.id'), status: c('text', true, 'active'), starts_at: ts(), ends_at: c('ts'), order_no: c('text'), source: c('text', true, 'order'), created_at: ts(), cohort: c('text'), locked: c('bool', true, false), closed: c('text'), reason: c('text') } },
   progress: { pk: ['member_code', 'lesson_id'], cols: { member_code: c('text', true, undefined, 'members.code'), lesson_id: c('uuid', true, undefined, 'lessons.id'), position: c('int', true, 0), watched: c('int', true, 0), done: c('bool', true, false), done_at: c('ts'), updated_at: ts() } },
-  comments: { pk: ['id'], cols: { id: id(), lesson_id: c('uuid', true, undefined, 'lessons.id'), member_code: c('text', true, undefined, 'members.code'), kind: c('text', true, 'comment'), body: c('text', true), answer: c('text'), hidden: c('bool', true, false), created_at: ts(), deleted_at: c('ts'), image_path: c('text'), edited_at: c('ts') } },
+  comments: { pk: ['id'], cols: { id: id(), lesson_id: c('uuid', true, undefined, 'lessons.id'), member_code: c('text', false, undefined, 'members.code'), kind: c('text', true, 'comment'), body: c('text', true), answer: c('text'), hidden: c('bool', true, false), created_at: ts(), deleted_at: c('ts'), image_path: c('text'), edited_at: c('ts'), parent_id: c('uuid', false, undefined, 'comments.id'), by_name: c('text'), by_role: c('text'), answer_by: c('text'), answer_role: c('text'), answer_at: c('ts'), answer_image: c('text') } },
   order_events: { pk: ['id'], cols: { id: id(), payload: c('jsonb', true), result: c('text', true, ''), created_at: ts() } },
   admin_log: { pk: ['id'], cols: { id: id(), action: c('text', true), detail: c('jsonb'), created_at: ts() } },
-  material_opens: { pk: ['member_code', 'course_id', 'title'], cols: { member_code: c('text', true, undefined, 'members.code'), course_id: c('uuid', true, undefined, 'courses.id'), title: c('text', true), created_at: ts(), updated_at: ts() } },
+  material_opens: { pk: ['member_code', 'course_id', 'title'], cols: { member_code: c('text', true, undefined, 'members.code'), course_id: c('uuid', true, undefined, 'courses.id'), title: c('text', true), created_at: ts(), updated_at: ts(), times: c('int', true, 1) } },
   quiz_results: { pk: ['member_code', 'course_id'], cols: { member_code: c('text', true, undefined, 'members.code'), course_id: c('uuid', true, undefined, 'courses.id'), score: c('int', true, 0), passed: c('bool', true, false), updated_at: ts() } },
   assignments: { pk: ['id'], cols: { id: id(), course_id: c('uuid', true, undefined, 'courses.id'), sort: c('int', true, 0), title: c('text', true), body: c('text', true, ''), published: c('bool', true, true), created_at: ts(), kind: c('text', true, 'text'), due_at: c('ts'), opts: c('jsonb'), deleted_at: c('ts') } },
-  submissions: { pk: ['assignment_id', 'member_code'], cols: { assignment_id: c('uuid', true, undefined, 'assignments.id'), member_code: c('text', true, undefined, 'members.code'), body: c('text', true, ''), link: c('text', true, ''), status: c('text', true, 'submitted'), feedback: c('text'), created_at: ts(), updated_at: ts(), late: c('bool', true, false), file: c('text'), answers: c('jsonb'), score: c('int') } },
+  submissions: { pk: ['assignment_id', 'member_code'], cols: { assignment_id: c('uuid', true, undefined, 'assignments.id'), member_code: c('text', true, undefined, 'members.code'), body: c('text', true, ''), link: c('text', true, ''), status: c('text', true, 'submitted'), feedback: c('text'), created_at: ts(), updated_at: ts(), late: c('bool', true, false), file: c('text'), answers: c('jsonb'), score: c('int'), scores: c('jsonb'), files: c('jsonb') } },
   certificates: { pk: ['member_code', 'course_id'], cols: { member_code: c('text', true, undefined, 'members.code'), course_id: c('uuid', true, undefined, 'courses.id'), no: c('text', true), title: c('text', true, ''), issued_at: c('ts', true), created_at: ts() } },
   settings: { pk: ['key'], cols: { key: c('text', true), value: c('jsonb', true), updated_at: ts() } }
 };
 // schema.sql 의 부분 고유 색인
 const UNIQ = {
   enrollments: [{ name: 'enroll_one_live', keys: ['member_code', 'course_id'], when: (r) => r.status === 'active' || r.status === 'pending' }, { name: 'enroll_order_once', keys: ['order_no', 'course_id'], when: (r) => r.source === 'order' && r.order_no != null }],
+  certificates: [{ name: 'certificates_no_one', keys: ['no'], when: (r) => /^CERT-/.test(r.no) }],
   courses: [{ name: 'courses_product_one', keys: ['product_no'], when: (r) => r.product_no != null && !(r.opts && r.opts.deleted) }]
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -131,7 +132,7 @@ export function fakePg(seedData, opts) {
 
 // 가짜 아임웹
 export function fakeImweb() {
-  const im = { members: {}, orders: {}, tokenFail: false, apiFail: 0, netFail: false, calls: [] };
+  const im = { members: {}, orders: {}, products: [], options: {}, groups: [], tokenFail: false, apiFail: 0, netFail: false, calls: [] };
   im.handler = async (url, init) => {
     im.calls.push(((init && init.method) || 'GET') + ' ' + url.pathname + url.search);
     if (im.latency) await sleep(im.latency);
@@ -140,6 +141,10 @@ export function fakeImweb() {
     if (url.pathname === '/oauth2/token') return im.tokenFail ? J({ message: 'invalid_grant' }, 400) : J({ data: { accessToken: 'a' + Date.now(), refreshToken: 'r' + Date.now() } });
     if (im.apiFail) return J({ message: 'down' }, im.apiFail);
     if (url.pathname === '/member-info/members') { const code = url.searchParams.get('memberCode'); const list = code ? (im.members[code] ? [im.members[code]] : []) : Object.values(im.members); return J({ data: { list, totalPage: 1 } }); }
+    if (url.pathname === '/member-info/groups') return J({ data: { list: im.groups, totalPage: 1 } });
+    let g; if ((g = url.pathname.match(/^\/member-info\/groups\/(.+)\/members$/))) return J({ data: { list: Object.values(im.members).filter((x) => (x.group || []).includes(decodeURIComponent(g[1]))), totalPage: 1 } });
+    if (url.pathname === '/products') return J({ data: [{ list: im.products, totalPage: 1 }] }); // 상품 쪽은 문서에 data 가 배열로 적혀 있어요
+    if ((g = url.pathname.match(/^\/products\/(\d+)\/option-details$/))) return J({ data: [{ list: im.options[g[1]] || [], totalPage: 1 }] });
     if (url.pathname === '/orders') { const code = url.searchParams.get('memberCode'); return J({ data: { list: Object.values(im.orders).filter((o) => !code || o.memberCode === code), totalPage: 1 } }); }
     let m; if ((m = url.pathname.match(/^\/orders\/(.+)$/))) { const o = im.orders[decodeURIComponent(m[1])]; return o ? J({ data: o }) : J({ message: 'nf' }, 404); }
     if (url.pathname === '/site-info') return J({ data: { unitList: [{ unitCode: 'u1' }] } });

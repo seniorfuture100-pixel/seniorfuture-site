@@ -31,7 +31,7 @@ export function supabaseStore(env) {
   }
   return {
     signUpload: (path) => sign('upload/sign/lms-tasks/' + path, {}, 'url'),
-    signDownload: (path) => sign('sign/lms-tasks/' + path, { expiresIn: 600 }, 'signedURL'),
+    signDownload: async (path, name) => (await sign('sign/lms-tasks/' + path, { expiresIn: 600 }, 'signedURL')) + (name ? '&download=' + encodeURIComponent(name) : ''), // name 을 주면 그 이름으로 바로 저장돼요(실제 저장소에서 확인 필요)
     // opt: { order: 'created_at.desc', limit: 100 } 를 주면 그만큼만, 안 주면 끝까지(서버가 한 번에 1,000줄까지만 줘서 쪽을 나눠 읽어요)
     async list(table, where, opt) {
       const q = table + '?' + qs(where) + '&order=' + ((opt && opt.order) || KEY[table] || 'id');

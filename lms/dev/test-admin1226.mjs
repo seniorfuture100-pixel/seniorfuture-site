@@ -110,7 +110,7 @@ await pg.click('[data-hide]'); await said(/숨겼어요/); await pg.locator('[da
 step('댓글');
 
 // ── 과제: 채점·값 검사·삭제 ──
-await stu(me, 'POST', '/assignments/' + TASK, { body: '제출' }); await adm('PATCH', '/assignments/' + TASK, { kind: 'link', opts: { max: 100, pass: 60, questions: [] } });
+await adm('PATCH', '/assignments/' + TASK, { kind: 'link', opts: { max: 100, pass: 60, questions: [] } }); await stu(me, 'POST', '/assignments/' + TASK, { body: '제출', links: ['example.com'] }); // 낸 뒤에는 과제 종류를 못 바꿔서 먼저 정해요
 await tab('tasks', '[data-sc]'); await pg.click('[data-sc]'); await pg.fill('#ask0', '9999'); await pg.click('dialog.dlg .main'); assert.equal(await pg.isVisible('dialog.dlg'), true); // 범위 밖이면 창이 안 닫혀요
 await pg.fill('#ask0', '55'); await pg.fill('#ask1', '조금만 더'); await pg.click('dialog.dlg .main'); await pg.locator('td', { hasText: '조금만 더' }).waitFor();
 await pg.click('[data-sc]'); assert.equal(await pg.inputValue('#ask1'), '조금만 더'); await pg.fill('#ask0', '80'); await pg.click('dialog.dlg .main'); await pg.locator('td', { hasText: '80 / 100점' }).waitFor(); assert.match(await pg.locator('tr:has([data-sc])').innerText(), /조금만 더/);
