@@ -84,7 +84,7 @@ step('강좌·강의');
 await adm('PATCH', '/courses/' + C2, { product_no: null, apply_open: true, capacity: 1 });
 for (const n of [2, 3]) await stu(await login('m20261205testmember00' + n), 'POST', '/courses/' + C2 + '/apply');
 await adm('POST', '/enrollments', { course_id: C2, member_code: 'm20261205testmember004' });
-await tab('students', '[data-no]'); assert.match(await pg.innerText('main'), /수강 신청 대기 2건/);
+await tab('students', '[data-no]'); assert.match(await pg.innerText('main'), /수강 신청 대기\s*2건/);
 await pg.locator('[data-no]').first().click(); await sure(/거절하시겠습니까[\s\S]*다시 신청해야/); await said(/거절했습니다/); await pg.waitForFunction(() => document.querySelectorAll('[data-no]').length === 1);
 await pg.click('[data-on]'); await sure(/정원 1명 · 수강 중 1명/, false); await pg.click('[data-on]'); await sure(/정원/); await said(/수강 승인했습니다/); await pg.waitForSelector('[data-on]', { state: 'detached' });
 const ME = 'm20261205testmember001', mine = async () => (await adm('GET', '/enrollments')).find((e) => e.course_id === C1 && e.member.code === ME), more = async (t) => { await pg.locator('.mc', { hasText: '시니어 비즈니스 멤버십' }).locator('[data-ed]').first().click(); await pg.locator('.pop button', { hasText: t }).click(); };
@@ -99,7 +99,7 @@ step('수강생');
 await tab('groups', '#gnew'); const mk = async (n) => { await pg.click('#gnew'); await pg.fill('#ask0', n); await pg.click('dialog [data-ok]'); };
 await mk('F2 그룹'); await pg.waitForSelector('#gm_q'); await pg.keyboard.press('Escape'); await pg.waitForSelector('dialog', { state: 'detached' }); await mk('F2 그룹'); await said(/같은 이름의 그룹/); if (await pg.locator('dialog').count()) await pg.keyboard.press('Escape');
 // 강좌 연결은 강좌 편집 › 공개 대상에서 이름으로 골라요 → 그 그룹의 코드로 저장
-await hash('course/' + C2, '#gpick'); await pg.waitForFunction(() => document.querySelectorAll('#gpick option').length > 1); await pick('#gpick', 'F2 그룹'); await said(/정원이 비워졌습니다/); await pg.evaluate(() => { const i = document.getElementById('apply_open'); if (i.checked) i.click(); }); await saved('/courses/' + C2, save1); assert.match((await adm('GET', '/courses')).find((c) => c.id === C2).groups[0], /^lg-/);
+await hash('course/' + C2, '#gpick'); await pg.waitForFunction(() => document.querySelectorAll('#gpick option').length > 1); await pick('#gpick', 'F2 그룹'); assert.equal(await pg.inputValue('#capacity'), ''); await pg.evaluate(() => { const i = document.getElementById('apply_open'); if (i.checked) i.click(); }); await saved('/courses/' + C2, save1); assert.match((await adm('GET', '/courses')).find((c) => c.id === C2).groups[0], /^lg-/);
 await tab('groups', '[data-gd]'); await pg.click('[data-gd]'); await said(/연결된 그룹입니다/); // 쓰는 그룹은 못 지움
 await adm('PATCH', '/courses/' + C2, { groups: [] });
 step('그룹');
@@ -163,6 +163,44 @@ await adm('GET', '/videos'); await pg.locator('#v_sel', { hasText: /선택된 �
 await pg.click('#addl'); await pg.setInputFiles('#v_f', V2); await pg.waitForSelector('#v_sel span'); await pg.click('dialog [data-x]'); await pg.waitForSelector('dialog', { state: 'detached' }); assert.equal((await adm('GET', '/videos')).videos.length, 2); // 이미 보낸 파일은 다시 보내지 않음
 await pg.unroute('**/tus/**'); [V1, V2].forEach((f) => fs.unlinkSync(f)); await quietly();
 step('영상 올리기');
+
+// ── 채점에서 모자랐던 것 ──
+const J = (r, json, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) }), only1 = async (re) => { await said(re); await pg.waitForTimeout(300); assert.equal(await pg.locator('.msg').count(), 1); };
+const during = async (glob, fn, act) => { await pg.route(glob, fn); await act(); await pg.unroute(glob, fn); };
+// 저장 실패는 알림 하나, 서버 속 오류 글은 안 보임
+await adm('PATCH', '/config', { categories: ['가', '나'] }); await tab('courses', '.crow [data-grip]'); await hush();
+await during('**/admin/config', (r) => (r.request().method() === 'PATCH' ? J(r, { error: 'boom' }, 500) : r.fallback()), async () => { await pg.locator('.crow [data-grip]').first().focus(); await pg.keyboard.press('ArrowDown'); await pg.locator('.msg').first().waitFor(); await pg.waitForTimeout(300); assert.equal(await pg.locator('.msg').count(), 1); assert.doesNotMatch(await pg.innerText('.msg'), /boom/); });
+await hash('course/' + C1, '#lcard .les'); await hush(); await pg.fill('#summary', '실패할 저장');
+await during('**/admin/courses/' + C1, (r) => (r.request().method() === 'PATCH' ? J(r, { error: 'boom' }, 500) : r.fallback()), async () => { await save1(); await only1(/저장에 실패했습니다/); });
+await pg.evaluate(() => { location.hash = 'dash'; }); await sure(/저장하지 않은/); await pg.waitForSelector('.dsite');
+// 강의 순서를 바꾸고 나가면 되물어요
+await hash('course/' + C1, '#lcard .les'); await pg.locator('#lcard .les [data-grip]').first().focus(); await pg.keyboard.press('ArrowDown'); await pg.click('#nav [data-tab=dash]'); await sure(/저장하지 않은/); await pg.waitForSelector('.dsite');
+// 연동이 끊기면 '미연동'보다 먼저 알려요
+await during('**/admin/dash*', async (r) => { const x = await r.fetch(); return J(r, { ...await x.json(), imwebLost: true }); }, async () => { await tab('dash', '.dsite'); assert.match(await pg.innerText('.dsite'), /연동 끊김/); });
+// '마감'은 아무것도 걸리지 않아요
+await tab('tasks', '[data-a]'); await pick('#st', '마감'); await pg.waitForSelector('[data-a]', { state: 'detached' });
+// 이미 처리된 신청은 건드리지 않아요
+await adm('PATCH', '/courses/' + C2, { apply_open: true, capacity: null }); await stu(await login('m20261205testmember002'), 'POST', '/courses/' + C2 + '/apply'); await stu(await login('m20261205testmember003'), 'POST', '/courses/' + C2 + '/apply');
+const wait1 = (await adm('GET', '/enrollments')).find((e) => e.course_id === C2 && e.status === 'pending'); assert.ok(wait1);
+await tab('students', `[data-on="${wait1.id}"]`); await adm('PATCH', '/enrollments/' + wait1.id, { status: 'canceled' }); await pg.click(`[data-on="${wait1.id}"]`); await said(/이미 처리된 신청입니다/); assert.equal((await adm('GET', '/enrollments')).find((e) => e.id === wait1.id).status, 'canceled');
+// 이미 멤버인 사람은 찾기 결과에 안 나와요
+await tab('groups', '#gnew'); await pg.locator('main', { hasText: 'F2 그룹' }).waitFor(); await pg.click('#gnew'); await pg.fill('#ask0', '찾기 그룹'); await pg.click('dialog [data-ok]'); await pg.waitForSelector('#gm_q');
+const seek = async () => { await pg.fill('#gm_q', '김시'); await Promise.all([pg.waitForResponse(/members\?q=/), pg.keyboard.press('Enter')]); await pg.waitForTimeout(200); return pg.locator('[data-gin]').count(); };
+const found = await seek(); assert.ok(found); await pg.locator('[data-gin]').first().click(); await said(/멤버가 추가되었습니다/); assert.equal(await seek(), found - 1); await pg.keyboard.press('Escape'); await pg.waitForSelector('dialog', { state: 'detached' });
+// 기수로 쓸 옵션을 고르면, 기수를 못 정한 결제의 옵션 값으로 기수를 만들어 이어요(아임웹 답은 흉내)
+let coBody, regBody; const fake = [['**/admin/imweb', async (r) => J(r, { ...await (await r.fetch()).json(), connected: true })], ['**/admin/products/*/options*', (r) => J(r, [{ key: 'k1', label: '기수: 5기 / 교재: 포함' }, { key: 'k2', label: '기수: 6기 / 교재: 없음' }])],
+  ['**/admin/unset-orders*', (r) => { if (r.request().method() === 'GET') return J(r, regBody ? [] : [{ orderNo: 'T1', courseId: C1, memberCode: ME, name: '시험', email: '', options: [{ key: 'k1', label: '기수: 5기 / 교재: 포함' }] }]); regBody = r.request().postDataJSON(); return J(r, {}); }], ['**/admin/courses/' + C1, (r) => { if (r.request().method() !== 'PATCH') return r.fallback(); coBody = r.request().postDataJSON(); return J(r, {}); }]];
+for (const [g, f] of fake) await pg.route(g, f);
+await hash('course/' + C1, '#oname'); await pg.waitForSelector('[data-ub]'); assert.equal(await pg.locator('[data-ul]').count(), 0); await pick('#oname', '기수 (값 2개)'); await pg.locator('[data-ul]', { hasText: '5기 기수 만들기' }).click(); await said(/5기에 등록되었습니다/);
+assert.ok(coBody.opts.cohorts.includes('5기')); assert.deepEqual(coBody.opts.cohortRules.at(-1), { key: 'k1', cohort: '5기' }); assert.deepEqual(regBody, { orderNo: 'T1', courseId: C1, cohort: '5기' });
+for (const [g, f] of fake) await pg.unroute(g, f);
+// 강사는 강의실 토큰으로 들어오고, 못 쓰는 메뉴는 안 보여요
+await adm('PATCH', '/config', { rules: { teacherAdmin: true }, staff: [{ code: 'm20261205testmember004', role: 'instructor', name: '시험 강사', courses: [C1], cohorts: [] }] });
+const c2 = await b.newContext({ viewport: { width: 1440, height: 900 } }), tp = await c2.newPage(), terr = []; tp.on('pageerror', (e) => terr.push(e.message));
+await tp.goto(A + '#t=' + await login('m20261205testmember004')); await tp.waitForSelector('#nav [data-tab]'); assert.doesNotMatch(tp.url(), /#t=/); const tabs = await tp.locator('#nav [data-tab]').evaluateAll((l) => l.map((e) => e.dataset.tab)); for (const k of ['groups', 'staff', 'settings', 'events']) assert.ok(!tabs.includes(k), k);
+for (const k of tabs) { await tp.click(`#nav [data-tab=${k}]`); await tp.waitForTimeout(500); assert.ok((await tp.innerText('main')).length > 20, k); assert.equal(await tp.locator('.msg').count(), 0, k); } assert.deepEqual(terr, []);
+await tp.goto(A + '#staff'); await tp.reload(); await tp.waitForSelector('#nav [data-tab]'); assert.equal(await tp.locator('#sadd').count(), 0); await c2.close(); await adm('PATCH', '/config', { rules: {}, staff: [] });
+step('채점에서 모자랐던 것');
 // ── 키보드: 메뉴에서 본문까지 Tab, 초점 테두리가 보이고 숨은 칸에는 안 감 · ☰ 서랍과 목록은 Esc 로 닫힘 ──
 await adm('PATCH', '/config', { groups: [] });
 const VIEW = [['dash', '.dsite'], ['courses', '[data-open]'], ['course/' + C1, '#lcard .les'], ['expose', '#xsave'], ['tasks', '[data-a]'], ['task', '#t_title'], ['subs/' + TASK, '[data-s]'], ['materials', '[data-pen]'], ['videos', '#vfl'], ['students', '[data-mem]'], ['groups', '#gnew'], ['staff', '#sadd'], ['qa', '.post'], ['comments', '#pl'], ['settings', '#thf'], ['cert', '#pv'], ['events', '#imc']];
@@ -171,7 +209,7 @@ for (const [v, sel] of VIEW) {
   await view(v, sel); await pg.evaluate(() => { document.activeElement.blur(); const m = document.querySelector('main'); m.tabIndex = -1; m.focus({ preventScroll: true }); });
   for (let i = 0; i < 40; i++) { await pg.keyboard.press('Tab'); const r = await pg.evaluate(() => { const e = document.activeElement; if (!e || e === document.body || !e.closest('main')) return ''; const n = e.classList.contains('vh') && e.closest('label') ? e.closest('label') : e, q = n.getBoundingClientRect(), s = getComputedStyle(n), s2 = getComputedStyle(e), up = getComputedStyle(e.parentElement); if (q.width < 2 || q.height < 2) return 'hidden ' + e.outerHTML.slice(0, 120); if (s.outlineStyle === 'none' && s.boxShadow === 'none' && s2.outlineStyle === 'none' && s2.boxShadow === 'none' && up.boxShadow === 'none' && up.outlineStyle === 'none') return 'no ring ' + e.outerHTML.slice(0, 120); return ''; }); assert.equal(r, '', v + ' ' + r); }
 }
-await pg.setViewportSize({ width: 390, height: 844 }); await pg.click('#ham'); await pg.waitForSelector('#nav [data-tab=dash]', { state: 'visible' }); await pg.keyboard.press('Escape'); await pg.waitForTimeout(400); assert.equal(await pg.evaluate(() => { const r = document.querySelector('#nav [data-tab=dash]').getBoundingClientRect(); return r.right > 0 && getComputedStyle(document.querySelector('#nav')).visibility !== 'hidden' && !!document.querySelector('#nav [data-tab=dash]').offsetParent; }), false);
+await pg.setViewportSize({ width: 390, height: 844 }); await pg.click('#ham'); await pg.waitForSelector('#nav [data-tab=dash]', { state: 'visible' }); await pg.waitForFunction(() => document.activeElement === document.querySelector('#side h1 button')); await pg.keyboard.press('Escape'); await pg.waitForTimeout(400); assert.equal(await pg.evaluate(() => { const r = document.querySelector('#nav [data-tab=dash]').getBoundingClientRect(); return r.right > 0 && getComputedStyle(document.querySelector('#nav')).visibility !== 'hidden' && !!document.querySelector('#nav [data-tab=dash]').offsetParent; }), false);
 step('키보드');
 
 // ── 8개 폭: 화면마다 가로 넘침 없음 · 버튼과 칸이 화면 밖으로 안 나감 ──
