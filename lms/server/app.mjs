@@ -8,7 +8,7 @@ const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const now = () => new Date().toISOString();
 const uid = () => crypto.randomUUID();
-export const VERSION = 'lms-1227s11'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
+export const VERSION = 'lms-1227s12'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
 const MEMBER_RE = /^m[0-9a-zA-Z]{8,40}$/; // 아임웹 회원 코드
 const isId = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 // 글자 하나씩 끝까지 비교(어디서 틀렸는지 시간으로 새지 않게)
@@ -168,10 +168,13 @@ async function dropEnroll(store, e) {
     if (cut) await store.update('enrollments', { id: cut.id }, { ends_at: iso(Date.parse(cut.ends_at) - span(e)) });
   } else if (e.status === 'active' && e.ends_at) { // 처음 주문이 취소됨 → 늘린 주문이 있으면 그 주문이 남은 기간을 이어받아요
     const ext = sib.filter((x) => x.status === 'extended');
-    if (ext.length) { const more = ext.reduce((s, x) => s + span(x), 0), end = Date.parse(e.ends_at); await store.update('enrollments', { id: ext[0].id }, { status: 'active', starts_at: now(), ends_at: iso(end - more > Date.now() ? Date.now() + more : end) }); }
+    const same = ext.find((x) => !span(x)), next = same || ext[0]; // same: 새 기간으로 다시 열기 전에 산 주문(restart) → 지금 기간을 그대로 이어받아요
+    if (next) { const more = ext.reduce((s, x) => s + span(x), 0), end = Date.parse(e.ends_at); await store.update('enrollments', { id: next.id }, { status: 'active', starts_at: now(), ends_at: iso(!same && end - more > Date.now() ? Date.now() + more : end) }); }
   }
   e.status = 'canceled'; e.closed = 'refund';
 }
+// 관리자가 새 기간으로 다시 열면 예전 재구매가 늘린 몫은 그 기간에 들어 있지 않아요 → 0일로 바꿔 나중에 환불해도 새 기간에서 빼지 않게 해요
+async function restart(store, e) { for (const x of await store.list('enrollments', { member_code: e.member_code, course_id: e.course_id, status: 'extended' })) await store.update('enrollments', { id: x.id }, { ends_at: x.starts_at }); }
 // 이 주문이 취소되면 내릴 줄. nos 를 주면 그 상품의 강좌만(부분 취소). alive: 같은 주문에서 아직 살아 있는 상품 — 그 상품의 강좌는 내리지 않아요
 // 손으로 등록한 줄도 주문 번호가 적혀 있으면 그 주문을 따라가요
 const rowsToDrop = (ctx, orderNo, nos, alive) => ctx.rows.filter((e) => { if (e.order_no !== orderNo || !['active', 'pending', 'extended'].includes(e.status)) return false; const of = nos && soldAs(ctx.courses, ctx.courses.find((c) => c.id === e.course_id), nos.concat(alive || [])); return !nos || (of.some((n) => nos.includes(n)) && !of.some((n) => (alive || []).includes(n))); });
@@ -1134,6 +1137,7 @@ async function admin(store, env, req, path, body, me) {
     const orderNo = txt(body.order_no, 60) || await heldOrder(member.code, course, cohort) || (paidRow && !(await refunded(paidRow, course).catch(() => false)) ? paidRow.order_no : null), set = { ...win, cohort, reason: txt(body.reason, 500) || null }, wait = rows.find((e) => e.status === 'pending');
     // 승인 대기 줄이 있으면 새 줄을 만들지 않고 그 줄을 승인해요(한 회원 = 한 줄)
     const made = wait ? (await store.update('enrollments', { id: wait.id }, { status: 'active', closed: null, ...set, ...(orderNo && !wait.order_no ? { order_no: orderNo } : {}) }))[0] : await addEnroll(store, { member_code: member.code, course_id: course.id, order_no: orderNo, source: 'manual', ...set }) || bad(409, '이미 수강 중입니다');
+    await restart(store, made);
     await log(store, 'enroll.manual', { member: member.code, course: course.id, reason: txt(body.reason, 500) });
     return made;
   }
@@ -1191,6 +1195,7 @@ async function admin(store, env, req, path, body, me) {
     if (paid) Object.assign(patch, { order_no: paid, source: 'order', locked: false });
     else if (body.status && old.status !== 'pending' && (old.order_no || ['order', 'group'].includes(old.source))) patch.locked = patch.status !== 'active' || ['refund', 'group'].includes(old.closed) || await refunded(old, c).catch(() => false);
     const saved = await put(patch);
+    if (patch.status === 'active' && !reserved(old)) await restart(store, saved);
     if (patch.status) await log(store, 'enroll.status', { id: mm[1], status: patch.status, reason: txt(body.reason, 500) });
     return saved;
   }

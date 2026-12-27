@@ -437,6 +437,11 @@ for (const pg of [false, true]) {
       const s = world(); await s.course({ days: 30 }); s.im.orders.E1 = order('E1', M2, [82]); await s.sync(); s.im.orders.E2 = order('E2', M2, [82]); await s.sync(); assert.equal(left(s.live()), 60);
       const id = s.live().id; await s.set(id, STOP); s.dead('E2'); await s.sync(); await s.sync(); assert.equal((await s.set(id, { restore: true })).status, 200); assert.equal(left(s.live()), 30, tag + '환불한 기간은 되살아나지 않음');
     }
+    for (const open of ['add', 'set']) for (const gone of ['E1', 'E2']) { // 두 번 산 사람을 취소했다가 새 기간으로 다시 열면, 하나만 환불해도 그 기간은 그대로이고 둘 다 환불하면 닫혀요
+      const s = world(); await s.course({ days: 30 }); for (const no of ['E1', 'E2']) { s.im.orders[no] = order(no, M2, [82]); await s.sync(); } const id = s.live().id, both = ['E1', 'E2'];
+      await s.set(id, STOP); await (open === 'add' ? s.adm('POST', '/admin/enrollments', { course_id: C2, member_code: M2 }) : s.set(id, { status: 'active' })); assert.equal(left(s.live()), 30); await s.sync(); assert.equal(left(s.live()), 30);
+      s.dead(gone); await s.sync(); await s.sync(); assert.ok(s.live(), tag + '남은 결제로 계속 봄 ' + open + ' ' + gone); assert.equal(left(s.live()), 30); s.dead(both.find((x) => x !== gone)); await s.sync(); assert.equal(s.live(), undefined, tag + '둘 다 환불 ' + open + ' ' + gone);
+    }
     { // [기수에서 제외]한 사람이 다른 기수를 사면 바로 열리고, 같은 기수의 다른 결제로는 되살아나지 않아요. 다른 기수의 결제는 예전 기수를 다시 열어도 보류 목록에 남아요
       const s = world({ env: { IMWEB_COHORT_FIELD: 'productInfo.opt' } }), buy = (no, opt) => { const o = order(no, M2, [82]); for (const x of o.sections) for (const y of x.sectionItems) y.productInfo.opt = opt; s.im.orders[no] = o; }, LEAVE = { status: 'canceled', reason: '기수에서 제외' };
       await s.course({ opts: { cohorts: ['1기', '2기'], cohortRules: [{ key: 'A', cohort: '1기' }, { key: 'B', cohort: '2기' }], periods: [{ cohort: '1기', start: day(-9), end: day(9) }, { cohort: '2기', start: day(-1), end: day(20) }] } });
