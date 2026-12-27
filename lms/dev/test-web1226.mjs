@@ -14,7 +14,7 @@ const L = (n) => 'aaaaaaaa-aaaa-4aaa-8aaa-00000000000' + n;
 const TASK = 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001';
 const J = (o) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
 // 진짜 Vimeo 대신 쓰는 가짜 플레이어(재생·이동을 시험이 직접 일으켜요)
-const FAKE = 'window.Vimeo={Player:function(){var h={};window.__pl=(window.__pl||0)+1;window.__fire=function(n,d){(h[n]||[]).forEach(function(f){f(d)})};this.on=function(n,f){(h[n]=h[n]||[]).push(f)};this.ready=function(){return Promise.resolve()};this.setCurrentTime=this.play=this.pause=function(){};this.destroy=function(){window.__pl--}}};';
+const FAKE = 'window.Vimeo={Player:function(){var h={};window.__pl=(window.__pl||0)+1;window.__fire=function(n,d){(h[n]||[]).forEach(function(f){f(d)})};this.on=function(n,f){(h[n]=h[n]||[]).push(f)};this.ready=function(){return Promise.resolve()};this.getDuration=function(){return new Promise(function(ok){if(!window.__hang)ok(window.__dur==null?62:window.__dur)})};window.__full=[];this.requestFullscreen=function(){window.__full.push("in");return window.__nofull?Promise.reject():Promise.resolve()};this.exitFullscreen=function(){window.__full.push("out");return Promise.resolve()};this.setCurrentTime=this.play=this.pause=function(){};this.destroy=function(){window.__pl--}}};';
 const LIST = '**/api/student/courses?sections=1', shut = async (pg) => { await pg.click('.lms-win [data-act=winclose]'); await pg.waitForSelector('.lms-win', { state: 'detached' }); }; // shut: 알림 창 [확인]
 
 const b = await chromium.launch({ channel: 'chrome' });
@@ -163,11 +163,14 @@ const logins = (pg) => { const n = { v: 0 }; pg.on('request', (r) => { if (r.url
   const { ctx, pg } = await fresh();
   const ot = async (color) => {
     await pg.unroute('**/api/student/config'); await pg.route('**/api/student/config', (r) => r.fulfill(J({ theme: { color }, teach: false })));
-    await pg.goto(B + '/#/courses'); await pg.reload(); await pg.waitForSelector('.lms-card'); await pg.waitForFunction(() => document.getElementById('sf-lms-app').style.getPropertyValue('--o'));
+    await pg.goto(B + '/#/courses'); await pg.reload(); await pg.waitForSelector('.lms-card'); await pg.waitForFunction((c) => document.getElementById('sf-lms-app').style.getPropertyValue('--o') === c, color);
     return pg.evaluate(() => { const s = getComputedStyle(document.getElementById('sf-lms-app')); return [s.getPropertyValue('--ot').trim(), s.getPropertyValue('--on').trim()]; });
   };
   assert.deepEqual(await ot('#ff6f0f'), ['#c94400', '#fff']);
   const y = await ot('#ffd400'); assert.equal(y[1], '#212124'); assert.notEqual(y[0], '#ffd400');
+  // 다음에 열 때는 서버 답이 오기 전에 저장해 둔 색부터. 답이 오면 옛 테마는 남지 않음
+  let free; const hold = new Promise((ok) => { free = ok; }); await pg.unroute('**/api/student/config'); await pg.route('**/api/student/config', async (r) => { await hold; r.fulfill(J({ theme: {}, teach: false })); });
+  await pg.reload(); await pg.waitForSelector('.lms-gnb'); const o = () => pg.evaluate(() => document.getElementById('sf-lms-app').style.getPropertyValue('--o')); assert.equal(await o(), '#ffd400', '저장해 둔 색을 먼저'); free(); await pg.waitForFunction(() => !document.getElementById('sf-lms-app').style.getPropertyValue('--o'));
   await ctx.close();
 }
 { // 11-2) 배경색은 화면 폭 끝까지, 옆으로 넘침 없음 (B3-32)
@@ -425,6 +428,62 @@ const adm = async (m, p, body) => { const r = await fetch(B + '/api/admin/' + p,
   await adm('PATCH', 'config', { rules: { teacherAdmin: false } }); // 끄면 지금처럼 같은 창의 #/teach
   { const { ctx, pg } = await fresh(); await pg.goto(B + '/#/my'); await pg.waitForSelector('.lms-gnb__teach'); assert.deepEqual([await pg.getAttribute('.lms-gnb__teach', 'href'), await pg.getAttribute('.lms-gnb__teach', 'target')], ['#/teach', null]); await pg.click('.lms-gnb__teach'); await pg.waitForSelector('.lms-gnb__teach[aria-current=page]'); await ctx.close(); }
   await adm('PATCH', 'config', { staff: [] }); await adm('PATCH', 'assignments/' + id, { published: false });
+}
+{ // 17) 영상 보기: 답 없는 재생기·비공개 영상 안내, 크게 보기, 끝난 뒤 다음 강의, 다시 연결되면 저장 (점검 watch-2~8)
+  const { ctx, pg, errs } = await fresh(390, 844), learn = async (n) => { await pg.goto('about:blank'); await pg.goto(B + '/#/learn/' + C1 + '/' + L(n)); await pg.waitForFunction(() => window.__pl === 1); }, full = () => pg.evaluate(() => window.__full.join());
+  await learn(2); const big = pg.locator('.lms-big'); await big.waitFor(); const q = await big.boundingBox(); assert.ok(q.height >= 44 && q.width >= 44, '크게 보기 44');
+  await big.click(); assert.equal(await full(), 'in');
+  await pg.evaluate(() => { window.__fire('play'); window.__fire('ended'); }); const next = pg.locator('.lms-video__next'); await next.waitFor(); assert.equal(await full(), 'in,out', '끝나면 전체 화면을 닫고 안내'); await next.focus(); await pg.screenshot({ path: path.join(out, 'v-390-end.png') });
+  await next.click(); await pg.locator('.lms-lesson-title', { hasText: '3강' }).waitFor(); await pg.waitForFunction(() => window.__pl === 1); await big.waitFor(); assert.equal(await big.count(), 1);
+  await pg.evaluate(() => { window.__fire('play'); window.__fire('ended'); }); await pg.waitForSelector('[data-over=end]:not([hidden])'); assert.equal(await next.count(), 0, '마지막 강의에는 다음 강의가 없음');
+  // 전체 화면이 안 되는 기기: 누르면 단추가 사라짐
+  await pg.evaluate(() => { window.__nofull = 1; }); await big.click(); await big.waitFor({ state: 'hidden' });
+  // 다른 기기에서 재생: 전체 화면을 닫아야 안내가 보임
+  await learn(2); await pg.route('**/api/student/progress', (r) => r.fulfill({ status: 409, contentType: 'application/json', body: '{"error":"x","elsewhere":true}' })); await pg.evaluate(() => window.__fire('play')); await pg.waitForSelector('[data-over=else]:not([hidden])'); assert.equal(await full(), 'out'); await pg.unroute('**/api/student/progress');
+  // 끊긴 채 끝까지 봤다가 다시 연결되면 저장
+  await learn(2); await pg.evaluate(() => { window.__fire('play'); window.__fire('timeupdate', { seconds: 30, duration: 62 }); }); await pg.waitForTimeout(200); await ctx.setOffline(true); await pg.evaluate(() => { window.__fire('timeupdate', { seconds: 31, duration: 62 }); window.__fire('ended'); }); await pg.waitForTimeout(200);
+  const [rq] = await Promise.all([pg.waitForRequest((r) => r.url().endsWith('/api/student/progress')), ctx.setOffline(false)]); assert.equal(JSON.parse(rq.postData()).position, 31); assert.notEqual(JSON.parse(rq.postData()).claim, true);
+  // 비공개로 바뀐 영상(길이 0)과 답이 없는 재생기(20초)
+  await pg.addInitScript(() => { window.__dur = 0; }); await pg.goto('about:blank'); await pg.goto(B + '/#/learn/' + C1 + '/' + L(2)); await pg.waitForSelector('.lms-video__msg [data-act=reload]'); await pg.evaluate(() => window.__fire('error', { name: 'PrivacyError' })); assert.match(await pg.innerText('.lms-video__msg'), /영상을 재생할 수 없습니다\s+영상을 준비하고 있어요/, '뒤따르는 오류가 까닭을 지우지 않음'); assert.equal(await big.count(), 0);
+  await pg.clock.install(); await pg.route('https://player.vimeo.com/**', () => {}); await pg.goto('about:blank'); await pg.goto(B + '/#/learn/' + C1 + '/' + L(2)); await pg.waitForSelector('.lms-video__msg'); assert.match(await pg.innerText('.lms-video__msg'), /영상을 불러오는 중입니다/);
+  await pg.clock.runFor(21000); await pg.waitForSelector('.lms-video__msg [data-act=reload]'); assert.match(await pg.innerText('.lms-video__msg'), /인터넷 연결을 확인하고/); await pg.screenshot({ path: path.join(out, 'v-390-wait.png') });
+  assert.deepEqual(errs, []); await ctx.close();
+  // 넓은 화면에는 크게 보기가 없고, 휴대폰을 가로로 돌려도 영상이 화면 높이를 넘지 않음
+  for (const [w, h, on] of [[767, 900, true], [768, 900, false], [1440, 900, false], [844, 390, false], [932, 430, false]]) { const x = await fresh(w, h); await x.pg.goto(B + '/#/learn/' + C1 + '/' + L(2)); await x.pg.locator('.lms-big').waitFor({ state: 'attached' }); assert.equal(await x.pg.isVisible('.lms-big'), on, w + ' 크게 보기'); const v = await x.pg.locator('.lms-video').boundingBox(); assert.ok(v.height <= h && Math.abs(v.width / v.height - 16 / 9) < 0.02, w + ' 영상 ' + JSON.stringify(v)); await x.ctx.close(); }
+}
+{ // 17-2) 순차 수강: 다음 강의는 이 강의가 완료로 저장된 뒤에 열림
+  await adm('PATCH', 'courses/' + C1, { opts: { mode: 'seq' } }); const { ctx, pg } = await fresh(), one = '**/api/student/courses/' + C1; let done = false;
+  await pg.route(one, async (r) => { const x = await r.fetch(), o = await x.json(); o.lessons.forEach((l, i) => { l.done = done && i === 0; l.locked = i > (done ? 1 : 0); }); r.fulfill(J(o)); });
+  await pg.route('**/api/student/lessons/' + L(1), async (r) => { const x = await r.fetch(); r.fulfill(J({ ...(await x.json()), done: false })); }); await pg.route('**/api/student/progress', (r) => r.fulfill(J({ ok: true, done })));
+  await pg.goto(B + '/#/learn/' + C1 + '/' + L(1)); await pg.waitForFunction(() => window.__pl === 1);
+  await pg.evaluate(() => { window.__fire('play'); window.__fire('timeupdate', { seconds: 61, duration: 62 }); window.__fire('ended'); }); await pg.waitForSelector('[data-over=end]:not([hidden])'); await pg.waitForTimeout(200); assert.equal(await pg.isVisible('.lms-video__next'), false);
+  done = true; await pg.evaluate(() => window.__fire('ended')); await pg.waitForSelector('.lms-video__next:not([hidden])'); await ctx.close(); await adm('PATCH', 'courses/' + C1, { opts: { mode: 'free' } });
+}
+{ // 18) 결제는 했는데 기수를 못 정한 학생: 다시 결제하라는 단추 대신 안내 (점검 orders-7)
+  const HOLD = '결제를 확인했어요. 기수를 배정하고 있어요', { ctx, pg, errs } = await fresh(390, 844); let hold = HOLD;
+  await pg.route('**/api/student/courses', async (r) => { const x = await r.fetch(), o = await x.json(); o.find((c) => c.id === C2).paidHold = hold; r.fulfill(J(o)); });
+  await pg.route('**/api/student/courses/' + C2, async (r) => { const x = await r.fetch(); r.fulfill(J({ ...(await x.json()), paidHold: hold })); });
+  await pg.route('**/api/student/lessons/' + L(4), (r) => r.fulfill({ ...J({ error: '수강 등록이 필요합니다', locked: true, id: C2, productNo: 82, paidHold: hold }), status: 403 }));
+  await pg.route('**/api/student/product/82', (r) => r.fulfill(J({ button: false, courseId: C2, paidHold: hold }))); await pg.route('**/api/student/sync', (r) => r.fulfill(J({ ok: true, paidHold: HOLD })));
+  await pg.goto(B + '/#/my'); await pg.waitForSelector('.lms-wait'); assert.match(await pg.innerText('.lms-wait'), /등록을 기다리는 강좌\s+결제 확인[\s\S]*결제를 확인했어요\. 기수를 배정하고 있어요/); assert.ok((await pg.locator('.lms-wait b').boundingBox()).width > 150, '강좌 이름이 눌리지 않음'); await pg.screenshot({ path: path.join(out, 'p-390-my.png'), fullPage: true });
+  await pg.goto(B + '/#/learn/' + C2 + '/' + L(4)); await pg.waitForSelector('.lms-lock'); assert.match(await pg.innerText('.lms-lock'), /결제를 확인했어요\. 기수를 배정하고 있어요\s+다시 결제하지 않으셔도 돼요/); assert.equal(await pg.locator('.lms-lock a, .lms-lock button, [data-act=sync]').count(), 0); await pg.screenshot({ path: path.join(out, 'p-390-lock.png'), fullPage: true });
+  await pg.goto(B + '/shop_view/?idx=82'); await pg.waitForSelector('.lms-go'); assert.equal(await pg.innerText('.lms-go'), HOLD); assert.equal(await pg.locator('._btn_buy:visible').count(), 0); await pg.screenshot({ path: path.join(out, 'p-390-shop.png') });
+  // 아직 모를 때 [결제했는데 안 보여요] → 까닭을 창으로
+  hold = ''; await pg.goto(B + '/#/learn/' + C2 + '/' + L(4)); await pg.click('[data-act=sync]'); await pg.waitForSelector('.lms-win'); assert.match(await pg.innerText('.lms-win'), /결제 내역을 다시 확인했습니다\s+결제를 확인했어요\. 기수를 배정하고 있어요/); await shut(pg);
+  assert.deepEqual(errs, []); await ctx.close();
+}
+{ // 19) 로그인하지 않은 손님: 무료로 공개한 앞 강의는 그대로 보고, 잠긴 강의는 로그인 안내 → 로그인하면 보려던 강의로
+  await adm('PATCH', 'courses/' + C2, { opts: { free_count: 1 } }); await adm('PATCH', 'courses/' + C1, { opts: { free_count: 1 } });
+  for (const w of [390, 1440]) {
+    const { ctx, pg, errs } = await fresh(w, 844), n = logins(pg), bad = []; pg.on('response', (r) => { if (r.status() >= 400) bad.push(r.url()); });
+    await pg.goto(B + '/guest'); await pg.waitForSelector('.lms-card'); assert.match(pg.url(), /#\/courses$/); await pg.screenshot({ path: path.join(out, 'g-' + w + '-list.png'), fullPage: true });
+    await pg.goto(B + '/guest#/courses/' + C1); await pg.waitForSelector('.lms-lessons', { state: 'attached' }); await pg.goto(B + '/guest#/courses/' + C1 + '/' + L(1)); await pg.waitForFunction(() => window.__pl === 1 || document.querySelector('.lms-cover')); if (await pg.locator('.lms-cover').count()) await pg.click('.lms-cover'); await pg.waitForFunction(() => window.__pl === 1);
+    assert.equal(await pg.locator('.lms-tabcard').count(), 0, '댓글·과제는 로그인한 사람만'); await pg.evaluate(() => { window.__fire('play'); window.__fire('ended'); }); await pg.waitForSelector('[data-over=end]:not([hidden])'); assert.equal(await pg.isVisible('.lms-video__next'), false, '다음 강의가 잠겨 있으면 단추 없음'); await pg.screenshot({ path: path.join(out, 'g-' + w + '-free.png'), fullPage: true });
+    await pg.goto(B + '/guest#/courses/' + C1 + '/' + L(2)); await pg.waitForSelector('.lms-lock'); assert.match(await pg.innerText('.lms-lock'), /로그인이 필요합니다\s+이 강의를 시청하려면 로그인해 주세요\.\s+로그인하기/); assert.match(await pg.getAttribute('.lms-lock a', 'href'), /^\/login\?back_url=/); await pg.screenshot({ path: path.join(out, 'g-' + w + '-lock.png'), fullPage: true });
+    assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)); assert.deepEqual([n.v, bad, errs], [0, [], []]);
+    await pg.goto(B + '/guest#/my'); await pg.waitForSelector('.lms-empty >> text=로그인이 필요합니다'); await pg.goto(B + '/guest#/courses/' + C1 + '/' + L(2)); await pg.waitForSelector('.lms-lock'); await pg.goto(B + '/'); await pg.waitForFunction((l) => location.hash.indexOf(l) > 0, L(2)); await ctx.close();
+  }
+  await adm('PATCH', 'courses/' + C1, { opts: { free_count: 0 } }); await adm('PATCH', 'courses/' + C2, { opts: { free_count: 0 } });
 }
 { // 12) 8개 폭: 옆으로 넘침 0. 누르는 곳은 휴대폰·태블릿(1023 이하) 44px, PC 는 런런 실측 크기(32~40)를 따르되 24px 이상. 390·1440 은 캡처
   const pages = [['my', '#/my', '.lms-mycard'], ['courses', '#/courses', '.lms-card'], ['course', '#/courses/' + C1, '.lms-learn'], ['learn', '#/learn/' + C1 + '/' + L(2), '.lms-video'], ['qna', '#/qna', '.lms-h1'], ['tasks', '#/assignments', '.lms-taskcard'], ['task', '#/assignments/' + TASK, '.lms-taskform'], ['quiz', '#/quiz/' + C1, '.lms-h1, .lms-empty'], ['certs', '#/certificates', '.lms-h1'], ['locked', '#/learn/' + C2 + '/' + L(4), '.lms-locked']];

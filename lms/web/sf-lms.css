@@ -185,9 +185,12 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
 #sf-lms-app .lms-doneflag{margin-left:8px;font-size:14px;font-weight:700;color:#267337;white-space:nowrap}
 #sf-lms-app .lms-total{margin-top:8px;font-size:14px;color:var(--t2)}
 #sf-lms-app .lms-video{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden}
+/* 휴대폰을 가로로 돌려도 영상이 화면 높이를 넘지 않게 */
+#sf-lms-app .lms-video:not(.lms-locked){width:100%;max-width:calc((100vh - 16px)*16/9);max-width:calc((100dvh - 16px)*16/9);justify-self:center}
 #sf-lms-app .lms-video__frame,#sf-lms-app .lms-video__frame iframe{width:100%;height:100%;border:0;background:#000}
 #sf-lms-app .lms-locked+.lms-seen{display:none}
-#sf-lms-app .lms-seen+*{margin-top:-13px}
+#sf-lms-app .lms-seen+*,#sf-lms-app .lms-seen+.lms-big+*{margin-top:-13px}
+#sf-lms-app .lms-big{display:none}
 #sf-lms-app .lms-locked+.lms-seen+*{margin-top:0!important} /* 잠긴 강의는 재생 띠가 없어 간격을 줄이지 않아요 */
 #sf-lms-app .lms-seen{height:7px;margin-top:-20px;background:#d5d9e0;overflow:hidden}
 #sf-lms-app .lms-seen i{display:block;height:100%;background:var(--o)}
@@ -574,7 +577,7 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
   #sf-lms-app .lms-notices__t,#sf-lms-app .lms-notices__m{min-height:44px}
   #sf-lms-app .lms-notices__h{margin-bottom:0}
   #sf-lms-app .lms-seen{margin-top:-12px}
-  #sf-lms-app .lms-seen+*{margin-top:-5px}
+  #sf-lms-app .lms-seen+*,#sf-lms-app .lms-seen+.lms-big+*{margin-top:-5px}
   #sf-lms-app .lms-learn__head{position:static;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;width:auto;height:auto;padding:24px 0 4px;overflow:visible;clip:auto}
   #sf-lms-app .is-detail .lms-learn__head{padding-top:0}
   #sf-lms-app .lms-learn__head>div{min-width:0}
@@ -641,6 +644,8 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
   #sf-lms-app .lms-mycard .lms-meta.lms-only-m,#sf-lms-app .lms-mycard .lms-btn.lms-only-m{display:flex}
   #sf-lms-app .lms-mycard .lms-meta.lms-only-m{margin-top:-8px}
   #sf-lms-app .lms-mycard .lms-btn{font-weight:700}
+  #sf-lms-app .lms-big{display:inline-flex;justify-self:end} /* 크게 보기(전체 화면): 휴대폰에서만 */
+  #sf-lms-app .lms-seen+.lms-big+*{margin-top:0}
   #sf-lms-app .lms-video__end{gap:6px;font-size:18px}
   #sf-lms-app .lms-video__else p+p{font-size:13px}
   #sf-lms-app .lms-video__from div{margin-top:12px}
@@ -657,6 +662,7 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
   #sf-lms-app .lms-taskrows{gap:8px}
   #sf-lms-app .lms-taskrow{padding:12px 14px}
   #sf-lms-app .lms-wait a{flex-wrap:wrap}
+  #sf-lms-app .lms-wait a>span.lms-wait__p{flex:1 0 100%;order:1}
   #sf-lms-app .lms-certs{grid-template-columns:minmax(0,1fr)}
   /* 누르는 높이 44 */
   #sf-lms-app .lms-btn:not(.lms-btn--lg):not(.lms-tp__go),#sf-lms-app .lms-iconbtn,#sf-lms-app .lms-sec__h button,#sf-lms-app .lms-replyb,#sf-lms-app .lms-more>.lms-iconbtn{min-height:44px}
@@ -686,6 +692,6 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
 html.lms-buy-wait .buy_btns{visibility:hidden}
 /* 상품 화면 [수강하기]: 수강 중인 회원에게는 구매 버튼 줄의 다른 버튼을 숨기고 이것만 */
 .buy_btns.lms-enrolled>*:not(.lms-go):not(#sf-lms-x){display:none!important} /* :not(#…) = 사이트 공통 CSS 의 display:flex!important 보다 앞서게 */
-.buy_btns .lms-go{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:8px;background:#ff6f0f;color:#fff;font-size:17px;font-weight:700;text-decoration:none}
+.buy_btns .lms-go{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:8px;background:#ff6f0f;color:#fff;font-size:17px;font-weight:700;text-align:center;text-decoration:none}
 /* 휴대폰: 숨긴 구매 바 대신 화면 아래에 고정 */
 .buy_btns.mobile .lms-go{position:fixed;left:15px;right:15px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:999;width:auto;box-shadow:0 0 0 15px #fff}
