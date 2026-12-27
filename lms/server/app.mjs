@@ -92,7 +92,7 @@ const courseOf = (courses, no) => courses.filter((c) => c.product_no === no && !
 // 주문 → 수강 등록 (같은 주문·강좌로 두 번 등록하지 않아요)
 export async function enrollByOrder(store, order, ctx) {
   const out = [];
-  if (!order.memberCode) return ['비회원 주문 — 건너뜀(관리자 화면에서 손으로 등록)'];
+  if (!order.memberCode) return ['비회원 주문 — 자동 등록 보류(회원 가입 뒤 관리자 화면에서 손으로 등록)'];
   ctx = ctx || await orderCtx(store, { member_code: order.memberCode });
   let member = false;
   for (const no of [...new Set(order.productNos)]) {
@@ -223,7 +223,7 @@ async function syncAllGroups(env, store) {
 // 최근 90일 주문 + 그보다 오래된 수강 주문을 돌아가며 10건씩 다시 확인해요(오래전 주문의 환불도 결국 반영되게).
 // 목록에서 안 보인다는 것만으로는 수강을 닫지 않아요. 확인한 때·실패·보류는 settings 의 order_recheck 줄에 남아요
 async function syncAll(env, store) {
-  const res = { orders: [], checked: 0, failed: 0, held: [] };
+  const res = { orders: [], checked: 0, linked: 0, failed: 0, held: [] }; // linked = 강좌와 이어진 주문 수
   if (!(await imweb.ready(env, store))) return res;
   await imweb.refresh(env, store, 60); // 토큰은 여기서 미리 새로 받아 둬요
   const orders = await imweb.recentOrders(env, store), ctx = await orderCtx(store), prev = ((await store.get('settings', { key: 'order_recheck' })) || {}).value || {};
@@ -233,7 +233,7 @@ async function syncAll(env, store) {
   // 강좌·수강 줄을 한 번만 읽어 두고, 강좌와 이어진 상품이 없는 주문은 DB 를 건드리지 않아요(강의와 무관한 쇼핑 주문자를 회원 표에 쌓지 않아요)
   const ours = (o) => o.productNos.concat(o.canceledNos).some((n) => ctx.courses.some((c) => c.product_no === n)) || ctx.rows.some((e) => e.order_no === o.orderNo);
   for (const order of orders.filter(ours)) {
-    const r = await syncOrder(store, order, ctx), line = order.orderNo + ': ' + r, hold = /보류/.test(r);
+    res.linked++; const r = await syncOrder(store, order, ctx), line = order.orderNo + ': ' + r, hold = /보류/.test(r);
     if (hold) res.held.push(line);
     if (CHANGED.test(r)) res.orders.push(line);
     if (CHANGED.test(r) || (hold && !(prev.held || []).includes(line))) await store.insert('order_events', { id: uid(), payload: { orderNo: order.orderNo, via: 'sync' }, result: r, created_at: now() }); // 보류는 처음 한 번만 적어요(5분마다 쌓이지 않게)

@@ -181,7 +181,7 @@ async function readPages(env, store, query) {
   for (let page = 1; page <= 500; page++) {
     const d = await call(env, store, '/orders?' + new URLSearchParams({ page, limit: 50, ...query }), false, true);
     if (!d || !Array.isArray(d.list)) throw new Error('주문 목록을 읽지 못했어요');
-    for (const x of d.list) { const o = shape(x, env.IMWEB_COHORT_FIELD); if (o && o.memberCode && !seen.has(o.orderNo)) seen.set(o.orderNo, o); }
+    for (const x of d.list) { const o = shape(x, env.IMWEB_COHORT_FIELD); if (o && !seen.has(o.orderNo)) seen.set(o.orderNo, o); }
     if (!d.list.length || page >= (d.totalPage || 1)) break;
   }
   return [...seen.values()];

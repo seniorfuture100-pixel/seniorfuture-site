@@ -44,8 +44,11 @@ for (const pg of [false, true]) {
     assert.equal((await s.call('GET', '/student/lessons/' + L(1), null, t3)).status, 403);
     assert.equal((await s.call('POST', '/student/sync', {}, t3)).status, 200);
     assert.equal((await s.call('GET', '/student/lessons/' + L(1), null, t3)).status, 200);
-    await s.call('POST', '/cron/sync', {}, 'dev-cron');
-    assert.ok(!s.db.members.some((m) => m.code === M4), tag + '무관한 주문자는 회원 표에 안 쌓여요');
+    // 비회원이 강좌 상품을 사면 등록은 못 하지만 '보류'로 관리자에게 알려요(두 번 돌아도 기록은 한 줄)
+    s.im.orders.G1 = order('G1', '', [103]);
+    const c1 = (await s.call('POST', '/cron/sync', {}, 'dev-cron')).data; await s.call('POST', '/cron/sync', {}, 'dev-cron');
+    assert.match(c1.held.join(), /G1: 비회원 주문 — 자동 등록 보류/); assert.ok(c1.linked >= 2); assert.equal(s.db.order_events.filter((e) => /비회원/.test(e.result)).length, 1); delete s.im.orders.G1;
+    assert.ok(!s.db.members.some((m) => m.code === M4 || !m.code), tag + '무관한 주문자는 회원 표에 안 쌓여요');
     // 재구매: 기간제 강좌(C1 30일)는 줄을 늘리지 않고 기간만 연장, 그 주문이 취소되면 되돌려요
     const end0 = Date.parse(live(s.db, M3, C1)[0].ends_at);
     s.im.orders.O3 = order('O3', M3, [103]);
@@ -87,7 +90,7 @@ for (const pg of [false, true]) {
     assert.match((await enrollByOrder(s.store, { orderNo: 'B1', memberCode: M2, productNos: [82, 82] }))[0], /: 등록$/);
     assert.equal(live(s.db, M2, nu.id).length, 1); assert.equal(live(s.db, M2, C2).length, 0);
     assert.equal((await s.adm('PATCH', '/admin/courses/' + C2, { opts: { deleted: false } })).status, 409); // 되살릴 때도 겹침 확인
-    assert.deepEqual(await enrollByOrder(s.store, { orderNo: 'B2', memberCode: '', productNos: [82] }), ['비회원 주문 — 건너뜀(관리자 화면에서 손으로 등록)']);
+    assert.deepEqual(await enrollByOrder(s.store, { orderNo: 'B2', memberCode: '', productNos: [82] }), ['비회원 주문 — 자동 등록 보류(회원 가입 뒤 관리자 화면에서 손으로 등록)']);
     // 입력 검사: DB 오류(500) 대신 400
     for (const b of [{ title: '  ' }, { title: 'x', days: -3 }, { title: 'x', product_no: 99999999999 }, { title: 'x', sort: 'abc' }]) assert.equal((await s.adm('POST', '/admin/courses', b)).status, 400, tag + JSON.stringify(b));
     assert.equal((await s.adm('POST', '/admin/courses/' + C1 + '/lessons', { title: '강', vimeo: '주소아님' })).status, 400);
