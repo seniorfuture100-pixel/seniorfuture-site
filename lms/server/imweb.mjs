@@ -167,7 +167,8 @@ export function shape(o, field) {
   const pays = o.payments || [], secs = o.sections || [], alive = secs.filter((s) => !DEAD.test(s.orderSectionStatus)), nos = prodNos(alive);
   const refunded = pays.length > 0 && pays.every((p) => /^(REFUND_COMPLETE|CANCELLED_BEFORE_DEPOSIT)$/.test(p.paymentStatus));
   return {
-    orderNo: String(o.orderNo), memberCode: o.memberCode || '', name: o.ordererName || '', email: o.ordererEmail || '', phone: o.ordererCall || '',
+    orderNo: String(o.orderNo), memberCode: /^gu/.test(o.memberCode || '') ? '' : o.memberCode || '', // 아임웹은 비회원 주문에도 gu 로 시작하는 코드를 줘요(실제 주문으로 확인)
+    name: o.ordererName || '', email: o.ordererEmail || '', phone: o.ordererCall || '',
     productNos: nos, canceledNos: prodNos(secs.filter((s) => DEAD.test(s.orderSectionStatus))).filter((n) => !nos.includes(n)), // 같은 상품을 2개 사서 1개만 취소했으면 수강은 그대로
     options: alive.flatMap((s) => (s.sectionItems || []).map((i) => ({ no: +((i.productInfo || {}).prodNo) || 0, key: optionKey(i, field), label: optionLabel(i) }))),
     paid: !refunded && pays.some((p) => /^(PAYMENT_COMPLETE|PARTIAL_REFUND_COMPLETE)$/.test(p.paymentStatus)), canceled: refunded
