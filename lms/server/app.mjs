@@ -8,7 +8,7 @@ const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const now = () => new Date().toISOString();
 const uid = () => crypto.randomUUID();
-export const VERSION = 'lms-1227s13'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
+export const VERSION = 'lms-1227s14'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
 const MEMBER_RE = /^m[0-9a-zA-Z]{8,40}$/; // 아임웹 회원 코드
 const isId = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 // 글자 하나씩 끝까지 비교(어디서 틀렸는지 시간으로 새지 않게)
@@ -117,7 +117,12 @@ export async function enrollByOrder(store, order, ctx) {
   for (const no of [...new Set(order.productNos)]) {
     const course = courseOf(ctx.courses, no);
     if (!course) { out.push('상품 ' + no + ': 연결된 강좌 없음'); continue; }
-    if (has(course)) { out.push('상품 ' + no + ': 이미 등록됨'); continue; }
+    const mine = ctx.rows.filter((e) => e.member_code === order.memberCode && e.course_id === course.id), last = mine.filter((e) => e.status !== 'extended').sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at))[0];
+    if (has(course)) { // 기간만 늘려 둔 결제(extended)는 원래 수강을 관리자가 중지하면 함께 묻히니, 그때는 보류로 알려요
+      const buried = last && last.status === 'canceled' && last.closed === 'removed' && !ended(last) && mine.some((e) => e.order_no === order.orderNo && e.status === 'extended');
+      if (buried) hold(no, course, 'stopped', last.cohort);
+      out.push('상품 ' + no + (buried ? ': 관리자가 중지한 회원 — 자동 등록 보류' : ': 이미 등록됨')); continue;
+    }
     if (order.unsure) { hold(no, course, 'nopay'); out.push('상품 ' + no + ': 결제 내역이 비어 있어 결제를 확인하지 못함 — 자동 등록 보류'); continue; }
     // 옵션으로 기수를 고르는 강좌: 주문한 옵션 값과 이어진 기수가 하나로 정해질 때만 등록해요(모르겠으면 넣지 않고 관리자에게 알려요)
     const rules = (course.opts || {}).cohortRules || []; let cohort = course.cohort || null;
@@ -131,7 +136,7 @@ export async function enrollByOrder(store, order, ctx) {
     // 회원 줄은 강좌와 이어진 주문일 때만, 아직 없을 때만 만들어요(이미 있는 회원의 이름·연락처를 주문자 값으로 덮어쓰지 않아요)
     if (!member && !(await store.get('members', { code: order.memberCode }))) await store.upsert('members', { code: order.memberCode, name: order.name || null, email: order.email || null, phone: order.phone || null, created_at: now() }, ['code']);
     member = true;
-    const mine = ctx.rows.filter((e) => e.member_code === order.memberCode && e.course_id === course.id), span = course.days > 0 ? course.days * 864e5 : 0;
+    const span = course.days > 0 ? course.days * 864e5 : 0;
     await expireStale(store, mine);
     const live = mine.find(reserved), base = { member_code: order.memberCode, course_id: course.id, order_no: order.orderNo, source: 'order', cohort };
     const wait = live ? null : mine.find((e) => e.status === 'pending'), asked = wait && wait.source === 'apply' ? wait : null; // asked: 수강 신청만 해 두고 결제한 사람 → 그 줄을 이 주문의 수강으로 바꿔요
@@ -142,11 +147,10 @@ export async function enrollByOrder(store, order, ctx) {
       if (!(live && live.ends_at && span && !fixed)) { out.push('상품 ' + no + ': 이미 수강 중 — 건너뜀'); continue; }
       const to = iso(Date.parse(live.ends_at) + span);
       if (!(await addEnroll(store, { ...base, status: 'extended', starts_at: live.ends_at, ends_at: to }, ctx.rows))) { out.push('상품 ' + no + ': 이미 등록됨'); continue; }
-      await store.update('enrollments', { id: live.id }, { ends_at: to }); live.ends_at = to;
+      live.ends_at = await stretch(store, live.id, span);
       out.push('상품 ' + no + ': 등록(수강 기간 ' + course.days + '일 연장)'); continue;
     }
     // 관리자가 중지한 회원은 다른 결제가 있어도 저절로 다시 열지 않고 관리자에게 맡겨요. 기수에서만 뺀 사람(끝난 기수 정리 등)이 다른 기수를 산 것은 그대로 열어요
-    const last = mine.filter((e) => e.status !== 'extended').sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at))[0];
     if (!asked && last && last.status === 'canceled' && last.closed === 'removed' && !(last.reason === LEAVE && (last.cohort || null) !== cohort)) { hold(no, course, 'stopped', cohort); out.push('상품 ' + no + ': 관리자가 중지한 회원 — 자동 등록 보류'); continue; }
     // 승인제 강좌이거나 정원이 찼으면 '승인 대기'로 넣고, 관리자가 승인하면 수강이 시작돼요
     // 두 주문이 동시에 와서 여기서 둘 다 '자리 있음'으로 봐도 DB 가 넣는 순간 다시 세요(schema.sql lms_capacity) → 넣고 받은 상태를 믿어요
@@ -155,6 +159,14 @@ export async function enrollByOrder(store, order, ctx) {
     out.push('상품 ' + no + (!row ? ': 이미 등록됨' : ': 등록' + (row.status !== 'pending' ? '' : full || !course.approval ? '(정원 초과 — 승인 대기)' : '(승인 대기)')));
   }
   return out;
+}
+// 끝나는 날을 span 만큼 옮겨요. 겹친 점검이 그사이 옮겼으면 다시 읽어 그 값에서 더해요(한쪽 결제의 기간이 사라지지 않게)
+async function stretch(store, id, span) {
+  for (let i = 0; i < 20; i++) {
+    const { ends_at } = (await store.get('enrollments', { id })) || {}, to = ends_at && iso(Date.parse(ends_at) + span);
+    if (!ends_at || (await store.update('enrollments', { id, ends_at }, { ends_at: to })).length) return to;
+  }
+  throw new Error('수강 기간을 고치지 못함 ' + id);
 }
 const LEAVE = '기수에서 제외'; // 관리 화면의 「기수에서 제외」가 보내는 까닭(reason)
 // 주문 취소로 수강 줄 하나를 내려요. 재구매로 기간을 늘린 경우(extended) 남아 있는 주문의 몫은 지켜요
@@ -165,15 +177,15 @@ async function dropEnroll(store, e) {
     const live = sib.find((x) => x.status === 'active' && x.ends_at && Date.parse(x.starts_at) < Date.parse(e.ends_at)); // 늘린 기간이 다 지난 뒤 새로 산 수강에서는 빼지 않아요
     // 관리자가 취소해 둔 동안의 환불이면 그 줄에서 빼 둬요(나중에 [취소 되돌리기] 해도 환불한 기간이 살아나지 않게)
     const cut = live || sib.filter((x) => x.status === 'canceled' && x.closed === 'removed' && x.ends_at && Date.parse(x.starts_at) < Date.parse(e.ends_at)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
-    if (cut) await store.update('enrollments', { id: cut.id }, { ends_at: iso(Date.parse(cut.ends_at) - span(e)) });
-  } else if (e.status === 'active' && e.ends_at) { // 처음 주문이 취소됨 → 늘린 주문이 있으면 그 주문이 남은 기간을 이어받아요
-    const ext = sib.filter((x) => x.status === 'extended');
+    if (cut) await stretch(store, cut.id, -span(e));
+  } else if (e.status === 'active') { // 처음 주문이 취소됨 → 늘린 주문이 있으면 그 주문이 남은 기간(제한 없음이면 제한 없이)을 이어받아요
+    const ext = sib.filter((x) => x.status === 'extended' && (!span(x) || Date.parse(x.ends_at) > Date.parse(e.starts_at))); // 늘린 기간이 다 지난 뒤 새로 산 수강은 이어받지 않아요. shortcut: 0일로 바꾼 줄(restart)은 지났는지 몰라 그대로 이어받아요
     const same = ext.find((x) => !span(x)), next = same || ext[0]; // same: 새 기간으로 다시 열기 전에 산 주문(restart) → 지금 기간을 그대로 이어받아요
-    if (next) { const more = ext.reduce((s, x) => s + span(x), 0), end = Date.parse(e.ends_at); await store.update('enrollments', { id: next.id }, { status: 'active', starts_at: now(), ends_at: iso(!same && end - more > Date.now() ? Date.now() + more : end) }); }
+    if (next) { const more = ext.reduce((s, x) => s + span(x), 0), end = Date.parse(e.ends_at); await store.update('enrollments', { id: next.id }, { status: 'active', starts_at: now(), ends_at: !e.ends_at ? null : iso(!same && end - more > Date.now() ? Date.now() + more : end) }); }
   }
   e.status = 'canceled'; e.closed = 'refund';
 }
-// 관리자가 새 기간으로 다시 열면 예전 재구매가 늘린 몫은 그 기간에 들어 있지 않아요 → 0일로 바꿔 나중에 환불해도 새 기간에서 빼지 않게 해요
+// 관리자가 새 기간으로 다시 열거나 기간을 정하면 예전 재구매가 늘린 몫은 그 기간에 들어 있지 않아요 → 0일로 바꿔 나중에 환불해도 새 기간에서 빼지 않게 해요
 async function restart(store, e) { for (const x of await store.list('enrollments', { member_code: e.member_code, course_id: e.course_id, status: 'extended' })) await store.update('enrollments', { id: x.id }, { ends_at: x.starts_at }); }
 // 이 주문이 취소되면 내릴 줄. nos 를 주면 그 상품의 강좌만(부분 취소). alive: 같은 주문에서 아직 살아 있는 상품 — 그 상품의 강좌는 내리지 않아요
 // 손으로 등록한 줄도 주문 번호가 적혀 있으면 그 주문을 따라가요
@@ -225,13 +237,14 @@ async function noteHolds(store, seen, held, unset, more) {
 }
 // 결제는 확인했지만 등록을 보류한 이 회원의 주문(결제 자체를 확인하지 못한 nopay 는 빼요) / 그 강좌 화면에 보일 글(없으면 ''). mine: 이 강좌의 내 수강 줄
 const paidHolds = async (store, code) => ((((await store.get('settings', { key: 'order_recheck' })) || {}).value || {}).unset || []).filter((x) => x.memberCode === code && x.why !== 'nopay');
-const holdText = (holds, courseId, mine) => { const x = !mine.some((e) => reserved(e) || e.status === 'pending') && holds.find((h) => h.courseId === courseId && !mine.some((e) => e.order_no === h.orderNo)); return !x ? '' : x.why ? '결제를 확인했어요. 운영자가 확인하고 있어요' : '결제를 확인했어요. 기수를 배정하고 있어요'; };
+const holdText = (holds, courseId, mine) => { const x = !mine.some((e) => reserved(e) || e.status === 'pending') && holds.find((h) => h.courseId === courseId && !mine.some((e) => e.order_no === h.orderNo && e.status !== 'extended')); return !x ? '' : x.why ? '결제를 확인했어요. 운영자가 확인하고 있어요' : '결제를 확인했어요. 기수를 배정하고 있어요'; };
 
 // 그룹 = 자동 수강(런런과 같게): 강좌에 적힌 회원 그룹에 든 사람은 자동 등록, 그룹에서 빠지거나 강좌와 그룹의 연결이 끊기면 그 자동 등록만 해제해요
 // pre: 여러 회원을 한꺼번에 맞출 때 미리 읽어 둔 [회원, 설정, 강좌, 그 회원의 수강 줄]
+// 그룹 수강을 해제했으면 true → 그룹 수강 중이라 건너뛴 본인 결제가 있을 수 있으니 주문을 한 번 더 맞춰요
 export async function syncGroups(store, code, pre) {
   const [me, cfg, courses, rows] = pre || await Promise.all([store.get('members', { code }), config(store), store.list('courses'), store.list('enrollments', { member_code: code })]);
-  const mine = ((me && me.groups) || []).concat(ownGroups(cfg, code));
+  const mine = ((me && me.groups) || []).concat(ownGroups(cfg, code)); let left = false;
   for (const c of courses) {
     const cr = rows.filter((e) => e.course_id === c.id), auto = cr.find((e) => e.source === 'group'), linked = !gone(c) && Array.isArray(c.groups) && c.groups.length > 0;
     if ((!linked && !auto) || (auto && auto.locked)) continue; // 관리자가 손으로 바꾼 자동 수강 줄은 그대로 둬요
@@ -242,8 +255,9 @@ export async function syncGroups(store, code, pre) {
       await expireStale(store, cr);
       if (auto) await store.update('enrollments', { id: auto.id }, { status: 'active', cohort: c.cohort || null, closed: null, reason: null, ...win }).catch((e) => { if (!e.dup) throw e; });
       else await addEnroll(store, { member_code: code, course_id: c.id, source: 'group', cohort: c.cohort || null, ...win });
-    } else if (!inGroup && auto && auto.status === 'active') await store.update('enrollments', { id: auto.id }, { status: 'canceled', closed: 'group' });
+    } else if (!inGroup && auto && auto.status === 'active') { await store.update('enrollments', { id: auto.id }, { status: 'canceled', closed: 'group' }); left = true; }
   }
+  return left;
 }
 // 들어올 때·강좌 목록을 열 때 이 회원의 주문과 그룹을 다시 맞춰요(웹훅이 안 와도 결제 직후 새로고침하면 열리게). 목록에서는 1분에 한 번만
 const synced = new Map();
@@ -251,10 +265,12 @@ async function resync(env, store, code, force, noOrders) {
   if (!force && Date.now() - (synced.get(code) || 0) < 60000) return;
   if (synced.size > 5000) synced.clear();
   synced.set(code, Date.now());
-  if (!noOrders) try { // 실패해도 강의실은 열려요
-    if (await imweb.ready(env, store)) await memberOrders(env, store, code);
-  } catch (e) { console.error('주문 맞추기 실패', e); }
-  await syncGroups(store, code);
+  const orders = async () => { // 실패해도 강의실은 열려요
+    if (!noOrders) try { if (await imweb.ready(env, store)) await memberOrders(env, store, code); } catch (e) { console.error('주문 맞추기 실패', e); return false; }
+    return true;
+  };
+  const ok = await orders();
+  return await syncGroups(store, code) ? orders() : ok; // 주문을 확인하지 못했으면 false
 }
 const CHANGED = /: 등록|[1-9]\d*건 제외/; // 실제로 수강이 바뀐 결과 글
 // 한 회원의 주문을 모두 맞춰요 → { orders: 읽은 주문 수, changed: [바뀐 결과] }
@@ -275,7 +291,7 @@ async function syncMember(env, store, code) {
   const info = await imweb.getMember(env, store, code);
   if (info) await store.update('members', { code }, { groups: info.groups || [] });
   const r = await memberOrders(env, store, code);
-  await syncGroups(store, code);
+  if (await syncGroups(store, code)) r.changed.push(...(await memberOrders(env, store, code)).changed);
   return { ok: true, ...r };
 }
 // 아임웹의 회원 그룹 [{ code, name }]. 연결이 없거나 답이 없으면 null
@@ -604,7 +620,7 @@ function alertCounts(t, readAt, unset) {
   };
 }
 // 기수를 정하지 못한 결제: 마지막 점검 때 남은 것 중 아직 등록되지 않은 것만. 다른 기수를 듣는 중에 산 것(other)은 그 기수로 옮길 때까지 남아요
-const unsetRows = (chk, courses, enrolls) => (((chk || {}).value || {}).unset || []).filter((x) => courses.some((c) => c.id === x.courseId && !gone(c)) && !enrolls.some((e) => e.course_id === x.courseId && (e.order_no === x.orderNo || (e.member_code === x.memberCode && (reserved(e) || e.status === 'pending') && (x.why !== 'other' || e.cohort === x.cohort)))));
+const unsetRows = (chk, courses, enrolls) => (((chk || {}).value || {}).unset || []).filter((x) => courses.some((c) => c.id === x.courseId && !gone(c)) && !enrolls.some((e) => e.course_id === x.courseId && ((e.order_no === x.orderNo && !(x.why === 'stopped' && e.status === 'extended')) || (e.member_code === x.memberCode && (reserved(e) || e.status === 'pending') && (x.why !== 'other' || e.cohort === x.cohort)))));
 
 // ── 공지 · 웨비나 · 메시지(12/27, 런런 기록 기준) ──
 // 맡은 기수가 정해진 운영진(강사·조교)은 그 기수 공지와 강좌 전체 공지만 보고, 쓰는 것은 그 기수에만
@@ -760,7 +776,10 @@ async function admin(store, env, req, path, body, me) {
       const mine = enrolls.filter((e) => e.member_code === code && e.course_id === c.id); await expireStale(store, mine);
       // 비회원 주문을 이미 손으로 등록해 준(또는 신청을 승인해 준) 회원이면 그 줄에 주문 번호만 이어요(환불하면 함께 내려가게)
       const byHand = x.why === 'guest' && mine.find((e) => reserved(e) && e.source !== 'group' && !e.order_no);
-      const made = byHand ? (await store.update('enrollments', { id: byHand.id }, { order_no: x.orderNo }))[0] : await addEnroll(store, { member_code: code, course_id: c.id, order_no: x.orderNo, source: 'order', cohort, ...win }) || bad(409, '이미 수강 중입니다');
+      // 기간만 늘려 뒀던 결제(extended)는 그 줄을 열어요. 이미 듣는 회원의 비회원 결제는 회원 재구매처럼 기간을 늘린 줄로 이어요(기간이 없거나 날짜가 정해진 기수면 0일)
+      const ext = mine.find((e) => e.status === 'extended' && e.order_no === x.orderNo), cur = x.why === 'guest' && !byHand && mine.find((e) => reserved(e) && e.source !== 'group' && (!cohort || e.cohort === cohort)), span = cur && cur.ends_at && c.days > 0 && !periodOf(c, cur.cohort) ? c.days * 864e5 : 0, from = (cur && cur.ends_at) || now();
+      const made = byHand ? (await store.update('enrollments', { id: byHand.id }, { order_no: x.orderNo }))[0] : ext ? (await store.update('enrollments', { id: ext.id }, { status: 'active', cohort, ...win }))[0] : cur ? await addEnroll(store, { member_code: code, course_id: c.id, order_no: x.orderNo, source: 'order', cohort: cur.cohort, status: 'extended', starts_at: from, ends_at: iso(Date.parse(from) + span) }) || bad(409, '이미 등록했거나 없는 결제입니다') : await addEnroll(store, { member_code: code, course_id: c.id, order_no: x.orderNo, source: 'order', cohort, ...win }) || bad(409, '이미 수강 중입니다');
+      if (span) await stretch(store, cur.id, span);
       await log(store, 'enroll.unset', { member: code, course: c.id, order: x.orderNo, cohort });
       return made;
     }
@@ -982,7 +1001,8 @@ async function admin(store, env, req, path, body, me) {
       const was = periodOf(row, p.cohort); if (was && was.start === p.start && was.end === p.end) continue;
       const w = windowFor(saved, p.cohort), old = was && windowFor(row, p.cohort).ends_at;
       for (const e of await store.list('enrollments', { course_id: saved.id, cohort: p.cohort })) {
-        if (!(was ? ['active', 'pending', 'expired'].includes(e.status) && Date.parse(e.ends_at) === Date.parse(old) : reserved(e) || e.status === 'pending')) continue;
+        const st = e.status === 'canceled' ? 'active' : e.status; // 취소한 줄도 날짜만 따라가요([취소 되돌리기] 하면 지금 기수 기간으로)
+        if (!(was ? ['active', 'pending', 'expired'].includes(st) && Date.parse(e.ends_at) === Date.parse(old) : reserved({ ...e, status: st }) || st === 'pending')) continue;
         const future = Date.parse(w.starts_at) > Date.now() || Date.parse(e.starts_at) > Date.now();
         await store.update('enrollments', { id: e.id }, { ends_at: w.ends_at, ...(future ? { starts_at: w.starts_at } : {}), ...(e.status === 'expired' && !ended(w) ? { status: 'active' } : {}) }).catch((x) => { if (!x.dup) throw x; });
       }
@@ -1133,8 +1153,11 @@ async function admin(store, env, req, path, body, me) {
     await expireStale(store, rows);
     if (rows.some(reserved)) bad(409, '이미 수강 중입니다');
     // 결제한 옛 줄(관리자가 취소했거나 기간이 끝남)이 있으면 그 주문 번호를 이어 줘요 → 나중에 환불하면 이 수강도 함께 빠져요. 이미 환불된 주문은 잇지 않아요
-    const paidRow = rows.filter((e) => e.order_no && ['canceled', 'expired'].includes(e.status) && e.closed !== 'refund').sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
-    const orderNo = txt(body.order_no, 60) || await heldOrder(member.code, course, cohort) || (paidRow && !(await refunded(paidRow, course).catch(() => false)) ? paidRow.order_no : null), set = { ...win, cohort, reason: txt(body.reason, 500) || null }, wait = rows.find((e) => e.status === 'pending');
+    // 그 주문이 환불됐으면 기간만 늘려 둔 결제(extended)를 찾아 그 줄을 열어요
+    const late = (e) => (e.status === 'extended' ? 1 : 0), paidRows = rows.filter((e) => e.order_no && ['canceled', 'expired', 'extended'].includes(e.status) && e.closed !== 'refund').sort((a, b) => late(a) - late(b) || Date.parse(b.created_at) - Date.parse(a.created_at));
+    let orderNo = txt(body.order_no, 60) || await heldOrder(member.code, course, cohort);
+    for (const e of paidRows) if (!orderNo && !(await refunded(e, course).catch(() => false))) orderNo = e.order_no;
+    const set = { ...win, cohort, reason: txt(body.reason, 500) || null }, wait = rows.find((e) => e.status === 'pending') || (orderNo && rows.find((e) => e.status === 'extended' && e.order_no === orderNo));
     // 승인 대기 줄이 있으면 새 줄을 만들지 않고 그 줄을 승인해요(한 회원 = 한 줄)
     const made = wait ? (await store.update('enrollments', { id: wait.id }, { status: 'active', closed: null, ...set, ...(orderNo && !wait.order_no ? { order_no: orderNo } : {}) }))[0] : await addEnroll(store, { member_code: member.code, course_id: course.id, order_no: orderNo, source: 'manual', ...set }) || bad(409, '이미 수강 중입니다');
     await restart(store, made);
@@ -1152,12 +1175,14 @@ async function admin(store, env, req, path, body, me) {
       if (old.closed === 'refund') bad(409, paid);
       if (old.closed === 'group') bad(409, '회원 그룹에서 빠져 해제된 수강입니다. 그룹에 다시 넣으면 자동으로 열립니다');
       if (await refunded(old, c).catch(() => bad(502, '아임웹이 답하지 않아 환불된 주문인지 확인하지 못했습니다. 잠시 뒤 다시 시도해주세요'))) bad(409, paid);
+      if (old.cohort && !cohortsOf(c).includes(old.cohort)) bad(409, '삭제된 기수(' + old.cohort + ')의 수강이라 되돌릴 수 없습니다. [수강등록]에서 기수를 다시 골라 등록해주세요');
       await alone();
       const r = await put({ status: old.closed === 'rejected' ? 'pending' : ended(old) ? 'expired' : 'active', closed: null, reason: null, locked: false });
       await log(store, 'enroll.restore', { id: old.id, status: r.status });
       return r;
     }
     if (old.status === 'canceled' && body.status !== 'active') bad(409, '이미 취소된 수강입니다. 새로 고친 뒤 [취소 되돌리기]를 먼저 해주세요');
+    if (body.was && ((Date.parse(body.was.ends_at) || 0) !== (Date.parse(old.ends_at) || 0) || (body.was.cohort || '') !== (old.cohort || ''))) bad(409, MOVED); // was: 화면이 읽은 기간·기수. 그사이 다른 사람이 바꿨거나 재구매로 늘었으면 덮어쓰지 않아요
     const hasEnd = ('ends_at' in body && body.ends_at !== null) || ('days' in body && body.days !== null && body.days !== '');
     if (body.status === undefined && !hasEnd && !('cohort' in body)) bad(400, '상태 값이 올바르지 않습니다');
     if (body.status !== undefined && !['active', 'canceled', 'expired'].includes(body.status)) bad(400, '상태 값이 올바르지 않습니다');
@@ -1195,7 +1220,7 @@ async function admin(store, env, req, path, body, me) {
     if (paid) Object.assign(patch, { order_no: paid, source: 'order', locked: false });
     else if (body.status && old.status !== 'pending' && (old.order_no || ['order', 'group'].includes(old.source))) patch.locked = patch.status !== 'active' || ['refund', 'group'].includes(old.closed) || await refunded(old, c).catch(() => false);
     const saved = await put(patch);
-    if (patch.status === 'active' && !reserved(old)) await restart(store, saved);
+    if (end !== undefined || (patch.status === 'active' && !reserved(old))) await restart(store, saved); // 관리자가 정한 기간은 한 건을 환불해도 줄지 않아요
     if (patch.status) await log(store, 'enroll.status', { id: mm[1], status: patch.status, reason: txt(body.reason, 500) });
     return saved;
   }
@@ -1657,7 +1682,7 @@ export async function handle(req, env, store) {
       }
       if (path === '/student/sync' && req.method === 'POST') { // [결제했는데 안 보여요 — 다시 확인]: 이 회원의 주문·그룹을 바로 다시 맞춰요(1분에 6번까지)
         if (over('sync:' + code, 6, 60000)) bad(429, '잠시 뒤에 다시 눌러 주세요');
-        await resync(env, store, code, true);
+        if (!(await resync(env, store, code, true))) bad(503, '지금 결제를 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요');
         const [holds, rows] = await Promise.all([paidHolds(store, code), store.list('enrollments', { member_code: code })]);
         return out({ ok: true, paidHold: holds.map((x) => holdText(holds, x.courseId, rows.filter((e) => e.course_id === x.courseId))).find(Boolean) || '' });
       }
