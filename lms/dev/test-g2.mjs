@@ -117,7 +117,10 @@ for (const pg of [false, true]) {
     assert.equal((await b('GET', a)).data.submission.status, 'passed', T('이미 통과한 제출은 그대로'));
     assert.deepEqual((await me('POST', a, { answers: ['틀림'] })).data, { ok: true, status: 'submitted', score: null }); assert.equal((await me('POST', a, { answers: ['AI'] })).status, 409);
     let v = (await me('GET', a)).data; assert.deepEqual([v.submission.score, v.submission.results, v.editable], [null, null, false], T('채점 완료 전에는 점수를 숨김'));
-    await s.adm('PATCH', '/admin/submissions/' + TASK + '/' + MEMBER, { status: 'returned' }); assert.equal((await me('POST', a, { answers: ['AI'] })).status, 200, T('돌려주면 다시 낼 수 있음'));
+    const mark = (status) => s.adm('PATCH', '/admin/submissions/' + TASK + '/' + MEMBER, { status }); await mark('returned'); assert.equal((await me('POST', a, { answers: ['AI'] })).status, 409, T('불합격도 다시 못 냄'));
+    v = (await me('GET', a)).data; assert.deepEqual([v.editable, v.submission.results[0].answer], [false, 'AI'], T('다시 못 내니 정답을 보여 줌')); await mark('passed'); // 재채점으로 풀어 줘요
+    const sv = (await s.adm('POST', '/admin/courses/' + C1 + '/assignments', { title: '설문' })).data.id; await s.adm('PATCH', '/admin/assignments/' + sv, { kind: 'survey', opts: { questions: [{ type: 'essay', q: '소감' }] } }); const say = (x) => me('POST', '/student/assignments/' + sv, { answers: [x] });
+    assert.equal((await say('좋아요')).status, 200); assert.equal((await say('또')).status, 409, T('설문은 한 번만')); assert.equal((await me('GET', '/student/assignments/' + sv)).data.submission.answers[0], '좋아요');
     assert.equal((await save(58)).data.done, false, T('93%는 아직')); assert.equal((await save(59)).data.done, true, T('3초 이하로 남으면 완료'));
     await me('POST', '/student/progress', { lessonId: L(3), watched: 62 }); await me('POST', '/student/courses/' + C1 + '/quiz', { answers: [0, 0] });
     assert.deepEqual((await me('GET', '/student/certificates')).data, []); assert.deepEqual((await me('GET', '/student/certificates/available')).data.map((x) => x.courseId), [C1]);
@@ -128,6 +131,7 @@ for (const pg of [false, true]) {
     assert.equal((await s.adm('PATCH', '/admin/config', { cert: { logo: big, seal: big } })).status, 200, T('500KB 두 장을 함께')); assert.equal((await s.adm('PATCH', '/admin/config', { cert: { logo: big + 'A'.repeat(20000) } })).status, 400);
     await s.adm('PATCH', '/admin/courses/' + C1, { opts: { cert_tpl: { template: 'C', logo: png } } }); assert.deepEqual([(await s.adm('GET', '/admin/courses/' + C1 + '/cert')).data.logo, s.db.courses.find((c) => c.id === C1).opts.cert_tpl.logo], [png, undefined]);
     for (const n of [1, 2, 3]) await b('POST', '/student/progress', { lessonId: L(n), watched: 62 }); await b('POST', '/student/courses/' + C1 + '/quiz', { answers: [0, 0] });
+    assert.equal((await b('POST', '/student/certificates/' + C1 + '/issue')).status, 403, T('설문에 답해야 수료')); await b('POST', '/student/assignments/' + sv, { answers: ['네'] });
     v = (await b('POST', '/student/certificates/' + C1 + '/issue')).data[0]; assert.match(v.no, /-00002$/); assert.deepEqual([v.cert.logo, v.cert.seal, v.cert.template], [png, big, 'C'], T('전용 로고, 나머지는 기본'));
   }
 

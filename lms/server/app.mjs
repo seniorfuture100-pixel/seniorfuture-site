@@ -404,7 +404,7 @@ async function log(store, action, detail) { await store.insert('admin_log', { id
 // 운영 설정(settings 표의 config 줄). singlePlay: 한 계정은 한 기기에서만 재생(기본 켬)
 async function config(store) { return ((await store.get('settings', { key: 'config' })) || {}).value || {}; }
 // 런런과 같게 바꾸는 규칙 스위치. 모두 기본 꺼짐 = 지금 동작 그대로(사장님이 정하면 PATCH /admin/config { rules: {…} } 로 켜요)
-// assistantAll 조교가 모든 강의 열람 · lockTasks 문제형 과제는 다시 못 내고 채점 완료 전까지 점수 숨김 · certRequest 수료증은 수강생이 눌러야 발급 · fullWatch 거의 끝까지 봐야 완료
+// assistantAll 조교가 모든 강의 열람 · lockTasks 채점 뒤와 문제형·설문은 다시 못 내고 채점 완료 전까지 점수 숨김 · certRequest 수료증은 수강생이 눌러야 발급 · fullWatch 거의 끝까지 봐야 완료
 // teacherAdmin 강사가 관리 화면에 들어옴(맡은 강좌만)
 const RULES = ['teacherAdmin', 'assistantAll', 'lockTasks', 'certRequest', 'fullWatch'];
 const rulesOf = (cfg) => Object.fromEntries(RULES.map((k) => [k, !!(cfg.rules || {})[k]]));
@@ -1239,15 +1239,15 @@ export async function handle(req, env, store) {
         await store.upsert('quiz_results', { member_code: code, course_id: c.id, score: best, passed, updated_at: now() }, ['member_code', 'course_id']);
         return out({ score, best, passed, passScore: pass, wrong }); // score = 이번 점수, best = 가장 높았던 점수, passed = 한 번이라도 통과
       }
-      // 과제 한 줄. 점수·정답은 채점이 끝난 뒤에만: 문항별 맞음·틀림은 통과·다시 내기 모두, 정답은 통과한 뒤에만(다시 낼 수 있는데 정답을 보여 주지 않게)
+      // 과제 한 줄. 점수·정답은 채점이 끝난 뒤에만: 문항별 맞음·틀림은 통과·다시 내기 모두, 정답은 다시 낼 수 없을 때만(통과했거나 rules.lockTasks)
       const taskView = (a, s, c, lesson) => {
         const o = taskOpts(a), survey = a.kind === 'survey', graded = !!s && !survey && s.status !== 'submitted', hide = !!s && rules.lockTasks && !survey && !graded, sc = graded && o.questions.length && s.answers ? s.scores || autoScores(o.questions, s.answers) : null;
         return { questions: o.questions.map((q) => ({ type: q.type, q: q.q, options: q.options, points: q.points })), total: o.total, pass: o.pass, photos: o.photos, links: o.links, files: o.files, grade: o.grade, closed: !!(a.due_at && a.due_at < now() && o.late === 'block'), lesson: lesson || '', lessonId: o.lesson_id, id: a.id, courseId: a.course_id, course: c.title, title: a.title, body: a.body, kind: a.kind || 'text', dueAt: a.due_at || null, editable: taskOpen(a, o, s),
           submission: s ? { score: hide || s.score == null ? null : s.score, answers: s.answers || null, body: s.body, ...linksOf(s), status: s.status, feedback: s.feedback, late: !!s.late, file: !!s.file, files: filesOf(s).map(({ name, size }) => ({ name, size })), at: s.updated_at, firstAt: s.created_at || s.updated_at,
-            results: sc ? o.questions.map((q, i) => ({ score: sc[i], points: q.points, correct: sc[i] == null ? null : sc[i] >= q.points, answer: s.status === 'passed' && q.type !== 'essay' ? q.answer : null })) : null } : null };
+            results: sc ? o.questions.map((q, i) => ({ score: sc[i], points: q.points, correct: sc[i] == null ? null : sc[i] >= q.points, answer: (s.status === 'passed' || rules.lockTasks) && q.type !== 'essay' ? q.answer : null })) : null } : null };
       };
-      // 지금 (다시) 낼 수 있는지. rules.lockTasks 를 켜면 주관식·서술형이나 사진이 있는 문제형은 강사가 '다시 내기'로 돌려줄 때만 다시 내요
-      const taskOpen = (a, o, s) => !(a.due_at && a.due_at < now() && o.late === 'block') && (!s || a.kind === 'survey' || (s.status !== 'passed' && !(rules.lockTasks && s.status === 'submitted' && o.questions.length && (s.file || o.questions.some((q) => q.type !== 'choice')))));
+      // 지금 (다시) 낼 수 있는지. rules.lockTasks 를 켜면(런런과 같게) 채점이 끝난 과제와 설문은 다시 못 내고, 채점 전에도 주관식·서술형이나 사진이 있는 문제형은 못 고쳐요
+      const taskOpen = (a, o, s) => !(a.due_at && a.due_at < now() && o.late === 'block') && (!s || (rules.lockTasks ? a.kind !== 'survey' && s.status === 'submitted' && !(o.questions.length && (s.file || o.questions.some((q) => q.type !== 'choice'))) : a.kind === 'survey' || s.status !== 'passed'));
       if (path === '/student/assignments') { // 내 과제: 수강 중인(볼 수 있는) 강좌의 과제 + 내가 낸 것
         const [as, subs, cs, lsn, mine] = await Promise.all([store.list('assignments'), store.list('submissions', { member_code: code }), store.list('courses'), store.list('lessons'), store.list('enrollments', { member_code: code })]);
         const res = [], lid = url.searchParams.get('lesson'), at = lid && lsn.find((l) => l.id === lid); // ?lesson= 강의 화면의 과제 탭: 그 강의의 과제 + 강의를 정하지 않은 과제
@@ -1288,7 +1288,7 @@ export async function handle(req, env, store) {
         if (a.due_at && a.due_at < now() && o.late === 'block') bad(403, '마감이 지나 제출할 수 없어요');
         const old = await store.get('submissions', key);
         if (old && old.status === 'passed' && !survey) bad(409, '이미 통과한 과제예요');
-        if (!taskOpen(a, o, old)) bad(409, '제출 완료. 채점 결과를 기다려주세요.');
+        if (!taskOpen(a, o, old)) bad(409, survey ? '이미 응답한 설문입니다.' : old.status === 'submitted' ? '제출 완료. 채점 결과를 기다려주세요.' : '채점이 끝난 과제는 다시 제출할 수 없습니다.');
         // 파일 여러 개는 files:[{ file, name, size }] 로(원래 이름이 남아요) 또는 예전처럼 줄바꿈으로 이은 글자로 보내요. 내가 이 과제에 올린 파일 경로만 받아요
         const named = (Array.isArray(body.files) ? body.files : []).filter((x) => x && x.file).slice(0, 20), sent = named.length ? named.map((x) => String(x.file)) : String(body.file || '').slice(0, 2000).split('\n').filter(Boolean), mineFile = new RegExp('^tasks/' + a.id + '/' + code + '/[\\w-]+\\.\\w+$');
         if (sent.some((p) => !mineFile.test(p))) bad(400, '파일을 다시 올려 주세요');
