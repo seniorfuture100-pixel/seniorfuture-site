@@ -10,9 +10,9 @@ export const domains = (env) => [...new Set(String(env.ALLOW_ORIGINS || '').spli
 
 async function call(env, method, path, body) {
   const r = await (env.VIMEO_FETCH || fetch)(new Request((env.VIMEO_API || API) + path, {
-    method, body: body ? JSON.stringify(body) : undefined,
+    method, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000), // 답이 없으면 끊어요(정기 점검이 매달리지 않게)
     headers: { authorization: 'bearer ' + env.VIMEO_TOKEN, accept: 'application/vnd.vimeo.*+json;version=3.4', 'content-type': 'application/json' }
-  }));
+  })).catch((e) => { throw Object.assign(new Error(e.name === 'TimeoutError' ? '10초 동안 답이 없음' : e.message), { vimeo: 504 }); });
   if (!r.ok) {
     const j = await r.json().catch(() => ({}));
     const bad = (j.invalid_parameters || []).map((x) => x.field).filter(Boolean); // 무료 요금제는 잠금(privacy)을 403 이 아니라 400 으로 거절해요(12/27 실제 응답)
@@ -65,16 +65,20 @@ export async function remove(env, id) { await call(env, 'DELETE', '/videos/' + i
 // 계정 상태(환경설정 '영상(Vimeo) 연결'): 요금제 이름과 저장 용량. 결제하면 이 값이 바뀌고 나머지 기능은 저절로 켜져요
 export async function account(env) { const j = await call(env, 'GET', '/me?fields=account,upload_quota.space'), s = (j.upload_quota || {}).space || {}; return { plan: j.account || '', free: /^(basic|free)$/i.test(j.account || ''), used: s.used || 0, max: s.max || 0 }; }
 
-// Vimeo 에서 바로 올린 영상을 우리 사이트에서만 재생되게 잠가요(vimeo.com 에서도 안 보여요). 요금제가 안 되면 403
-export async function lock(env, id) { await call(env, 'PATCH', '/videos/' + id, { privacy: { view: 'disable', embed: 'whitelist' } }); await allow(env, id); }
-
 // 런런의 '영상 재생 허용 다시 맞추기': 허용 도메인을 다시 넣고, 강의에 쓰는데 아무 데서나 재생되는 영상(used)은 잠가요. 강의에 안 쓰는 공개 영상(홍보용 등)의 공개 범위는 건드리지 않아요
-// onlyNew: 이미 잠긴 영상의 도메인은 다시 넣지 않아요(5분마다 도는 점검용)
-export async function resync(env, used, onlyNew) {
-  const vids = await list(env); let locked = 0, blocked = 0;
-  for (const v of vids) {
-    if (v.locked) { if (!onlyNew) await allow(env, v.id); }
-    else if (used.has(v.id)) await lock(env, v.id).then(() => locked++, (e) => { if (e.vimeo !== 403) throw e; blocked++; });
+// onlyNew: 이미 잠긴 영상의 도메인은 다시 넣지 않아요(5분마다 도는 점검용). 도메인을 다 넣지 못한 영상(doing)은 빼고요
+// 잠그고 도메인을 넣기 전에 끊기면 아무 데서도 재생되지 않아요 → 잠그기 전에 save 로 번호를 적어 두고, 다 넣은 것만 지워요. failed: 이번에 끝내지 못한 수
+export async function resync(env, used, onlyNew, doing, save) {
+  const vids = await list(env), out = { videos: vids.length, locked: 0, blocked: 0, failed: 0, domains: domains(env) };
+  if (!out.domains.length) return out; // 허용할 주소가 없는데 잠그면 우리 강의실에서도 안 나와요
+  const todo = vids.filter((v) => (v.locked ? !onlyNew || doing.includes(v.id) : used.has(v.id))), left = new Set(todo.map((v) => v.id));
+  if (todo.some((v) => !doing.includes(v.id))) await save([...left]);
+  for (const v of todo) {
+    try {
+      if (!v.locked) try { await call(env, 'PATCH', '/videos/' + v.id, { privacy: { view: 'disable', embed: 'whitelist' } }); } catch (e) { if (e.vimeo !== 403) throw e; out.blocked++; left.delete(v.id); continue; } // vimeo.com 에서도 숨겨요. 403 = 요금제가 안 됨
+      await allow(env, v.id); left.delete(v.id); if (!v.locked) out.locked++;
+    } catch (e) { out.failed++; console.error('영상 잠금 실패', v.id, e.message); if (e.vimeo === 504) break; } // 답이 없으면 남은 영상은 다음 점검에서
   }
-  return { videos: vids.length, locked, blocked, domains: domains(env) };
+  if (todo.length || doing.length) await save([...left]);
+  return out;
 }

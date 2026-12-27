@@ -318,7 +318,7 @@ for (const pg of [false, true]) {
     assert.equal((await s.call('GET', '/admin/videos/' + a)).status, 401);
   }
   { // Vimeo 요금제: 무료일 때도 Vimeo 에서 올린 영상을 골라 쓰고, 결제하면 코드 그대로 올리기·잠금이 켜져요. 강의에 안 쓰는 공개 영상은 안 건드려요
-    const plan = { free: true }, vf = fakeVimeo('http://x', plan), s = mk({ pg, env: { VIMEO_TOKEN: 'dev-vimeo', VIMEO_FETCH: vf } }), own = async (name) => (await (await vf(new Request('http://v/me/videos', { method: 'POST', headers: { authorization: 'bearer dev-vimeo' }, body: JSON.stringify({ name, upload: { approach: 'tus', size: 1 } }) }))).json()).uri.split('/').pop();
+    const plan = { free: true }, vf = fakeVimeo('http://x', plan), s = mk({ pg, env: { ALLOW_ORIGINS: 'https://example.org', VIMEO_TOKEN: 'dev-vimeo', VIMEO_FETCH: vf } }), own = async (name) => (await (await vf(new Request('http://v/me/videos', { method: 'POST', headers: { authorization: 'bearer dev-vimeo' }, body: JSON.stringify({ name, upload: { approach: 'tus', size: 1 } }) }))).json()).uri.split('/').pop();
     assert.deepEqual((await mk({ pg }).adm('GET', '/admin/videos/account')).data, { connected: false }, T('토큰이 없을 때'));
     const a = await own('강의용'), b = await own('홍보용'), acct = async () => (await s.adm('GET', '/admin/videos/account')).data, sync = async () => { const r = (await s.adm('POST', '/admin/videos/domains')).data; return [r.locked, r.blocked]; }; await s.adm('POST', '/admin/courses/' + C1 + '/lessons', { title: 'Vimeo 에서 올린 강의', vimeo: a });
     let x = await acct(); assert.deepEqual([x.connected, x.free, x.open.map((o) => o.id)], [true, true, [a]]); const up = await s.adm('POST', '/admin/videos', { name: 'c', size: 5 }); assert.equal(up.status, 502); assert.match(up.data.error, /영상 선택/);
@@ -327,9 +327,22 @@ for (const pg of [false, true]) {
     x = await acct(); assert.deepEqual([x.free, x.open], [false, []]); assert.equal((await s.adm('GET', '/admin/videos/' + b)).data.locked, false, T('홍보용 공개 영상은 그대로'));
   }
   { // 결제하면 버튼을 누르지 않아도 정기 점검이 강의 영상만 잠가요
-    const plan = { free: true }, vf = fakeVimeo('http://x', plan), s = mk({ pg, imweb: true, env: { VIMEO_TOKEN: 'dev-vimeo', VIMEO_FETCH: vf } }), own = async (name) => (await (await vf(new Request('http://v/me/videos', { method: 'POST', headers: { authorization: 'bearer dev-vimeo' }, body: JSON.stringify({ name, upload: { approach: 'tus', size: 1 } }) }))).json()).uri.split('/').pop();
+    const plan = { free: true }, vf = fakeVimeo('http://x', plan), s = mk({ pg, imweb: true, env: { ALLOW_ORIGINS: 'https://example.org', VIMEO_TOKEN: 'dev-vimeo', VIMEO_FETCH: vf } }), own = async (name) => (await (await vf(new Request('http://v/me/videos', { method: 'POST', headers: { authorization: 'bearer dev-vimeo' }, body: JSON.stringify({ name, upload: { approach: 'tus', size: 1 } }) }))).json()).uri.split('/').pop();
     const a = await own('강의용'), b = await own('홍보용'), cron = async () => (await s.call('POST', '/cron/sync', {}, 'dev-cron')).data.locked, is = async (id) => (await s.adm('GET', '/admin/videos/' + id)).data.locked; await s.adm('POST', '/admin/courses/' + C1 + '/lessons', { title: '강의', vimeo: a });
     assert.equal(await cron(), undefined, T('무료면 잠그지 않음')); plan.free = false; assert.equal(await cron(), 1, T('결제 뒤 자동 잠금')); assert.deepEqual([await is(a), await is(b), await cron()], [true, false, 0]);
+  }
+  { // 잠그는 중에 한 번 실패한 영상은 다음 점검이 허용 도메인을 다시 넣어요(안 그러면 산 사람도 못 봐요). 하나가 실패해도 나머지는 잠그고, 허용 도메인이 없으면 잠그지 않아요
+    const { resync } = await import('../server/vimeo.mjs'), fv = fakeVimeo('http://x'), puts = []; let failOn = null, hang = false;
+    const vf = async (q) => { if (hang) return new Promise((_, no) => q.signal.addEventListener('abort', () => no(q.signal.reason))); if (q.method === 'PUT') { const id = q.url.split('/videos/')[1].split('/')[0]; puts.push(id); if (id === failOn) { failOn = null; return new Response('{}', { status: 429 }); } } return fv(q); };
+    const s = mk({ pg, imweb: true, env: { ALLOW_ORIGINS: 'https://example.org', VIMEO_TOKEN: 'dev-vimeo', VIMEO_FETCH: vf } }), own = async (name) => (await (await fv(new Request('http://v/me/videos', { method: 'POST', headers: { authorization: 'bearer dev-vimeo' }, body: JSON.stringify({ name, upload: { approach: 'tus', size: 1 } }) }))).json()).uri.split('/').pop();
+    const a = await own('첫째'), b = await own('둘째'), cron = async () => { puts.length = 0; const r = (await s.call('POST', '/cron/sync', {}, 'dev-cron')).data.locked; return [r, [...new Set(puts)].sort()]; }, mute = async (f) => { const log = console.error; console.error = () => {}; try { return await f(); } finally { console.error = log; } };
+    assert.equal((await resync({ ...s.env, ALLOW_ORIGINS: 'http://localhost:1' }, new Set([a, b]), true, [], async () => {})).locked, 0, T('허용 도메인이 없으면 잠그지 않음')); assert.equal((await s.adm('GET', '/admin/videos/' + a)).data.locked, false);
+    for (const vimeo of [a, b]) await s.adm('POST', '/admin/courses/' + C1 + '/lessons', { title: '강의', vimeo });
+    failOn = b; assert.deepEqual(await mute(cron), [1, [a, b]], T('하나만 실패')); assert.deepEqual([await cron(), await cron()], [[0, [b]], [0, []]], T('다음 점검이 이어서 하고, 끝나면 그만'));
+    failOn = a; const r = await mute(() => s.adm('POST', '/admin/videos/domains')); assert.equal(r.status, 502); assert.match(r.data.error, /1개의 재생 허용/); assert.deepEqual(await cron(), [0, [a]], T('버튼으로 하다 실패한 것도'));
+    // Vimeo 가 답이 없으면 끊고 점검을 끝내요
+    const real = AbortSignal.timeout; let alive; AbortSignal.timeout = () => real.call(AbortSignal, 30); hang = true;
+    try { assert.equal(await mute(() => Promise.race([s.call('POST', '/cron/sync', {}, 'dev-cron').then((x) => x.status), new Promise((ok) => { alive = setTimeout(() => ok('답 없음'), 3000); })])), 200, T('Vimeo 무응답')); assert.equal((await s.adm('GET', '/admin/videos')).status, 502); } finally { AbortSignal.timeout = real; clearTimeout(alive); }
   }
   if (pg) console.log('실제형 DB 까지 통과');
 }

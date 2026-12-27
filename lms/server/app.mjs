@@ -8,7 +8,7 @@ const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const now = () => new Date().toISOString();
 const uid = () => crypto.randomUUID();
-export const VERSION = 'lms-1227s10'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
+export const VERSION = 'lms-1227s11'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
 const MEMBER_RE = /^m[0-9a-zA-Z]{8,40}$/; // 아임웹 회원 코드
 const isId = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 // 글자 하나씩 끝까지 비교(어디서 틀렸는지 시간으로 새지 않게)
@@ -98,6 +98,9 @@ const orderCtx = async (store, where) => ({ courses: await store.list('courses')
 const courseOf = (courses, no) => courses.filter((c) => c.product_no === no && !gone(c)).sort((a, b) => isOpen(b) - isOpen(a) || bySort(a, b))[0];
 // 이 강좌를 판 상품 번호 전부(지금 번호 + 바꾸기 전 번호 opts.pastNos) — 번호를 바꾼 뒤에도 예전 주문의 부분 취소를 알아봐요
 const prodsOf = (c) => (c ? [c.product_no, ...((c.opts || {}).pastNos || [])] : []);
+// 한 주문의 상품(sold) 가운데 이 강좌 몫. 지금 번호가 주문에 있으면, 예전 번호 중 지금 다른 강좌가 쓰는 것은 그 강좌 몫이에요
+// shortcut: 번호를 맞바꾸기 전에 두 강좌를 한 주문에 산 것은 구별하지 못해요 — 그런 부분 환불이 생기면 수강 줄에 산 번호를 적도록
+const soldAs = (courses, c, sold) => prodsOf(c).filter((n) => sold.includes(n) && (n === c.product_no || !sold.includes(c.product_no) || !courses.some((x) => x.id !== c.id && x.product_no === n && !gone(x))));
 // 주문 → 수강 등록 (같은 주문·강좌로 두 번 등록하지 않아요)
 export async function enrollByOrder(store, order, ctx) {
   const out = [];
@@ -142,9 +145,9 @@ export async function enrollByOrder(store, order, ctx) {
       await store.update('enrollments', { id: live.id }, { ends_at: to }); live.ends_at = to;
       out.push('상품 ' + no + ': 등록(수강 기간 ' + course.days + '일 연장)'); continue;
     }
-    // 관리자가 중지한 회원은 다른 결제가 있어도 저절로 다시 열지 않고 관리자에게 맡겨요
+    // 관리자가 중지한 회원은 다른 결제가 있어도 저절로 다시 열지 않고 관리자에게 맡겨요. 기수에서만 뺀 사람(끝난 기수 정리 등)이 다른 기수를 산 것은 그대로 열어요
     const last = mine.filter((e) => e.status !== 'extended').sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at))[0];
-    if (!asked && last && last.status === 'canceled' && last.closed === 'removed') { hold(no, course, 'stopped', cohort); out.push('상품 ' + no + ': 관리자가 중지한 회원 — 자동 등록 보류'); continue; }
+    if (!asked && last && last.status === 'canceled' && last.closed === 'removed' && !(last.reason === LEAVE && (last.cohort || null) !== cohort)) { hold(no, course, 'stopped', cohort); out.push('상품 ' + no + ': 관리자가 중지한 회원 — 자동 등록 보류'); continue; }
     // 승인제 강좌이거나 정원이 찼으면 '승인 대기'로 넣고, 관리자가 승인하면 수강이 시작돼요
     // 두 주문이 동시에 와서 여기서 둘 다 '자리 있음'으로 봐도 DB 가 넣는 순간 다시 세요(schema.sql lms_capacity) → 넣고 받은 상태를 믿어요
     const full = course.capacity > 0 && (ctx.all ? ctx.rows : await store.list('enrollments', { course_id: course.id })).filter((e) => e.course_id === course.id && reserved(e)).length >= course.capacity;
@@ -153,13 +156,16 @@ export async function enrollByOrder(store, order, ctx) {
   }
   return out;
 }
+const LEAVE = '기수에서 제외'; // 관리 화면의 「기수에서 제외」가 보내는 까닭(reason)
 // 주문 취소로 수강 줄 하나를 내려요. 재구매로 기간을 늘린 경우(extended) 남아 있는 주문의 몫은 지켜요
 async function dropEnroll(store, e) {
   const sib = (await store.list('enrollments', { member_code: e.member_code, course_id: e.course_id })).filter((x) => x.id !== e.id), span = (x) => Date.parse(x.ends_at) - Date.parse(x.starts_at);
   if (!(await store.update('enrollments', { id: e.id, status: e.status }, { status: 'canceled', closed: 'refund' })).length) return; // 다른 점검이 방금 내린 줄이면 기간을 두 번 빼지 않게 그만둬요
   if (e.status === 'extended') { // 늘린 주문이 취소됨 → 늘렸던 만큼 되돌려요
     const live = sib.find((x) => x.status === 'active' && x.ends_at && Date.parse(x.starts_at) < Date.parse(e.ends_at)); // 늘린 기간이 다 지난 뒤 새로 산 수강에서는 빼지 않아요
-    if (live) await store.update('enrollments', { id: live.id }, { ends_at: iso(Date.parse(live.ends_at) - span(e)) });
+    // 관리자가 취소해 둔 동안의 환불이면 그 줄에서 빼 둬요(나중에 [취소 되돌리기] 해도 환불한 기간이 살아나지 않게)
+    const cut = live || sib.filter((x) => x.status === 'canceled' && x.closed === 'removed' && x.ends_at && Date.parse(x.starts_at) < Date.parse(e.ends_at)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+    if (cut) await store.update('enrollments', { id: cut.id }, { ends_at: iso(Date.parse(cut.ends_at) - span(e)) });
   } else if (e.status === 'active' && e.ends_at) { // 처음 주문이 취소됨 → 늘린 주문이 있으면 그 주문이 남은 기간을 이어받아요
     const ext = sib.filter((x) => x.status === 'extended');
     if (ext.length) { const more = ext.reduce((s, x) => s + span(x), 0), end = Date.parse(e.ends_at); await store.update('enrollments', { id: ext[0].id }, { status: 'active', starts_at: now(), ends_at: iso(end - more > Date.now() ? Date.now() + more : end) }); }
@@ -168,7 +174,7 @@ async function dropEnroll(store, e) {
 }
 // 이 주문이 취소되면 내릴 줄. nos 를 주면 그 상품의 강좌만(부분 취소). alive: 같은 주문에서 아직 살아 있는 상품 — 그 상품의 강좌는 내리지 않아요
 // 손으로 등록한 줄도 주문 번호가 적혀 있으면 그 주문을 따라가요
-const rowsToDrop = (ctx, orderNo, nos, alive) => ctx.rows.filter((e) => { if (e.order_no !== orderNo || !['active', 'pending', 'extended'].includes(e.status)) return false; const of = nos && prodsOf(ctx.courses.find((c) => c.id === e.course_id)); return !nos || (of.some((n) => nos.includes(n)) && !of.some((n) => (alive || []).includes(n))); });
+const rowsToDrop = (ctx, orderNo, nos, alive) => ctx.rows.filter((e) => { if (e.order_no !== orderNo || !['active', 'pending', 'extended'].includes(e.status)) return false; const of = nos && soldAs(ctx.courses, ctx.courses.find((c) => c.id === e.course_id), nos.concat(alive || [])); return !nos || (of.some((n) => nos.includes(n)) && !of.some((n) => (alive || []).includes(n))); });
 // 주문 취소·환불 → 수강 제외. 관리자가 손으로 바꾼 줄(locked)은 건드리지 않아요
 export async function cancelByOrder(store, orderNo, nos, ctx, alive) {
   ctx = ctx || await orderCtx(store, { order_no: orderNo });
@@ -448,7 +454,7 @@ async function guestView(store, path) {
   }
   const view = async (c, pre) => { const v = await courseView(store, c, '', null, pre), g = groupLocked(c, v); return v.freeCount && { ...g, guest: true, locked: null, membersOnly: v.membersOnly, productNo: v.productNo, apply: v.apply, full: v.full, freeCount: v.freeCount, lessons: v.lessons.map((l, i) => (l.preview ? { ...l, locked: false } : g.lessons[i])) }; };
   if (k[2]) { const c = await store.get('courses', { id: k[2] }); return c && open(c) ? await view(c) || null : null; }
-  const [cs, lessons] = await Promise.all(['courses', 'lessons'].map((t) => store.list(t))), list = (await Promise.all(cs.filter(open).sort(bySort).map((c) => view(c, { lessons })))).filter(Boolean).map(({ lessons, ...v }) => v);
+  const [cs, lessons, all] = await Promise.all(['courses', 'lessons', 'enrollments'].map((t) => store.list(t))), list = (await Promise.all(cs.filter(open).sort(bySort).map((c) => view(c, { lessons, all })))).filter(Boolean).map(({ lessons, ...v }) => v);
   return list.length ? list : null;
 }
 
@@ -478,6 +484,11 @@ const txt = (v, max, need) => { const s = typeof v === 'string' || typeof v === 
 const int = (v, min, max, msg) => { const n = v === null || v === '' || typeof v === 'boolean' ? NaN : +v; if (!Number.isInteger(n) || n < min || n > max) bad(400, msg); return n; };
 const intOr = (v, min, max, msg) => (v === null || v === undefined || v === '' ? null : int(v, min, max, msg));
 const ord = (v) => { const n = Math.round(+v); if (!(Math.abs(n) <= 1e6)) bad(400, '순서는 숫자로 입력해주세요'); return n; };
+// 강의 영상 잠그기·허용 도메인 넣기. 끝내지 못한 영상 번호는 settings 의 vimeo_lock 에 남아 다음 점검이 이어서 해요
+async function lockVideos(env, store, used, onlyNew) {
+  const key = 'vimeo_lock', doing = (((await store.get('settings', { key })) || {}).value || {}).ids || [];
+  return vimeo.resync(env, used, onlyNew, doing, (ids) => store.upsert('settings', { key, value: { ids }, updated_at: now() }, ['key']));
+}
 // 강의에 영상을 붙일 때 비어 있는 길이·썸네일을 Vimeo 값으로 채워요(런런과 같게). 영상을 바꾸면 예전 영상 그림도 바꿔요. 못 읽으면 그대로 저장해요
 const VCDN = /^https:\/\/i\.vimeocdn\.com\//;
 async function fillVideo(env, row, old) {
@@ -739,7 +750,7 @@ async function admin(store, env, req, path, body, me) {
       if (!MEMBER_RE.test(code)) bad(400, '비회원 주문입니다. 등록할 회원을 선택해주세요');
       const down = () => bad(502, '아임웹이 답하지 않아 결제를 확인하지 못했습니다. 잠시 뒤 다시 시도해주세요');
       const now2 = live ? await imweb.getOrder(env, store, x.orderNo).catch(down) : bad(400, '아임웹 연결이 먼저 필요합니다');
-      if (!now2 || !now2.paid || now2.memberCode !== x.memberCode || !now2.productNos.some((n) => prodsOf(c).includes(n))) bad(409, '취소됐거나 결제가 끝나지 않은 주문입니다');
+      if (!now2 || !now2.paid || now2.memberCode !== x.memberCode || !now2.productNos.includes(x.productNo)) bad(409, '취소됐거나 결제가 끝나지 않은 주문입니다');
       const who = ms.some((y) => y.code === code) ? null : x.memberCode ? now2 : await imweb.getMember(env, store, code).catch(down) || bad(400, '회원을 찾지 못했습니다. 회원 코드를 다시 확인해주세요');
       const win = windowFor(c, cohort); if (ended(win)) bad(400, '이미 끝난 기수입니다. 다른 기수를 선택해주세요');
       if (who) await store.upsert('members', { code, name: who.name || null, email: who.email || null, phone: who.phone || null, created_at: now() }, ['code']);
@@ -783,7 +794,11 @@ async function admin(store, env, req, path, body, me) {
         return v;
       }
       if (path === '/admin/videos/account' && m === 'GET') { const [a, vids, used] = await Promise.all([vimeo.account(env), vimeo.list(env), usedIds()]); return { connected: true, ...a, open: vids.filter((x) => used.has(x.id) && !x.locked).map((x) => ({ id: x.id, name: x.name })), domains: vimeo.domains(env) }; }
-      if (path === '/admin/videos/domains' && m === 'POST') { const r = await vimeo.resync(env, await usedIds()); await log(store, 'video.domains', { locked: r.locked, blocked: r.blocked }); return r; }
+      if (path === '/admin/videos/domains' && m === 'POST') {
+        if (!vimeo.domains(env).length) bad(400, '허용 도메인이 비어 있습니다. 사이트 주소를 먼저 넣어주세요');
+        const r = await lockVideos(env, store, await usedIds()); await log(store, 'video.domains', { locked: r.locked, blocked: r.blocked, failed: r.failed });
+        return r.failed ? bad(502, '영상 ' + r.failed + '개의 재생 허용을 끝내지 못했습니다. 잠시 뒤 다시 눌러주세요') : r;
+      }
       let vm;
       if ((vm = path.match(/^\/admin\/videos\/(\d+)$/)) && m === 'GET') return me && !(await seeVideo(await uploads()))(vm[1]) ? bad(404, '영상을 찾지 못했습니다') : await vimeo.one(env, vm[1]); // 올린 영상 하나의 처리 상태(강의 추가 창이 처리가 끝날 때까지 물어봐요)
       if ((vm = path.match(/^\/admin\/videos\/(\d+)$/)) && m === 'PATCH') { const name = String(body.name || '').trim().slice(0, 128); if (!name) bad(400, '영상 이름을 입력해주세요'); await vimeo.rename(env, vm[1], name); await log(store, 'video.rename', { id: vm[1], name }); return { ok: true }; }
@@ -1085,7 +1100,15 @@ async function admin(store, env, req, path, body, me) {
     });
   }
   // 이 수강의 주문이 취소·환불됐는지(점검이 수강을 내리는 규칙과 같게 봐요). 아임웹이 연결되지 않았거나 없는 주문 번호면 false, 답이 없으면 오류
-  const refunded = async (e, c) => { const o = e.order_no && await imweb.ready(env, full) ? await imweb.getOrder(env, full, e.order_no) : null; return !!o && (o.canceled || o.canceledNos.length > 0) && rowsToDrop({ courses: [c], rows: [{ ...e, status: 'active' }] }, e.order_no, o.canceled || !o.productNos.length ? null : o.canceledNos, o.productNos).length > 0; };
+  const refunded = async (e, c) => { const o = e.order_no && await imweb.ready(env, full) ? await imweb.getOrder(env, full, e.order_no) : null; return !!o && (o.canceled || o.canceledNos.length > 0) && rowsToDrop({ courses: await full.list('courses'), rows: [{ ...e, status: 'active' }] }, e.order_no, o.canceled || !o.productNos.length ? null : o.canceledNos, o.productNos).length > 0; };
+  // 손으로 등록하거나 다시 열 때: 이 강좌에 보류 중인 이 회원의 결제가 있으면 그 주문 번호 → 줄에 이어 두면 기간이 두 번 붙지 않고 환불하면 함께 빠져요
+  // 옵션·날짜로 나뉜 다른 기수를 산 결제는 잇지 않아요(그 기수로 등록할 때까지 보류 목록에 남아야 해요). 끝난 기수를 산 것은 다른 기수로 열어 줄 때 이어요
+  const heldOrder = async (code, c, cohort) => {
+    const rows = await full.list('enrollments', { member_code: code, course_id: c.id }), near = (h) => (h.cohort || null) === (cohort || null), split = (h) => ((c.opts || {}).cohortRules || []).length > 0 || !!periodOf(c, h.cohort);
+    const list = (await paidHolds(full, code)).filter((h) => h.courseId === c.id && !rows.some((e) => e.order_no === h.orderNo) && (near(h) || !h.cohort || h.why === 'ended' || !split(h))).sort((a, b) => near(b) - near(a));
+    for (const h of list) if (!(await refunded({ order_no: h.orderNo, course_id: c.id }, c).catch(() => false))) return h.orderNo;
+    return null;
+  };
   const cohortIn = (v, c, was) => { const k = txt(v, 30) || null; if (k && k !== was && !cohortsOf(c).includes(k)) bad(400, '이 강좌에 없는 기수입니다. 기수 이름을 다시 확인해주세요'); return k; }; // was: 이미 그 기수인 예전 줄은 그대로 둬요
   if (path === '/admin/enrollments' && m === 'POST') { // 손으로 수강 등록
     const course = (isId(body.course_id) && await store.get('courses', { id: body.course_id })) || bad(404, '강좌가 없습니다');
@@ -1108,7 +1131,7 @@ async function admin(store, env, req, path, body, me) {
     if (rows.some(reserved)) bad(409, '이미 수강 중입니다');
     // 결제한 옛 줄(관리자가 취소했거나 기간이 끝남)이 있으면 그 주문 번호를 이어 줘요 → 나중에 환불하면 이 수강도 함께 빠져요. 이미 환불된 주문은 잇지 않아요
     const paidRow = rows.filter((e) => e.order_no && ['canceled', 'expired'].includes(e.status) && e.closed !== 'refund').sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
-    const orderNo = txt(body.order_no, 60) || (paidRow && !(await refunded(paidRow, course).catch(() => false)) ? paidRow.order_no : null), set = { ...win, cohort, reason: txt(body.reason, 500) || null }, wait = rows.find((e) => e.status === 'pending');
+    const orderNo = txt(body.order_no, 60) || await heldOrder(member.code, course, cohort) || (paidRow && !(await refunded(paidRow, course).catch(() => false)) ? paidRow.order_no : null), set = { ...win, cohort, reason: txt(body.reason, 500) || null }, wait = rows.find((e) => e.status === 'pending');
     // 승인 대기 줄이 있으면 새 줄을 만들지 않고 그 줄을 승인해요(한 회원 = 한 줄)
     const made = wait ? (await store.update('enrollments', { id: wait.id }, { status: 'active', closed: null, ...set, ...(orderNo && !wait.order_no ? { order_no: orderNo } : {}) }))[0] : await addEnroll(store, { member_code: member.code, course_id: course.id, order_no: orderNo, source: 'manual', ...set }) || bad(409, '이미 수강 중입니다');
     await log(store, 'enroll.manual', { member: member.code, course: course.id, reason: txt(body.reason, 500) });
@@ -1142,12 +1165,12 @@ async function admin(store, env, req, path, body, me) {
     else if (hasEnd) { if (isNaN(Date.parse(body.ends_at))) bad(400, '끝나는 날을 다시 확인해주세요'); end = iso(Date.parse(body.ends_at)); }
     if (patch.status === undefined && old.status === 'expired' && (end === null || end > now())) patch.status = 'active'; // 만료된 수강의 기간을 늘리면 다시 열려요
     if (scoped && (patch.status !== undefined || (end !== undefined && ended({ ends_at: end }) !== ended(old)))) bad(403, '운영자만 할 수 있습니다'); // 수강 등록·취소. 끝나는 날로 닫거나 다시 여는 것도 같아요
-    // 관리 화면의 「기수에서 제외」는 이 까닭(reason)으로 와요. 옮기기 전에 듣던 기수가 있으면 취소하지 않고 그 기수·기간으로 되돌려요. locked 를 걸지 않아 환불·그룹 처리는 그대로 따라가요
+    // 「기수에서 제외」: 옮기기 전에 듣던 기수가 있으면 취소하지 않고 그 기수·기간으로 되돌려요. locked 를 걸지 않아 환불·그룹 처리는 그대로 따라가요
     // shortcut: 바로 앞 기수 하나만, 옮길 때의 기간 그대로 되돌려요. 그 뒤 기수 날짜가 바뀌었거나 재구매로 늘었으면 기간을 손으로 맞춰야 해요 — 자주 생기면 기간을 다시 계산하도록
-    if (patch.status === 'canceled' && body.reason === '기수에서 제외' && old.prev && ((c.opts || {}).cohorts || []).includes(old.prev.cohort)) {
+    if (patch.status === 'canceled' && body.reason === LEAVE && old.prev && ((c.opts || {}).cohorts || []).includes(old.prev.cohort)) {
       const back = { ...old.prev, status: ended(old.prev) ? 'expired' : old.prev.status, closed: null, reason: null, prev: null };
       const r = await put(back);
-      await log(store, 'enroll.status', { id: old.id, status: r.status, reason: '기수에서 제외', cohort: r.cohort });
+      await log(store, 'enroll.status', { id: old.id, status: r.status, reason: LEAVE, cohort: r.cohort });
       return r;
     }
     if (patch.status === 'active' && !reserved(old)) { // 승인·다시 등록: 기간을 따로 안 주면 강좌의 수강 기간으로 오늘부터 다시 세요
@@ -1163,7 +1186,10 @@ async function admin(store, env, req, path, body, me) {
     if (moved && old.cohort && ['active', 'expired'].includes(old.status) && !(from && from.cohort === patch.cohort)) patch.prev = { cohort: old.cohort, status: old.status, starts_at: old.starts_at, ends_at: old.ends_at, source: old.source };
     else if (from && (moved || patch.status === 'canceled')) patch.prev = null;
     // 주문·그룹으로 들어온 줄의 상태를 관리자가 손으로 바꾸면(승인·거절 제외) 자동 처리(환불 취소·그룹 맞추기)가 되돌리지 않게 표시해요. 다시 연 줄은 표시하지 않아 나중에 환불하면 닫혀요(이미 환불된 주문·그룹에서 빠진 줄을 일부러 연 것만 표시)
-    if (body.status && old.status !== 'pending' && (old.order_no || ['order', 'group'].includes(old.source))) patch.locked = patch.status !== 'active' || ['refund', 'group'].includes(old.closed) || await refunded(old, c).catch(() => false);
+    // 주문이 없거나 환불된 줄을 다시 열 때 보류 중인 새 결제가 있으면 그 주문의 수강으로 바꿔요
+    const paid = patch.status === 'active' && !reserved(old) && (!old.order_no || old.closed === 'refund' || await refunded(old, c).catch(() => false)) ? await heldOrder(old.member_code, c, 'cohort' in patch ? patch.cohort : old.cohort) : null;
+    if (paid) Object.assign(patch, { order_no: paid, source: 'order', locked: false });
+    else if (body.status && old.status !== 'pending' && (old.order_no || ['order', 'group'].includes(old.source))) patch.locked = patch.status !== 'active' || ['refund', 'group'].includes(old.closed) || await refunded(old, c).catch(() => false);
     const saved = await put(patch);
     if (patch.status) await log(store, 'enroll.status', { id: mm[1], status: patch.status, reason: txt(body.reason, 500) });
     return saved;
@@ -1493,7 +1519,8 @@ export async function handle(req, env, store) {
       // 전체 점검이 다 끝나지 못했으면 까닭을 적고, 새 결제·환불은 빠른 점검으로 이어서 맞춰요
       if (!quick && res.error) { await recheck(store, (v) => ({ ...v, error: res.error })); const r = await run(true); res.orders = res.orders.concat(r.orders || []); }
       // 유료 Vimeo 면 강의에 쓰는 영상을 저절로 우리 사이트 전용으로 잠가요(결제한 뒤 5분 안에. 무료면 그대로 둬요)
-      if (!quick && vimeo.configured(env)) try { if (!(await vimeo.account(env)).free) res.locked = (await vimeo.resync(env, new Set((await store.list('lessons')).map((l) => l.vimeo_id).filter(Boolean)), true)).locked; } catch (e) { console.error('영상 잠금 실패', e); }      return out(res);
+      if (!quick && vimeo.configured(env)) try { if (!(await vimeo.account(env)).free) res.locked = (await lockVideos(env, store, new Set((await store.list('lessons')).map((l) => l.vimeo_id).filter(Boolean)), true)).locked; } catch (e) { console.error('영상 잠금 실패', e); }
+      return out(res);
     }
 
     // 3-1) 웨비나 신청 카드(로그인 없음): 허용 도메인에서 온 요청만. 입장 링크·채팅방·비밀번호·완주 코드·신청자 수는 내려 주지 않아요
