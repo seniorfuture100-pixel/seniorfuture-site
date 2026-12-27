@@ -69,10 +69,11 @@ export async function account(env) { const j = await call(env, 'GET', '/me?field
 export async function lock(env, id) { await call(env, 'PATCH', '/videos/' + id, { privacy: { view: 'disable', embed: 'whitelist' } }); await allow(env, id); }
 
 // 런런의 '영상 재생 허용 다시 맞추기': 허용 도메인을 다시 넣고, 강의에 쓰는데 아무 데서나 재생되는 영상(used)은 잠가요. 강의에 안 쓰는 공개 영상(홍보용 등)의 공개 범위는 건드리지 않아요
-export async function resync(env, used) {
+// onlyNew: 이미 잠긴 영상의 도메인은 다시 넣지 않아요(5분마다 도는 점검용)
+export async function resync(env, used, onlyNew) {
   const vids = await list(env); let locked = 0, blocked = 0;
   for (const v of vids) {
-    if (v.locked) await allow(env, v.id);
+    if (v.locked) { if (!onlyNew) await allow(env, v.id); }
     else if (used.has(v.id)) await lock(env, v.id).then(() => locked++, (e) => { if (e.vimeo !== 403) throw e; blocked++; });
   }
   return { videos: vids.length, locked, blocked, domains: domains(env) };
