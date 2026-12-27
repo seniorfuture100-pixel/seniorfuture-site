@@ -1,4 +1,4 @@
-// 관리 화면 결함 수정(12/26 F2) 점검: 새로 켠 시험 서버에서  LMS_URL=http://localhost:4642 node lms/dev/test-admin1226.mjs <캡처 폴더>
+// 관리 화면 점검(12/26 결함 수정 + 12/27 런런 배치·문구 기준): 새로 켠 시험 서버에서  LMS_URL=http://localhost:4642 node lms/dev/test-admin1226.mjs <캡처 폴더>
 // (처음 상태의 자료를 기대해요. 플레이라이트 위치는 PW_PATH)
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -17,12 +17,17 @@ const stu = async (tok, m, p, body) => { const r = await fetch(B + '/api/student
 const b = await chromium.launch({ channel: 'chrome' });
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
 const errs = [], dlg = []; let accept = true;
-pg.on('pageerror', (e) => errs.push(e.message));
+pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
 pg.on('dialog', (d) => { dlg.push(d.message()); return accept ? d.accept() : d.dismiss(); });
-const asked = (re) => { const m = dlg.splice(0).join('\n'); assert.match(m, re); };
-const quietly = () => assert.deepEqual(dlg.splice(0), []);
+const native = (re) => assert.match(dlg.splice(0).join('\n'), re); // 브라우저 창은 서버 주소를 바꿀 때만
+const sure = async (re, yes = true) => { const d = pg.locator('dialog.sure'); await d.waitFor(); assert.match(await d.innerText(), re); await d.locator(yes ? '[data-ok]' : '[data-x]').click(); await d.waitFor({ state: 'detached' }); }; // 확인은 화면 안 창
+const quietly = async () => { await pg.waitForTimeout(150); assert.equal(await pg.locator('dialog.sure').count(), 0); assert.deepEqual(dlg, []); };
 const said = (re) => pg.locator('.msg', { hasText: re }).first().waitFor();
-const tab = async (t, sel) => { await pg.evaluate(() => { document.querySelector('main').firstElementChild.dataset.old = 1; }); await pg.click(`#nav [data-tab=${t}]`); await pg.waitForSelector('main [data-old]', { state: 'detached' }); await pg.waitForSelector(sel); }; // 화면마다 #cs 가 있어 새로 그려진 뒤에 찾아요
+const hush = () => pg.waitForFunction(() => !document.querySelector('.msg'), null, { timeout: 8000 });
+const choose = (sel, v) => pg.evaluate(([s, x]) => { const e = document.querySelector(s); e.value = x; if (e.value !== x) throw new Error(s + ' 에 ' + x + ' 없음'); ['input', 'change'].forEach((k) => e.dispatchEvent(new Event(k, { bubbles: true }))); }, [sel, v]); // 고르기 칸은 숨은 select 를 버튼으로 다시 그려요
+const pick = async (sel, text) => { await pg.locator(sel + ' + .pick').click(); await pg.locator('.pop.list button', { hasText: text }).first().click(); }; // 손으로 고르는 것과 같게
+const tab = async (t, sel) => { await pg.evaluate(() => { document.querySelector('main').firstElementChild.dataset.old = 1; }); await pg.evaluate((k) => document.querySelector(`#nav [data-tab=${k}]`).click(), t); await pg.waitForSelector('main [data-old]', { state: 'detached' }); await pg.waitForSelector(sel, { state: 'attached' }); }; // 화면마다 같은 이름의 칸이 있어 새로 그려진 뒤에 찾아요(휴대폰은 메뉴가 서랍 안)
+const hash = async (h, sel) => { await pg.evaluate((x) => { document.querySelector('main').firstElementChild.dataset.old = 1; location.hash = x; }, h); await pg.waitForSelector('main [data-old]', { state: 'detached' }); await pg.waitForSelector(sel, { state: 'attached' }); };
 const calls = []; pg.on('request', (r) => { if (r.method() !== 'GET') calls.push(r.method() + ' ' + r.url().replace(/^.*\/api/, '')); });
 const saved = async (p, act) => { const [r] = await Promise.all([pg.waitForResponse((x) => x.request().method() === 'PATCH' && x.url().endsWith('/admin' + p)), act()]); assert.equal(r.status(), 200); return r; }; // 앞 화면의 안내가 남아 있을 수 있어 저장은 응답으로 확인해요
 const step = (t) => console.log('· ' + t);
@@ -34,119 +39,139 @@ await pg.goto(A); await pg.waitForSelector('#pw');
 assert.equal(await pg.evaluate(() => document.activeElement.id), 'pw');
 assert.match(await pg.innerText('#login'), /\/api/);
 await pg.fill('#pw', '틀린암호'); await pg.click('#login button'); assert.match(await pg.innerText('#lerr'), /한\/영/);
-await pg.fill('#pw', 'wrong'); await pg.click('#login button'); await pg.waitForFunction(() => /맞지 않아요/.test(document.getElementById('lerr').textContent));
-await pg.fill('#pw', 'dev-admin'); await pg.click('#login button'); await pg.waitForSelector('.tile2');
-accept = false; await pg.goto(B + '/admin/?api=' + EVIL); await pg.waitForSelector('#pw'); asked(/서버 주소를/); accept = true; // 모르는 서버: 묻고, 취소하면 그대로 + 암호는 지움
+await pg.fill('#pw', 'wrong'); await pg.click('#login button'); await pg.waitForFunction(() => /맞지 않습니다/.test(document.getElementById('lerr').textContent));
+await pg.fill('#pw', 'dev-admin'); await pg.click('#login button'); await pg.waitForSelector('.dsite');
+accept = false; await pg.goto(B + '/admin/?api=' + EVIL); await pg.waitForSelector('#pw'); native(/서버 주소를/); accept = true; // 모르는 서버: 묻고, 취소하면 그대로 + 암호는 지움
 assert.deepEqual(got, []); assert.equal(await pg.evaluate(() => localStorage.getItem('sf_lms_admin_api')), '/api');
-await pg.goto(B + '/admin/?api=//' + EVIL.slice(7)); await pg.waitForSelector('#pw'); assert.deepEqual(got, []); quietly(); evil.close();
-await pg.fill('#pw', 'dev-admin'); await pg.click('#login button'); await pg.waitForSelector('.tile2');
-assert.match(await pg.innerText('.d5'), /아임웹 연결 필요/);
-await tab('students', '#fq'); await pg.reload(); await pg.waitForSelector('#ef', { state: 'attached' }); // 새로고침해도 보던 메뉴
-await pg.goBack().catch(() => {}); await pg.waitForSelector('.tile2, #ef', { state: 'attached' });
+await pg.goto(B + '/admin/?api=//' + EVIL.slice(7)); await pg.waitForSelector('#pw'); assert.deepEqual(got, []); assert.deepEqual(dlg, []); evil.close();
+await pg.fill('#pw', 'dev-admin'); await pg.click('#login button'); await pg.waitForSelector('.dsite');
+assert.match(await pg.innerText('.dsite'), /미연동/);
+await tab('students', '[data-mem]'); await pg.reload(); await pg.waitForSelector('[data-mem]'); // 새로고침해도 보던 메뉴
+await pg.goBack().catch(() => {}); await pg.waitForSelector('.dsite, [data-mem]');
 await pg.click('#logout'); await pg.waitForSelector('#pw'); await pg.reload(); await pg.waitForSelector('#pw');
-await pg.fill('#pw', 'dev-admin'); await pg.click('#login button'); await pg.waitForFunction(() => !document.getElementById('logout').hidden);
+await pg.fill('#pw', 'dev-admin'); await pg.click('#login button'); await pg.waitForSelector('#logout', { state: 'visible' });
 step('로그인');
 
 // ── 강좌·강의 ──
 await pg.route('**/api/admin/**', async (r) => { if (r.request().method() !== 'GET') await new Promise((k) => setTimeout(k, 300)); await r.continue().catch(() => {}); }); // 저장을 늦춰 두 번 누르기를 확인
+const save1 = () => pg.locator('#cf [data-save]').first().click();
 await tab('courses', '#new'); await pg.click('#new'); await pg.waitForSelector('#cf');
-await pg.fill('#title', '   '); await pg.click('#cf button.main'); await said(/강좌명을 적어/);
-await pg.fill('#title', '두 번 누르기 강좌'); for (const [k, v] of [['#days', '-5'], ['#days', '1.5'], ['#o_free', '999'], ['#capacity', '0'], ['#product_no', '가나']]) { await pg.fill(k, v); await pg.click('#cf button.main'); await said(/숫자로 적어/); await pg.fill(k, ''); await pg.waitForFunction(() => !document.querySelector('.msg'), null, { timeout: 5000 }); }
-calls.length = 0; await pg.fill('#capacity', '1'); await pg.click('#cf button.main'); await pg.waitForTimeout(100); await pg.click('#cf button.main'); await pg.waitForSelector('#pubbar');
+await pg.fill('#title', '   '); await save1(); await said(/강좌 제목을 입력해주세요/);
+await pg.click('#cf details.more2 summary'); await pg.fill('#title', '두 번 누르기 강좌');
+for (const [k, v, re] of [['#days', '-5', /사이로/], ['#days', '1.5', /사이로/], ['#o_free', '999', /0~50 사이로/], ['#capacity', '0', /사이로/], ['#o_rate', '101', /1~100 사이로/], ['#product_no', '가나', /숫자로/]]) { const was = await pg.inputValue(k); await hush(); await pg.fill(k, v); await save1(); await said(re); assert.equal(await pg.evaluate(() => '#' + document.activeElement.id), k); await pg.fill(k, was); }
+await pg.evaluate(() => document.activeElement.blur()); await pg.fill('#capacity', '1'); await hush(); await save1(); await pg.waitForTimeout(100); await pg.evaluate(() => document.querySelector('#cf [data-save]').click()); await pg.waitForSelector('#tcard'); // 두 번 눌러도 하나만
 assert.equal((await adm('GET', '/courses')).filter((c) => c.title === '두 번 누르기 강좌').length, 1); assert.equal(await pg.locator('.msg').count(), 1);
-assert.equal(await pg.isVisible('#lform'), false); await pg.click('#addl'); await pg.click('#nl_x'); assert.equal(await pg.isVisible('#lform'), false); // [닫기]
-await pg.click('#addl'); await pg.fill('#nl_t', '한 번만'); await pg.fill('#nl_v', 'https://youtu.be/abcDEF'); await pg.keyboard.press('Enter'); await said(/Vimeo|영상/); assert.equal(await pg.locator('tr[data-l]').count(), 0);
-await pg.fill('#nl_v', ''); const add = pg.locator('#lform .main'); await add.click(); await add.click(); await pg.waitForSelector('tr[data-l]'); await pg.waitForTimeout(500); assert.equal(await pg.locator('tr[data-l]').count(), 1);
-await pg.fill('tr[data-l] [data-f=title]', ''); await pg.click('[data-save]'); await said(/강의 이름을 적어/);
-await pg.fill('tr[data-l] [data-f=title]', '고친 이름'); await pg.fill('#summary', '저장 안 한 설명'); // 다른 칸에 안 저장한 내용
-dlg.length = 0; accept = false; await pg.click('[data-save]'); await pg.waitForTimeout(100); asked(/저장하지 않은/); await pg.click('#nav [data-tab=dash]'); asked(/저장하지 않은/); assert.equal(await pg.inputValue('#summary'), '저장 안 한 설명'); accept = true;
-await pg.press('tr[data-l] [data-f=title]', 'Enter'); await pg.waitForFunction(() => (document.getElementById('summary') || {}).value === ''); dlg.length = 0;
-assert.equal(await pg.inputValue('tr[data-l] [data-f=title]'), '고친 이름');
-await pg.click('[data-ldel]'); await pg.waitForSelector('[data-undo]', { state: 'attached' }); asked(/지울까요/); await pg.click('details:has([data-undo]) summary'); await pg.click('[data-undo]'); await pg.waitForSelector('tr[data-l]');
+await pg.click('#addl'); await pg.waitForSelector('#l_t'); await pg.click('dialog [data-x]'); await pg.waitForSelector('dialog', { state: 'detached' }); assert.equal(await pg.locator('.les').count(), 0); // [취소]
+await pg.click('#addl'); assert.equal(await pg.isDisabled('dialog [data-ok]'), true); await pg.fill('#l_t', '한 번만'); assert.equal(await pg.isDisabled('dialog [data-ok]'), true); // 제목·영상이 있어야 [추가]
+await pg.fill('#v_q', '76979871'); await pg.keyboard.press('Enter'); await pg.locator('.vrow').first().click(); const add = pg.locator('dialog [data-ok]'); await add.click(); await add.click({ timeout: 250 }).catch(() => {}); await pg.waitForSelector('.les'); await pg.waitForTimeout(500); assert.equal(await pg.locator('.les').count(), 1);
+await pg.fill('#summary', '저장 안 한 설명'); // 다른 칸에 안 저장한 내용
+await pg.click('[data-le]'); await pg.waitForSelector('#l_t'); await pg.fill('#l_t', ''); await pg.click('dialog [data-ok]'); await said(/강의 제목을 입력해주세요/); await pg.fill('#l_t', '고친 이름'); await pg.click('dialog [data-ok]'); await said(/강의가 수정되었습니다/); await pg.locator('.les', { hasText: '고친 이름' }).waitFor();
+assert.equal(await pg.inputValue('#summary'), '저장 안 한 설명'); // 강의를 고쳐도 위 칸에 적던 글은 그대로
+await pg.click('#nav [data-tab=dash]'); await sure(/저장하지 않은 변경사항/, false); assert.equal(await pg.inputValue('#summary'), '저장 안 한 설명');
+await pg.click('[data-ld]'); await sure(/강의를 삭제하시겠습니까/); await pg.waitForSelector('.les', { state: 'detached' }); await pg.waitForSelector('[data-undo]', { state: 'attached' }); await pg.evaluate(() => { for (let e = document.querySelector('[data-undo]'); e; e = e.parentElement) if (e.tagName === 'DETAILS') e.open = true; }); await save1(); await said(/저장되었습니다/); await pg.click('[data-undo]'); await pg.waitForSelector('.les');
 await pg.focus('[data-pub=off]'); await pg.keyboard.press('ArrowRight'); assert.equal(await pg.getAttribute('[data-pub=on]', 'aria-checked'), 'true'); assert.equal(await pg.evaluate(() => document.activeElement.dataset.pub), 'on');
-await pg.click('[data-pub=later]'); await pg.fill('#open_at', '2020-01-01T00:00'); accept = false; await pg.click('#cf button.main'); await pg.waitForTimeout(100); asked(/이미 지났어요/); accept = true;
-await pg.click('#nav [data-tab=dash]'); await pg.waitForSelector('.tile2'); dlg.length = 0;
+await pg.click('[data-pub=later]'); await save1(); await said(/예약 공개 날짜를 선택해주세요/); await pg.click('#od'); await pg.click('.cal [data-m="-1"]'); await pg.locator('.cal [data-d]').first().click(); await save1(); await said(/지금보다 뒤여야/);
+await pg.click('#nav [data-tab=dash]'); await sure(/저장하지 않은/); await pg.waitForSelector('.dsite');
 // 썸네일을 안 바꿨으면 보내지 않아요(그림이 든 긴 값이 저장할 때마다 다시 처리되지 않게)
-await adm('PATCH', '/courses/' + C2, { thumb: 'https://example.com/t.jpg' }); await tab('courses', '[data-edit]'); await pg.click(`[data-edit="${C2}"]`); await pg.waitForSelector('#cf'); await pg.fill('#summary', '설명만 고침');
-const pr = await saved('/courses/' + C2, () => pg.click('#cf button.main')); assert.equal('thumb' in pr.request().postDataJSON(), false); assert.equal((await adm('GET', '/courses')).find((c) => c.id === C2).thumb, 'https://example.com/t.jpg'); dlg.length = 0;
+await adm('PATCH', '/courses/' + C2, { thumb: 'https://example.com/t.jpg' }); await hash('course/' + C2, '#lcard .les'); await pg.fill('#summary', '설명만 고침');
+const pr = await saved('/courses/' + C2, save1); assert.equal('thumb' in pr.request().postDataJSON(), false); assert.equal((await adm('GET', '/courses')).find((c) => c.id === C2).thumb, 'https://example.com/t.jpg');
+await tab('courses', '[data-open]'); await pg.locator('tr[data-open]').first().locator('td').nth(2).click(); await pg.waitForSelector('#cf'); // 줄 어디를 눌러도 편집
 step('강좌·강의');
 
 // ── 수강생: 승인·거절·정원·기간·다시 등록 ──
 await adm('PATCH', '/courses/' + C2, { product_no: null, apply_open: true, capacity: 1 });
 for (const n of [2, 3]) await stu(await login('m20261205testmember00' + n), 'POST', '/courses/' + C2 + '/apply');
 await adm('POST', '/enrollments', { course_id: C2, member_code: 'm20261205testmember004' });
-await tab('students', '#cs'); await pg.selectOption('#cs', C2); await pg.waitForSelector('[data-no]');
-assert.match(await pg.innerText('main'), /정원 1명 · 수강 중 1명 · 승인 대기 2명/);
-await pg.locator('[data-no]').first().click(); await pg.click('dialog.dlg .main'); await said(/거절했어요/); await pg.waitForFunction(() => document.querySelectorAll('[data-no]').length === 1);
-accept = false; await pg.click('[data-say="승인했어요"]'); asked(/정원 1명이 이미/); accept = true;
-await pg.click('[data-say="승인했어요"]'); await said(/승인했어요/); asked(/정원/);
-await pg.selectOption('#cs', C1); await pg.waitForSelector('[data-end]'); await pg.click('[data-end]'); await pg.fill('#ask0', '2027-03-31'); await pg.click('dialog.dlg .main'); await pg.locator('td', { hasText: '~2027-03-31' }).waitFor();
-await pg.click('[data-off]'); await pg.click('dialog.dlg .main'); await pg.click('[data-say="다시 등록했어요"]'); await pg.waitForSelector('[data-end]');
-assert.doesNotMatch(await pg.innerText('tbody tr'), /제한 없음/); // 30일 강좌 → 무기한이 되지 않음
-await pg.fill('#fq', '없는사람'); assert.match(await pg.innerText('tfoot'), /검색 결과가 없어요/);
+await tab('students', '[data-no]'); assert.match(await pg.innerText('main'), /수강 신청 대기 2건/);
+await pg.locator('[data-no]').first().click(); await sure(/거절하시겠습니까[\s\S]*다시 신청해야/); await said(/거절했습니다/); await pg.waitForFunction(() => document.querySelectorAll('[data-no]').length === 1);
+await pg.click('[data-on]'); await sure(/정원 1명 · 수강 중 1명/, false); await pg.click('[data-on]'); await sure(/정원/); await said(/수강 승인했습니다/); await pg.waitForSelector('[data-on]', { state: 'detached' });
+const ME = 'm20261205testmember001', mine = async () => (await adm('GET', '/enrollments')).find((e) => e.course_id === C1 && e.member.code === ME), more = async (t) => { await pg.locator('.mc', { hasText: '시니어 비즈니스 멤버십' }).locator('[data-ed]').first().click(); await pg.locator('.pop button', { hasText: t }).click(); };
+await pg.click(`[data-mem="${ME}"]`); await pg.waitForSelector('.mc'); await more('수강 기간 바꾸기'); await pg.fill('#ask0', '2027-03-31'); await pg.locator('dialog [data-ok]').last().click(); await said(/수강 기간이 수정/); assert.match((await mine()).ends_at, /2027-03-31/);
+await more('수강 기간 바꾸기'); await pg.fill('#ask0', '2020-01-01'); await pg.locator('dialog [data-ok]').last().click(); await sure(/지난 날짜/); await pg.locator('.mc .chip', { hasText: '만료' }).waitFor(); await more('다시 등록'); await said(/다시 등록되었습니다/);
+assert.ok((await mine()).ends_at > new Date().toISOString(), '30일 강좌를 다시 등록하면 무기한이 되지 않아요');
+await pg.locator('dialog.mem [data-x]').last().click(); await pg.waitForSelector('dialog', { state: 'detached' });
+await pg.fill('#fq', '없는사람'); await pg.keyboard.press('Enter'); await pg.locator('main', { hasText: '조건에 맞는 수강생이 없습니다' }).waitFor();
 step('수강생');
 
 // ── 그룹 ──
-await tab('groups', '#gf'); const mk = async (n) => { await pg.click('#gnew'); await pg.fill('#ask0', n); await pg.click('dialog.dlg .main'); };
-await mk('F2 그룹'); await pg.waitForSelector('[data-gm]'); await mk('F2 그룹'); await said(/같은 이름의 그룹/);
-await pg.fill('#gcode', '없는 그룹 이름'); await pg.selectOption('#cs', C2); await pg.click('#gf button'); await said(/그룹을 찾지 못했어요/);
-await pg.fill('#gcode', 'F2 그룹'); await pg.click('#gf button'); await pg.waitForSelector('[data-ung^="lg-"]'); // 이름 → 그 그룹의 코드로 연결
+await tab('groups', '#gnew'); const mk = async (n) => { await pg.click('#gnew'); await pg.fill('#ask0', n); await pg.click('dialog [data-ok]'); };
+await mk('F2 그룹'); await pg.waitForSelector('#gm_q'); await pg.keyboard.press('Escape'); await pg.waitForSelector('dialog', { state: 'detached' }); await mk('F2 그룹'); await said(/같은 이름의 그룹/); if (await pg.locator('dialog').count()) await pg.keyboard.press('Escape');
+// 강좌 연결은 강좌 편집 › 공개 대상에서 이름으로 골라요 → 그 그룹의 코드로 저장
+await hash('course/' + C2, '#gpick'); await pg.waitForFunction(() => document.querySelectorAll('#gpick option').length > 1); await pick('#gpick', 'F2 그룹'); await said(/정원이 비워졌습니다/); await pg.evaluate(() => { const i = document.getElementById('apply_open'); if (i.checked) i.click(); }); await saved('/courses/' + C2, save1); assert.match((await adm('GET', '/courses')).find((c) => c.id === C2).groups[0], /^lg-/);
+await tab('groups', '[data-gd]'); await pg.click('[data-gd]'); await said(/연결된 그룹입니다/); // 쓰는 그룹은 못 지움
 await adm('PATCH', '/courses/' + C2, { groups: [] });
 step('그룹');
 
 // ── 자료 ──
-await tab('materials', '#cs'); await pg.selectOption('#cs', C1); await pg.waitForSelector('#mf'); await pg.fill('#mt', '주소 자료'); await pg.fill('#murl', 'https://example.com/a'); await pg.click('#mf .main'); await pg.waitForSelector('[data-rm]');
-await pg.click('[data-who]'); await pg.click('#who_x'); assert.equal(await pg.isVisible('#who'), false);
-dlg.length = 0; accept = false; await pg.click('[data-rm]'); asked(/뺄까요/); accept = true; assert.equal(await pg.locator('[data-rm]').count(), 1);
+await adm('PATCH', '/courses/' + C1, { materials: [{ title: '주소 자료', url: 'https://example.com/a' }] });
+await tab('materials', '[data-pen]'); assert.equal(await pg.locator('[data-rm]').count(), 0); // 지우기는 강좌 편집에서
+await pg.click('[data-pen]'); await pg.keyboard.press('Escape'); await pg.waitForSelector('[data-pen]'); await pg.locator('tr[data-open] .rowb').first().click(); await pg.waitForSelector('dialog.matd'); assert.match(await pg.innerText('dialog.matd'), /다운로드 기록/); await pg.keyboard.press('Escape'); await pg.waitForSelector('dialog', { state: 'detached' });
+await hash('course/' + C1, '#x2'); await pg.waitForSelector('[data-md]', { state: 'attached' }); await pg.evaluate(() => { for (let e = document.querySelector('[data-md]'); e; e = e.parentElement) if (e.tagName === 'DETAILS') e.open = true; }); await pg.click('[data-md]'); await sure(/삭제하시겠습니까/, false); assert.equal((await adm('GET', '/courses')).find((c) => c.id === C1).materials.length, 1);
 step('자료');
 
 // ── 댓글·질문: 답변·삭제 ──
-const me = await login('m20261205testmember001');
+const me = await login(ME);
 for (const kind of ['comment', 'qa']) await stu(me, 'POST', '/lessons/' + L(1) + '/comments', { kind, body: 'F2 ' + kind });
-await tab('dash', '.tile2'); assert.match(await pg.locator('.arow', { hasText: '새 댓글' }).innerText(), /1건/); // 질문은 빼고
-await pg.locator('.arow', { hasText: '새 댓글' }).click(); await pg.waitForSelector('[data-ans]'); assert.equal(await pg.locator('tbody tr').count(), 1);
-await pg.click('[data-ans]'); await pg.fill('#ask0', '   '); await pg.click('dialog.dlg .main'); assert.equal(await pg.isVisible('dialog.dlg'), true); await pg.fill('#ask0', '고마워요'); await pg.click('dialog.dlg .main'); await pg.locator('td', { hasText: '고마워요' }).waitFor();
-await pg.click('[data-hide]'); await said(/숨겼어요/); await pg.locator('[data-del]').click(); await pg.waitForFunction(() => !document.querySelector('[data-del]')); asked(/지울까요/);
+await tab('dash', '.dsite'); assert.match(await pg.locator('.arow', { hasText: '새 댓글' }).innerText(), /1 건/); // 질문은 빼고
+await pg.locator('.arow', { hasText: '새 댓글' }).click(); await pg.waitForSelector('.post .wr, .post [data-wr]'); assert.equal(await pg.locator('.post').count(), 1);
+const box = pg.locator('.post [data-wr]').first(); assert.equal(await box.locator('.main').isDisabled(), true); await box.locator('textarea').fill('   '); assert.equal(await box.locator('.main').isDisabled(), true); await box.locator('textarea').fill('고마워요'); await box.locator('.main').click(); await pg.locator('.rep', { hasText: '고마워요' }).waitFor(); await said(/답변을 등록했습니다/);
+await pg.click('[data-pm]'); await pg.locator('.pop button', { hasText: '숨기기' }).click(); await said(/숨겼습니다/); await pg.locator('.post .chip', { hasText: '숨김' }).waitFor(); await pg.click('[data-del]'); await sure(/댓글을 삭제하시겠습니까/); await pg.waitForSelector('.post', { state: 'detached' });
+await tab('dash', '.dsite'); assert.match(await pg.locator('.arow', { hasText: '새 댓글' }).innerText(), /0 건/);
+await tab('qa', '.post [data-wr]'); await pg.locator('.post [data-wr] textarea').first().fill('답변이에요'); await pg.keyboard.press('Control+Enter'); await pg.locator('.rep', { hasText: '답변이에요' }).waitFor(); assert.match(await pg.innerText('.post'), /답변완료/);
 step('댓글');
 
 // ── 과제: 채점·값 검사·삭제 ──
 await adm('PATCH', '/assignments/' + TASK, { kind: 'link', opts: { max: 100, pass: 60, questions: [] } }); await stu(me, 'POST', '/assignments/' + TASK, { body: '제출', links: ['example.com'] }); // 낸 뒤에는 과제 종류를 못 바꿔서 먼저 정해요
-await tab('tasks', '[data-sc]'); await pg.click('[data-sc]'); await pg.fill('#ask0', '9999'); await pg.click('dialog.dlg .main'); assert.equal(await pg.isVisible('dialog.dlg'), true); // 범위 밖이면 창이 안 닫혀요
-await pg.fill('#ask0', '55'); await pg.fill('#ask1', '조금만 더'); await pg.click('dialog.dlg .main'); await pg.locator('td', { hasText: '조금만 더' }).waitFor();
-await pg.click('[data-sc]'); assert.equal(await pg.inputValue('#ask1'), '조금만 더'); await pg.fill('#ask0', '80'); await pg.click('dialog.dlg .main'); await pg.locator('td', { hasText: '80 / 100점' }).waitFor(); assert.match(await pg.locator('tr:has([data-sc])').innerText(), /조금만 더/);
-await pg.click('#newa'); await pg.waitForSelector('#t_title'); await pg.fill('#t_title', 'F2 과제'); await pg.selectOption('#t_course', C1); await pg.click('[data-kind=photo]'); await pg.fill('#t_total', '50'); await pg.fill('#t_pass', '80'); await pg.click('#t_pub'); await said(/만점\(50점\)보다/);
-await pg.fill('#t_pass', '30'); accept = false; dlg.length = 0; await pg.click('#t_x'); asked(/저장하지 않은/); accept = true;
-await pg.click('#t_pub'); await pg.waitForTimeout(100); await pg.click('#t_pub'); await pg.waitForSelector('[data-adel]'); assert.equal((await adm('GET', '/courses')).find((c) => c.id === C1).assignments.filter((a) => a.title === 'F2 과제').length, 1);
-dlg.length = 0; await pg.locator('tr', { hasText: 'F2 과제' }).locator('[data-adel]').click(); await pg.waitForFunction(() => !/F2 과제/.test(document.querySelector('main').innerText)); asked(/지울까요/);
+const grade = async (n, f) => { await pg.locator('[data-s]').first().click(); await pg.waitForSelector('dialog.grade'); await pg.fill('#g_s', n); if (f) await pg.fill('#g_f', f); };
+await hash('subs/' + TASK, '[data-s]'); await grade('9999'); assert.equal(await pg.inputValue('#g_s'), '100'); // 만점을 넘게 치면 만점으로
+await pg.fill('#g_s', '55'); await pg.fill('#g_f', '조금만 더'); await pg.click('dialog [data-ok]'); await said(/채점 완료/); await pg.locator('[data-s]', { hasText: 'FAIL' }).waitFor();
+await grade('80'); assert.equal(await pg.inputValue('#g_f'), '조금만 더'); await pg.click('dialog [data-ok]'); await pg.locator('[data-s]', { hasText: '80/100점' }).waitFor(); assert.match(await pg.locator('[data-s]').first().innerText(), /PASS/);
+await tab('tasks', '#newa'); await pg.click('#newa'); await pg.waitForSelector('#t_title'); await pg.click('[data-kind=photo]'); await pg.click('#t_pub'); await said(/제목을 입력해주세요/); await pg.fill('#t_title', 'F2 과제'); await pg.click('#t_pub'); await said(/레슨을 선택해주세요/); await choose('#t_lesson', await pg.evaluate(() => document.querySelectorAll('#t_lesson option')[1].value)); await hush(); await pg.fill('#t_max', '50'); await pg.fill('#t_pass', '80'); await pg.click('#t_pub'); await said(/만점/);
+await pg.fill('#t_pass', '30'); await pg.click('#t_x'); await sure(/저장하지 않은/, false); assert.equal(await pg.inputValue('#t_title'), 'F2 과제');
+await pg.click('#t_pub'); await pg.waitForTimeout(100); await pg.evaluate(() => { const b = document.getElementById('t_pub'); if (b) b.click(); }); await pg.waitForSelector('#tl'); await said(/출제되었습니다/); const all = () => adm('GET', '/courses').then((l) => l.flatMap((c) => c.assignments).filter((a) => a.title === 'F2 과제').length); assert.equal(await all(), 1);
+const made = pg.locator('.card', { hasText: 'F2 과제' }).locator('[data-rm]'); await made.first().click(); await sure(/과제를 삭제하시겠습니까/); await pg.waitForFunction(() => !/F2 과제/.test(document.querySelector('main').innerText)); assert.equal(await all(), 0);
 step('과제');
 
 // ── 강사 추가 창 · 환경설정 · 수료증 ──
-await tab('staff', '#sadd'); await pg.click('#sadd'); await pg.click('#syes'); await pg.locator('#sdlg .msg').waitFor(); // 안내가 창 안에
-await pg.fill('#scode', '김시'); await pg.click('#sgo'); await pg.click('[data-pick]'); await pg.click('#syes'); await said(/맡을 강좌를 골라/); await pg.click('#sno'); await pg.click('#sadd'); assert.equal(await pg.innerText('#sfind'), ''); assert.equal(await pg.inputValue('#scode'), ''); await pg.click('#sno');
-await tab('settings', '#thf'); for (const w of ['500', 'abc']) { await pg.fill('#thw', w); await pg.click('[form=thf]'); await said(/720 ~ 1600/); } await pg.fill('#thw', '');
-await pg.evaluate(() => { const c = document.getElementById('thc'); c.value = '#ffee55'; c.dispatchEvent(new Event('input', { bubbles: true })); }); accept = false; dlg.length = 0; await pg.click('[form=thf]'); asked(/밝아서/); accept = true;
-await pg.click('label:has([name=th][value=orange])'); await saved('/config', () => pg.click('[form=thf]')); assert.ok(!(await adm('GET', '/config')).theme.color); // 기본 주황은 색을 비워요
-await tab('cert', '#tf'); await pg.fill('#ct', '수료증서'); await pg.fill('#co', 'F2 교육원'); await saved('/config', () => pg.click('[form=tf]')); quietly();
-await pg.selectOption('#ctg', C1); await pg.waitForFunction((c) => document.getElementById('ctg').value === c && document.querySelector('#clogo').disabled, C1); quietly();
-assert.match(await pg.innerText('#pv'), /수료증서[\s\S]*F2 교육원/); // 빈 칸은 사이트 기본 값으로(실제 수료증과 같게)
-await pg.fill('#ct', '강좌 수료증'); accept = false; await pg.selectOption('#ctg', ''); asked(/저장하지 않은/); assert.equal(await pg.inputValue('#ctg'), C1); accept = true;
-await pg.click('#nav [data-tab=events]'); await pg.waitForSelector('#imc'); dlg.length = 0; await pg.click('#imc'); await said(/앱 정보/); // 서버가 거절해도 처리 안 된 오류 없음
+await tab('staff', '#sadd'); await pg.click('#sadd'); assert.equal(await pg.isDisabled('dialog [data-ok]'), true); await pg.fill('#scode', '없는사람'); await pg.keyboard.press('Enter'); await pg.locator('#sfind', { hasText: '일치하는 회원이 없습니다' }).waitFor();
+await pg.fill('#scode', '김시'); await pg.click('#sgo'); await pg.locator('.fres button').first().click(); assert.equal(await pg.isDisabled('dialog [data-ok]'), false); await pg.locator('dialog [data-x]').first().click(); await pg.waitForSelector('dialog', { state: 'detached' }); await pg.click('#sadd'); assert.equal(await pg.innerText('#sfind'), ''); assert.equal(await pg.inputValue('#scode'), ''); await pg.keyboard.press('Escape'); await pg.waitForSelector('dialog', { state: 'detached' });
+const top = pg.locator('.phead [form=thf]'); await tab('settings', '#thf'); for (const w of ['500', '9999', 'abc']) { await hush(); await pg.fill('#thw', w); await top.click(); await said(/720 ~ 1600/); } await pg.fill('#thw', '');
+await pg.fill('#thc_t', '#ffee55'); assert.equal(await pg.isChecked('[name=th][value=custom]'), true); assert.equal(await pg.inputValue('#thc'), '#ffee55'); await saved('/config', () => top.click()); assert.equal((await adm('GET', '/config')).theme.color.toLowerCase(), '#ffee55'); // 밝은 색은 수강생 화면이 글자를 진하게 바꿔요(되묻지 않음)
+await pg.click('label:has([name=th][value=orange])'); await saved('/config', () => top.click()); assert.ok(!(await adm('GET', '/config')).theme.color); // 기본 주황은 색을 비워요
+await pg.fill('#onew', '한글 주소'); await pg.click('#of button'); await said(/올바른 도메인/); await pg.fill('#onew', 'https://Example.com/a'); await pg.keyboard.press('Enter'); await saved('/config', () => pg.click('#dsave')); assert.deepEqual((await adm('GET', '/config')).origins, ['https://example.com']); await pg.click('[data-od]'); await saved('/config', () => pg.click('#dsave'));
+assert.equal(await pg.isDisabled('#ssave'), true); await pg.click('#single'); await saved('/config', () => pg.click('#ssave')); assert.equal((await adm('GET', '/config')).singlePlay, false); await said(/껐습니다/); await pg.click('#single'); await saved('/config', () => pg.click('#ssave'));
+await pg.fill('#ptxt', '계속 수강하기'); await saved('/config', () => pg.click('#psave')); assert.equal((await adm('GET', '/config')).productText, '계속 수강하기'); await pg.fill('#ptxt', ''); await saved('/config', () => pg.click('#psave'));
+await tab('cert', '#tf'); await pg.click('#tf .exb summary'); await pg.fill('#ct', '수료증서'); await pg.fill('#co', 'F2 교육원'); await saved('/config', () => pg.click('.phead [form=tf]')); await quietly();
+await pick('#ctg', '시니어 비즈니스 멤버십'); await pg.waitForSelector('#cmake'); await quietly(); assert.equal(await pg.isDisabled('.phead [form=tf]'), true);
+await pg.locator('#pv', { hasText: /수료증서[\s\S]*F2 교육원/ }).waitFor(); // 전용이 없으면 사이트 기본 값으로(실제 수료증과 같게)
+await pg.click('#cmake'); await pg.waitForSelector('#co'); assert.match(await pg.innerText('#pv'), /수료증서[\s\S]*F2 교육원/); await pg.fill('#co', '강좌 교육원'); await pick('#ctg', '사이트 기본'); await sure(/저장하지 않은/, false); await pg.waitForFunction((c) => document.getElementById('ctg').value === c, C1); assert.equal(await pg.inputValue('#co'), '강좌 교육원');
+await saved('/courses/' + C1, () => pg.click('.phead [form=tf]')); await pg.waitForSelector('#cdrop'); await pg.click('#cdrop'); await sure(/전용 템플릿을 삭제/); await pg.waitForSelector('#cmake'); assert.equal((await adm('GET', '/config')).cert.org, 'F2 교육원');
+await tab('events', '#imc'); await pg.click('#imc'); await said(/앱 정보/); // 서버가 거절해도 처리 안 된 오류 없음
 step('강사·설정·수료증');
 
-// ── 8개 폭: 화면마다 가로 넘침 없음 · 줄 끝 버튼이 보임 · 강의 순서·이름 칸 ──
+// ── 키보드: 메뉴에서 본문까지 Tab, 초점 테두리가 보이고 숨은 칸에는 안 감 · ☰ 서랍과 목록은 Esc 로 닫힘 ──
 await adm('PATCH', '/config', { groups: [] });
-const bad = [], VIEW = [['dash', '.tile2'], ['courses', '[data-edit]'], ['course/' + C1, '#lform'], ['expose', '#xprev'], ['tasks', '#sst'], ['task', '#t_title'], ['materials', '#cs'], ['videos', '#vfl'], ['students', '[data-mrow]'], ['students1', '[data-off]'], ['groups', '#gf'], ['staff', '#sadd'], ['qa', '[data-ans]'], ['comments', '#st'], ['settings', '#thf'], ['cert', '#pv'], ['events', '#imc']];
+const VIEW = [['dash', '.dsite'], ['courses', '[data-open]'], ['course/' + C1, '#lcard .les'], ['expose', '#xsave'], ['tasks', '[data-a]'], ['task', '#t_title'], ['subs/' + TASK, '[data-s]'], ['materials', '[data-pen]'], ['videos', '#vfl'], ['students', '[data-mem]'], ['groups', '#gnew'], ['staff', '#sadd'], ['qa', '.post'], ['comments', '#pl'], ['settings', '#thf'], ['cert', '#pv'], ['events', '#imc']];
+const view = async (v, sel) => { if (v === 'task') { await tab('tasks', '#newa'); await pg.click('#newa'); await pg.waitForSelector(sel); } else if (v.includes('/')) await hash(v, sel); else await tab(v, sel); await pg.waitForTimeout(80); };
+for (const [v, sel] of VIEW) {
+  await view(v, sel); await pg.evaluate(() => { document.activeElement.blur(); const m = document.querySelector('main'); m.tabIndex = -1; m.focus({ preventScroll: true }); });
+  for (let i = 0; i < 40; i++) { await pg.keyboard.press('Tab'); const r = await pg.evaluate(() => { const e = document.activeElement; if (!e || e === document.body || !e.closest('main')) return ''; const n = e.classList.contains('vh') && e.closest('label') ? e.closest('label') : e, q = n.getBoundingClientRect(), s = getComputedStyle(n), s2 = getComputedStyle(e), up = getComputedStyle(e.parentElement); if (q.width < 2 || q.height < 2) return 'hidden ' + e.outerHTML.slice(0, 120); if (s.outlineStyle === 'none' && s.boxShadow === 'none' && s2.outlineStyle === 'none' && s2.boxShadow === 'none' && up.boxShadow === 'none' && up.outlineStyle === 'none') return 'no ring ' + e.outerHTML.slice(0, 120); return ''; }); assert.equal(r, '', v + ' ' + r); }
+}
+await pg.setViewportSize({ width: 390, height: 844 }); await pg.click('#ham'); await pg.waitForSelector('#nav [data-tab=dash]', { state: 'visible' }); await pg.keyboard.press('Escape'); await pg.waitForTimeout(400); assert.equal(await pg.evaluate(() => { const r = document.querySelector('#nav [data-tab=dash]').getBoundingClientRect(); return r.right > 0 && getComputedStyle(document.querySelector('#nav')).visibility !== 'hidden' && !!document.querySelector('#nav [data-tab=dash]').offsetParent; }), false);
+step('키보드');
+
+// ── 8개 폭: 화면마다 가로 넘침 없음 · 버튼과 칸이 화면 밖으로 안 나감 ──
+const bad = [];
 for (const w of [360, 390, 768, 820, 1024, 1280, 1440, 1920]) {
   await pg.setViewportSize({ width: w, height: w < 800 ? 844 : 900 });
   for (const [v, sel] of VIEW) {
-    if (v.startsWith('course/')) { await tab('courses', '[data-edit]'); await pg.click(`[data-edit="${C1}"]`); } else if (v === 'task') { await tab('tasks', '#newa'); await pg.locator('[data-aedit]').first().click(); } else if (v === 'students1') { await tab('students', '#cs'); await pg.selectOption('#cs', C1); } else await tab(v, 'main > *');
-    await pg.waitForSelector(sel, { state: 'attached' }); await pg.waitForTimeout(80);
-    const r = await pg.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, off: [...document.querySelectorAll('main td.nw:last-child .btn')].filter((x) => x.offsetParent && innerWidth <= 900 && x.getBoundingClientRect().right > innerWidth).length, sort: [...document.querySelectorAll('tr[data-l]')].map((t) => ['sort', 'title'].map((k) => { const i = t.querySelector('[data-f=' + k + ']'), c = getComputedStyle(i); return i.getBoundingClientRect().width - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 2; })).filter(([s, n]) => s < 20 || n < 150).length, cover: innerWidth < 768 ? [...document.querySelectorAll('tr[data-l] input:not([type=checkbox])')].filter((i) => { i.scrollIntoView({ block: 'center' }); const q = i.getBoundingClientRect(); return document.elementFromPoint(q.right - 4, q.top + q.height / 2) !== i; }).length : 0 }));
-    if (r.over > 0 || r.off || r.sort || r.cover) bad.push([w, v, r]);
+    await view(v, sel);
+    const r = await pg.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, off: [...document.querySelectorAll('main button,main input,main textarea,main a')].filter((x) => { if (!x.offsetParent || x.classList.contains('vh') || x.closest('.vh,.mock,.pfit')) return false; for (let e = x.parentElement; e && e.tagName !== 'MAIN'; e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth) return false; const q = x.getBoundingClientRect(); return q.width && (q.right > innerWidth + 1 || q.left < -1); }).map((x) => x.outerHTML.slice(0, 90)) }));
+    if (r.over > 0 || r.off.length) bad.push([w, v, r]);
     if (w === 390 || w === 1440 || w === 1024) await pg.screenshot({ path: path.join(out, `f2-${w}-${v.replace(/\/.*/, '')}.png`), fullPage: true });
   }
 }
 assert.deepEqual(bad, []);
-assert.deepEqual(errs, []);
+assert.deepEqual(errs, []); assert.deepEqual(dlg, []);
 await b.close();
 console.log('✓ 관리 화면 점검 통과(8개 폭 · ' + VIEW.length + '개 화면)');

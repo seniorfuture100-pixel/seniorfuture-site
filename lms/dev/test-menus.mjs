@@ -11,7 +11,8 @@ try {
     await pg.goto(B + '/admin/?api=/api'); await pg.fill('#pw', 'dev-admin'); await pg.click('#login button'); await pg.waitForSelector('.phead');
     const ids = await pg.locator('#nav [data-tab]').evaluateAll((l) => l.map((e) => e.dataset.tab)); assert.equal(ids.length, 14);
     for (const id of ids) {
-      const name = await pg.locator('#nav [data-tab=' + id + ']').innerText();
+      const name = await pg.locator('#nav [data-tab=' + id + ']').evaluate((e) => e.firstChild.textContent); // 숫자 배지는 빼고
+      if (w === 390) await pg.click('#ham'); // 휴대폰은 ☰ 서랍 안에 메뉴가 있어요
       await pg.click('#nav [data-tab=' + id + ']');
       if (id !== 'dash') await pg.waitForFunction((n) => { const h = document.querySelector('.phead h2'); return h && h.textContent === n; }, name, { timeout: 5000 });
       assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, w + ' ' + name + ' 가로 넘침');
