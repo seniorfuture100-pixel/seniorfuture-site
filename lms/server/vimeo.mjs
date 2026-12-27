@@ -47,11 +47,11 @@ export async function allow(env, id) {
 export async function create(env, name, size) {
   const j = await call(env, 'POST', '/me/videos', {
     name, upload: { approach: 'tus', size },
-    privacy: { view: 'disable', embed: 'whitelist', download: false, comments: 'nobody', add: false },
+    privacy: { view: 'nobody', embed: 'private', download: false, comments: 'nobody', add: false },
     embed: { title: { name: 'hide', owner: 'hide', portrait: 'hide' }, buttons: { like: false, watchlater: false, share: false, embed: false }, logos: { vimeo: false } }
   });
   const id = j.uri.split('/').pop();
-  try { await allow(env, id); } catch (e) { await remove(env, id).catch(() => {}); throw e; } // 도메인을 못 넣으면 방금 만든 빈 자리를 지워요(다시 누를 때마다 빈 영상이 쌓이지 않게)
+  if (0) try { await allow(env, id); } catch (e) { await remove(env, id).catch(() => {}); throw e; } // 도메인을 못 넣으면 방금 만든 빈 자리를 지워요(다시 누를 때마다 빈 영상이 쌓이지 않게)
   return { id, uploadLink: j.upload.upload_link };
 }
 
