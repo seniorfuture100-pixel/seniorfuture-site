@@ -329,10 +329,13 @@ alter table webinar_applicants enable row level security;
 grant all on webinar_applicants to service_role;
 -- 메시지 설정과 신청 동의문은 settings 표의 'messaging' · 'webinar_consent' 줄에 있어요(새 표 없음)
 
+-- 기수를 옮기기 전에 듣던 기수 { cohort, status, starts_at, ends_at, source }. 옮긴 기수에서 제외하면 이 상태로 돌아가요
+alter table enrollments add column if not exists prev jsonb;
+
 -- ── 확인(읽기만 해요). 아래 칸이 모두 true 면 새 서버 코드를 올려도 돼요 ──
 -- 예약 작업(5분 점검)은 따로 확인: cron.job 의 net.http_post 에 timeout_milliseconds := 60000 을 넣어야 주문이 많을 때 중간에 끊기지 않아요
 select
-  (select count(*) = 19 from information_schema.columns where table_schema = 'public' and (table_name, column_name) in (('enrollments', 'locked'), ('enrollments', 'closed'), ('enrollments', 'reason'), ('comments', 'deleted_at'), ('comments', 'image_path'), ('comments', 'edited_at'), ('lessons', 'deleted_at'),
+  (select count(*) = 20 from information_schema.columns where table_schema = 'public' and (table_name, column_name) in (('enrollments', 'locked'), ('enrollments', 'closed'), ('enrollments', 'reason'), ('enrollments', 'prev'), ('comments', 'deleted_at'), ('comments', 'image_path'), ('comments', 'edited_at'), ('lessons', 'deleted_at'),
     ('members', 'seen_at'), ('lessons', 'thumb'), ('material_opens', 'times'), ('submissions', 'scores'), ('submissions', 'files'), ('comments', 'parent_id'), ('comments', 'by_name'), ('comments', 'by_role'), ('comments', 'answer_by'), ('comments', 'answer_role'), ('comments', 'answer_at'), ('comments', 'answer_image'))) as columns_ready,
   (select is_nullable = 'YES' from information_schema.columns where table_schema = 'public' and table_name = 'comments' and column_name = 'member_code') as replies_ready,
   (select file_size_limit = 52428800 from storage.buckets where id = 'lms-tasks') as files_ready,

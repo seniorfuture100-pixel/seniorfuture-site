@@ -223,6 +223,58 @@ for (const pg of [false, true]) {
     assert.equal((await all()).find((x) => x.id === C1).title, '고친 제목'); assert.equal((await (await at(s, M3))('GET', '/admin/me')).status, 401, T('조교는 못 들어옴'));
   }
 
+  { // 담당 구분: courses 에 있으면 기수 지정이 있어도 강좌 전체, cohorts 에만 있으면 그 강좌의 그 기수만
+    const s = mk({ pg }), opts = { cohorts: ['1기', '2기'] }, who = (x) => s.adm('PATCH', '/admin/config', { staff: [{ code: TEACH, role: 'instructor', name: '박', ...x }], rules: { teacherAdmin: true } });
+    for (const c of [C1, C2]) await s.adm('PATCH', '/admin/courses/' + c, { opts, categories: [c === C1 ? '가' : '나'] }); await s.adm('PATCH', '/admin/config', { categories: ['가', '나'] });
+    for (const c of [C1, C2]) for (const [m, k] of [[M2, '1기'], [M3, '2기']]) assert.equal((await enroll(s, m, c, { cohort: k })).status, 200);
+    const tc = await at(s, TEACH), seen = async () => (await tc('GET', '/admin/enrollments')).data.filter((e) => e.member_code !== MEMBER).map((e) => [e.course_id === C1 ? 1 : 2, e.cohort]).sort().join(' ');
+    const saved = (await who({ courses: [C1], cohorts: { [C1]: ['1기'], [C2]: ['1기', ' ', ''], [C3]: [], 엉뚱: ['1기'] } })).data.staff[0]; assert.deepEqual([saved.courses, saved.cohorts], [[C1], { [C1]: ['1기'], [C2]: ['1기'] }], T('강좌별로 저장, 빈 것·없는 형식은 버림'));
+    assert.equal(await seen(), '1,1기 1,2기 2,1기', T('강좌 담당은 전체, 기수 담당은 그 기수만')); assert.deepEqual((await tc('GET', '/admin/me')).data.courses.sort(), [C1, C2]);
+    const teach = (await tc('GET', '/student/teach')).data; assert.deepEqual(teach.map((c) => [c.id, c.students.length]), [[C1, 3], [C2, 1]], T('강의 관리 화면도 같음'));
+    // 통째로 맡은 강좌의 내용은 고치고, 기수만 맡은 강좌는 못 고쳐요
+    assert.equal((await tc('PATCH', '/admin/courses/' + C1, { title: '내 강좌' })).status, 200); assert.equal((await tc('PATCH', '/admin/lessons/' + L(1), { title: '1강' })).status, 200);
+    for (const [m, p, b] of [['PATCH', '', { title: 'x' }], ['POST', '/lessons', { title: 'x' }], ['POST', '/assignments', { title: 'x' }], ['POST', '/materials/upload', { type: 'application/pdf', size: 9 }], ['POST', '/materials/rename', { from: 'a', to: 'b' }], ['GET', '/cert']]) assert.equal((await tc(m, '/admin/courses/' + C2 + p, b)).status, 403, T('기수만 맡은 강좌: ' + m + p));
+    assert.equal((await tc('PATCH', '/admin/lessons/' + L(4), { title: 'x' })).status, 403); assert.equal((await tc('POST', '/admin/lessons/' + L(4) + '/delete', {})).status, 403); assert.equal((await tc('POST', '/admin/categories/rename', { from: '나', to: '다' })).status, 403, T('기수만 맡은 강좌의 카테고리')); assert.equal((await tc('POST', '/admin/categories/rename', { from: '가', to: '라' })).status, 200);
+    assert.equal((await tc('GET', '/admin/courses/' + C2 + '/materials/opens?title=x')).data.not.length, 1);
+    await s.adm('PATCH', '/admin/config', { sections: [{ id: 's1', name: '추천', courses: [{ id: C2 }, { id: C1 }] }] }); await tc('PATCH', '/admin/config', { sections: [{ id: 's1', name: '추천', courses: [{ id: C1, isVisible: false }, { id: C2, isVisible: false }] }] }); assert.deepEqual((await s.adm('GET', '/admin/config')).data.sections[0].courses, [{ id: C2, isVisible: true }, { id: C1, isVisible: false }], T('노출 자리'));
+    // 수강생: 기수만 맡은 강좌는 그 기수 안에서만
+    const row = (c, m) => s.db.enrollments.find((e) => e.course_id === c && e.member_code === m); assert.deepEqual([(await tc('PATCH', '/admin/enrollments/' + row(C2, M3).id, { days: 5 })).status, (await tc('PATCH', '/admin/enrollments/' + row(C2, M2).id, { cohort: '2기' })).status, (await tc('PATCH', '/admin/enrollments/' + row(C1, M2).id, { cohort: '2기' })).status], [404, 403, 200]);
+    // 공지도 강좌마다
+    const list = (await tc('GET', '/admin/notices')).data.courses; assert.deepEqual(list.map((c) => [c.id, c.cohorts, c.whole]), [[C1, ['1기', '2기'], true], [C2, ['1기'], false]]); const say = (course_id, cohort) => tc('POST', '/admin/notices', { course_id, cohort, title: 't', body: 'b' }); assert.deepEqual([(await say(C1, '')).status, (await say(C2, '2기')).status, (await say(C2, '')).status, (await say(C2, '1기')).data.editable], [200, 403, 400, true]);
+    // 기수만 맡은 강좌뿐이면 새 강좌도 못 만들고, 맡지 않은 강좌는 안 보여요. 예전 배열은 맡은 강좌 모두에 그대로 걸려요
+    await who({ courses: [], cohorts: { [C2]: ['2기'] } }); assert.equal(await seen(), '2,2기'); assert.deepEqual([(await tc('POST', '/admin/courses', { title: 'x' })).status, (await tc('PATCH', '/admin/courses/' + C1, { title: 'x' })).status, (await tc('GET', '/student/config')).data.teacherAdmin], [403, 403, true]);
+    await who({ courses: [C1, C2], cohorts: ['2기'] }); assert.equal(await seen(), '1,2기 1,2기 2,2기', T('예전 배열')); await who({ role: 'ta', courses: [], cohorts: { [C2]: ['1기'] } }); assert.deepEqual([(await say(C2, '1기')).status, (await say(C1, '1기')).status, (await tc('GET', '/admin/enrollments')).status], [200, 403, 403], T('조교: 기수만 맡아도 그 기수 공지'));
+  }
+
+  { // 기수에서 제외: 옮기기 전에 듣던 기수가 있으면 취소하지 않고 그 상태로
+    const s = mk({ pg }), day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), LEAVE = { status: 'canceled', reason: '기수에서 제외' }, same = (a, b) => Date.parse(a) === Date.parse(b);
+    await s.adm('PATCH', '/admin/courses/' + C1, { opts: { cohorts: ['1기', '2기', '3기'], periods: [{ cohort: '1기', start: day(-9), end: day(9) }, { cohort: '2기', start: day(-5), end: day(20) }] } });
+    const e = (await enroll(s, M2, C1, { cohort: '1기' })).data, get = () => s.db.enrollments.find((x) => x.id === e.id), put = (b, by) => (by || s.adm)('PATCH', '/admin/enrollments/' + e.id, b);
+    await put({ cohort: '2기' }); assert.deepEqual([get().prev.cohort, get().prev.source, same(get().prev.ends_at, e.ends_at), same(get().ends_at, e.ends_at)], ['1기', 'manual', true, false], T('이전 기수·기간·출처를 남김'));
+    let r = (await put(LEAVE)).data; assert.deepEqual([r.status, r.cohort, same(r.starts_at, e.starts_at), same(r.ends_at, e.ends_at), r.source, r.prev, r.closed], ['active', '1기', true, true, 'manual', null, null], T('이전 기수로'));
+    assert.equal((await put(LEAVE)).data.status, 'canceled', T('이전 기수가 없으면 취소')); await put({ status: 'active' }); assert.equal(get().prev || null, null);
+    // 옮겼다가 도로 옮기면 남기지 않고, 그냥 수강 취소는 그대로 취소예요
+    await put({ cohort: '2기' }); await put({ cohort: '1기' }); assert.equal(get().prev, null); await put({ cohort: '2기' }); r = (await put({ status: 'canceled', reason: '관리자 취소' })).data; assert.deepEqual([r.status, r.prev], ['canceled', null], T('수강 취소'));
+    // 끝난 기수에서 옮겨 온 사람은 만료로, 없어진 기수면 취소
+    await put({ status: 'active', cohort: '1기' }); get().ends_at = get().starts_at = '2026-12-01T00:00:00.000Z'; await put({ status: 'active', cohort: '2기' }); assert.equal(get().prev.cohort, '1기'); r = (await put(LEAVE)).data; assert.deepEqual([r.status, r.cohort], ['expired', '1기'], T('끝난 기수는 만료 상태로'));
+    await put({ status: 'active', cohort: '2기' }); await s.adm('PATCH', '/admin/courses/' + C1, { opts: { cohorts: ['2기', '3기'], periods: [] } }); assert.equal((await put(LEAVE)).data.status, 'canceled', T('이전 기수가 강좌에서 없어짐'));
+    // 옮긴 기수만 맡은 강사도 뺄 수 있고, 주문 수강은 되돌린 뒤에도 환불하면 닫혀요
+    await s.adm('PATCH', '/admin/config', { staff: [{ code: TEACH, role: 'instructor', courses: [], cohorts: { [C1]: ['3기'] } }], rules: { teacherAdmin: true } }); await put({ status: 'active', cohort: '2기' }); await put({ cohort: '3기' }); const tc = await at(s, TEACH);
+    assert.deepEqual([(await put(LEAVE, tc)).data.cohort, (await put({ days: 3 }, tc)).status], ['2기', 404], T('기수 담당 강사'));
+    const o = s.db.enrollments.find((x) => x.member_code === MEMBER); for (const k of ['2기', '3기']) await s.adm('PATCH', '/admin/enrollments/' + o.id, { cohort: k }); r = (await s.adm('PATCH', '/admin/enrollments/' + o.id, LEAVE)).data; assert.deepEqual([r.cohort, r.locked || false, r.order_no], ['2기', false, o.order_no]);
+  }
+
+  { // 기수로 쓸 옵션 이름 · 자료 이름 검사 · 사진 과제 한 번만
+    const s = mk({ pg }), me = await at(s), put = (b) => s.adm('PATCH', '/admin/courses/' + C1, b), opt = (r) => r.data.opts.cohortOption;
+    assert.equal(opt(await put({ opts: { cohortOption: ' 기수 선택 ' } })), '기수 선택'); assert.equal(opt(await put({ product_no: 103, opts: { mode: 'seq' } })), '기수 선택', T('같은 상품이면 그대로')); assert.equal((await s.adm('GET', '/admin/courses')).data.find((c) => c.id === C1).opts.cohortOption, '기수 선택');
+    const c = (await put({ product_no: 104 })).data.opts; assert.deepEqual([c.cohortOption, c.mode], ['', 'seq'], T('상품이 바뀌면 비움')); assert.equal(opt(await put({ product_no: 105, opts: { cohortOption: '가'.repeat(80) } })).length, 60, T('새 상품과 함께 고른 값은 저장')); assert.equal(opt(await put({ product_no: null })), '');
+    const file = 'materials/' + C1 + '/a.pdf', long = '가'.repeat(251), name = async (to) => { const r = await s.adm('POST', '/admin/courses/' + C1 + '/materials/rename', { from: '안내', to }); return r.data.error || r.status; }; await put({ materials: [{ title: '안내', file }] });
+    assert.equal(await name('  '), '파일 이름을 입력해 주세요'); for (const x of '\\/:*?"<>|') assert.equal(await name('1주차' + x), '파일 이름에 \\ / : * ? " < > | 는 쓸 수 없습니다', T(x)); assert.equal(await name(long + '가'), '파일 이름이 너무 깁니다', T('확장자까지 256자')); assert.equal(await name(long), 200, T('255자'));
+    assert.match(decodeURIComponent((await me('POST', '/student/courses/' + C1 + '/materials', { title: long })).data.url), /가\.pdf$/, T('긴 이름도 확장자까지 받음'));
+    await s.adm('PATCH', '/admin/assignments/' + TASK, { kind: 'photo' }); const a = '/student/assignments/' + TASK, shot = { file: 'tasks/' + TASK + '/' + MEMBER + '/a.jpg' }; assert.equal((await me('POST', a, shot)).status, 200); assert.equal((await me('GET', a)).data.editable, true, T('스위치가 꺼져 있으면 채점 전까지 고침')); assert.equal((await me('POST', a, shot)).status, 200);
+    await s.adm('PATCH', '/admin/config', { rules: { lockTasks: true } }); assert.equal((await me('GET', a)).data.editable, false); assert.equal((await me('POST', a, shot)).status, 409, T('사진 과제는 낸 뒤 닫힘'));
+  }
+
   { // 과제 목록은 새것 먼저(강의 화면의 과제 탭도) · 관리 길의 오류 안내는 '~습니다'
     const s = mk({ pg }), me = await at(s); await s.adm('POST', '/admin/courses/' + C1 + '/assignments', { title: '나중 과제' });
     for (const q of ['', '?lesson=' + L(1)]) assert.deepEqual((await me('GET', '/student/assignments' + q)).data.map((x) => x.title), ['나중 과제', '세미나 소감 쓰기'], T('새 과제 먼저'));
