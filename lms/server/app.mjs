@@ -8,7 +8,7 @@ const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const now = () => new Date().toISOString();
 const uid = () => crypto.randomUUID();
-export const VERSION = 'lms-1227s4'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
+export const VERSION = 'lms-1227s8'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
 const MEMBER_RE = /^m[0-9a-zA-Z]{8,40}$/; // 아임웹 회원 코드
 const isId = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 // 글자 하나씩 끝까지 비교(어디서 틀렸는지 시간으로 새지 않게)
@@ -105,7 +105,7 @@ export async function enrollByOrder(store, order, ctx) {
     // 옵션으로 기수를 고르는 강좌: 주문한 옵션 값과 이어진 기수가 하나로 정해질 때만 등록해요(모르겠으면 넣지 않고 관리자에게 알려요)
     const rules = (course.opts || {}).cohortRules || []; let cohort = course.cohort || null;
     // 등록하지 못한 결제: 대시보드 알림과 강좌 편집에 보여요. why = 까닭(없음 기수를 모름 · ended 끝난 기수 · other 다른 기수 수강 중)
-    const hold = (why) => (ctx.unset = ctx.unset || []).push({ orderNo: order.orderNo, productNo: no, courseId: course.id, memberCode: order.memberCode, options: (order.options || []).filter((x) => x.no === no).map((x) => ({ key: x.key, label: x.label || '' })), ...(why ? { why, cohort } : {}) });
+    const hold = (why) => (ctx.unset = ctx.unset || []).push({ orderNo: order.orderNo, productNo: no, courseId: course.id, memberCode: order.memberCode, at: order.paidAt || '', options: (order.options || []).filter((x) => x.no === no).map((x) => ({ key: x.key, label: x.label || '' })), ...(why ? { why, cohort } : {}) });
     if (rules.length) {
       const hit = [...new Set((order.options || []).filter((x) => x.no === no).map((x) => (rules.find((r) => r.key === x.key) || {}).cohort || ''))];
       if (hit.length !== 1 || !hit[0]) { hold(); out.push('상품 ' + no + ': 옵션과 기수 연결 확인 필요 — 자동 등록 보류'); continue; }
@@ -596,7 +596,7 @@ async function admin(store, env, req, path, body, me) {
     return {
       completed: perCourse.reduce((n, c) => n + c.completed, 0),
       courses: courses.length, students: new Set(live.map((e) => e.member_code)).size,
-      alerts, setupChecked: !!cfg.setupChecked, imwebLost: !me && im.lost, imwebConnected: im.connected && !im.lost,
+      alerts, setupChecked: !!cfg.setupChecked, imwebLost: im.lost, imwebConnected: im.connected && !im.lost,
       monthNew: enrolls.filter((e) => e.status !== 'extended' && kst(e.created_at).slice(0, 7) === today.slice(0, 7)).length,
       todayActive: new Set(prog.filter((p) => kst(p.updated_at).slice(0, 10) === today).map((p) => p.member_code)).size,
       unanswered: cs.filter((c) => c.kind === 'qa' && !c.answer && !c.hidden).length,
@@ -646,7 +646,7 @@ async function admin(store, env, req, path, body, me) {
       for (const x of sp.get('course') ? rows.filter((r) => r.courseId === sp.get('course')) : rows) {
         if (!names.has(x.memberCode) && live && names.size < ms.length + 20) names.set(x.memberCode, await imweb.getMember(env, store, x.memberCode).catch(() => null) || {}); // 아직 안 들어온 회원은 20명까지만 물어봐요
         const c = courses.find((y) => y.id === x.courseId), who = names.get(x.memberCode) || {};
-        res.push({ orderNo: x.orderNo, courseId: c.id, course: c.title, cohorts: (c.opts || {}).cohorts || [], memberCode: x.memberCode, name: who.name || '', email: who.email || '', phone: who.phone || '', options: x.options || [], why: x.why || '', cohort: x.cohort || '', current: x.why === 'other' ? (enrolls.find((e) => e.course_id === c.id && e.member_code === x.memberCode && (reserved(e) || e.status === 'pending')) || {}).cohort || '' : '' });
+        res.push({ orderNo: x.orderNo, courseId: c.id, course: c.title, cohorts: (c.opts || {}).cohorts || [], memberCode: x.memberCode, name: who.name || '', email: who.email || '', phone: who.phone || '', at: x.at || '', options: x.options || [], why: x.why || '', cohort: x.cohort || '', current: x.why === 'other' ? (enrolls.find((e) => e.course_id === c.id && e.member_code === x.memberCode && (reserved(e) || e.status === 'pending')) || {}).cohort || '' : '' });
       }
       return res;
     }

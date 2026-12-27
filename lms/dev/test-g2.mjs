@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mk, order } from './fake-pg.mjs';
 import { MEMBER } from './seed.mjs';
 import { fakeVimeo } from './fake-vimeo.mjs';
+import { shape } from '../server/imweb.mjs';
 
 const C1 = '11111111-1111-4111-8111-111111111111', C2 = '22222222-2222-4222-8222-222222222222', C3 = '33333333-3333-4333-8333-333333333333', L = (n) => 'aaaaaaaa-aaaa-4aaa-8aaa-00000000000' + n, TASK = 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001';
 const M2 = 'm20261227testmember002', M3 = 'm20261227testmember003', TEACH = 'm20261227teacher00001', FIELD = 'productInfo.optionDetailCode';
@@ -161,8 +162,10 @@ for (const pg of [false, true]) {
     assert.deepEqual((await s.adm('GET', '/admin/groups/members?group=VIP')).data.list.map((x) => x.code), [MEMBER]); assert.equal((await s.adm('GET', '/admin/members/' + M2)).data.joinedAt, '2026-12-26T00:00:00.000Z');
     assert.deepEqual((await s.adm('GET', '/admin/products')).data, [{ no: 82, name: '스터디', status: 'nosale', price: 100000 }]); assert.deepEqual((await s.adm('GET', '/admin/products/82/options')).data, [{ key: 'op1', label: '기수: 1기', status: 'SALE' }]);
     await s.adm('PATCH', '/admin/courses/' + C2, { opts: { cohorts: ['1기', '2기'], cohortRules: [{ key: 'op1', cohort: '1기' }] } });
-    const ord = (no, key) => { const o = order(no, M2, [82]); Object.assign(o.sections[0].sectionItems[0].productInfo, { optionDetailCode: key, optionInfo: { 기수: '2기' } }); im.orders[no] = o; };
-    ord('920001', 'op2'); await s.adm('POST', '/admin/sync', {}); r = (await s.adm('GET', '/admin/unset-orders')).data;
+    const ord = (no, key, x) => { const o = order(no, M2, [82]); Object.assign(o.sections[0].sectionItems[0].productInfo, { optionDetailCode: key, optionInfo: { 기수: '2기' } }); im.orders[no] = Object.assign(o, x); };
+    // 결제일: 결제한 때 → 없으면 주문한 때 → 읽을 수 없으면 빈칸
+    const W = '2026-12-25T01:00:00.000Z', P = '2026-12-26T02:00:00.000Z', PAID = [{ paymentStatus: 'PAYMENT_COMPLETE', paymentCompleteTime: P }]; assert.deepEqual([{ wtime: W, payments: PAID }, { wtime: W }, { wtime: '이상한 값' }, {}].map((x) => shape({ orderNo: 1, ...x }).paidAt), [P, W, '', '']);
+    ord('920001', 'op2', { wtime: W, payments: PAID }); await s.adm('POST', '/admin/sync', {}); r = (await s.adm('GET', '/admin/unset-orders')).data; assert.equal(r[0].at, P, T('결제일'));
     assert.deepEqual([r.length, r[0].name, r[0].cohorts, r[0].options], [1, '회원2', ['1기', '2기'], [{ key: 'op2', label: '기수: 2기' }]]); assert.equal((await s.adm('GET', '/admin/alerts')).data.unset, 1);
     const put = (b) => s.adm('POST', '/admin/unset-orders', { orderNo: '920001', courseId: C2, ...b }); assert.equal((await put({ cohort: '9기' })).status, 400); assert.equal((await put({ cohort: '1기', orderNo: 'x' })).status, 404);
     r = await put({ cohort: '2기' }); assert.deepEqual([r.data.cohort, r.data.source, r.data.status], ['2기', 'order', 'active']); assert.equal((await s.adm('GET', '/admin/alerts')).data.unset, 0); assert.equal((await put({ cohort: '2기' })).status, 404);
@@ -197,7 +200,7 @@ for (const pg of [false, true]) {
     await staff({ courses: [] }); assert.deepEqual(await see(), [0, 0, 0, 0, 0], T('담당이 없으면 아무것도 못 봄'));
     await s.adm('PATCH', '/admin/config', { instructorScope: false }); assert.equal((await tc('GET', '/admin/enrollments')).data.length, 3, T('제한을 끄면 전체'));
     // 연동 배지: 참·거짓만. 끊겼으면 false
-    const im = async (f) => (await f('GET', '/admin/dashboard')).data.imwebConnected; assert.deepEqual([await im(tc), await im(s.adm)], [false, false]); s.db.settings.push({ key: 'imweb', value: { refreshToken: 'dev' }, updated_at: new Date().toISOString() }); assert.deepEqual([await im(tc), await im(s.adm)], [true, true], T('연동됨')); s.db.settings.pop();
+    const im = async (f) => (await f('GET', '/admin/dashboard')).data.imwebConnected; assert.deepEqual([await im(tc), await im(s.adm)], [false, false]); s.db.settings.push({ key: 'imweb', value: { refreshToken: 'dev' }, updated_at: new Date().toISOString() }); assert.deepEqual([await im(tc), await im(s.adm)], [true, true], T('연동됨')); const lost = async (f) => (await f('GET', '/admin/dashboard')).data.imwebLost; assert.deepEqual([await lost(tc), await lost(s.adm)], [false, false]); s.db.settings[s.db.settings.length - 1].value = { error: '끊김' }; assert.deepEqual([await lost(tc), await lost(s.adm), await im(tc)], [true, true, false], T('강사도 끊기면 imwebLost true')); s.db.settings.pop();
     await s.adm('PATCH', '/admin/config', { instructorScope: true });
     // 조교: 관리 화면 없음. 모든 강의 열람은 스위치를 켠 뒤에만
     await staff({ role: 'ta', courses: [] }); assert.equal((await tc('GET', '/admin/me')).status, 401); assert.equal((await tc('GET', '/student/lessons/' + L(1))).status, 403); await s.adm('PATCH', '/admin/config', { rules: { assistantAll: true } }); assert.equal((await tc('GET', '/student/lessons/' + L(1))).status, 200); assert.equal((await tc('POST', '/student/comments/' + q1.id + '/answer', { answer: 'x' })).status, 403, T('조교는 답변 못 함'));

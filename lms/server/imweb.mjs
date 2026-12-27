@@ -166,12 +166,13 @@ export function shape(o, field) {
   if (!o || !o.orderNo) return null;
   const pays = o.payments || [], secs = o.sections || [], alive = secs.filter((s) => !DEAD.test(s.orderSectionStatus)), nos = prodNos(alive);
   const refunded = pays.length > 0 && pays.every((p) => /^(REFUND_COMPLETE|CANCELLED_BEFORE_DEPOSIT)$/.test(p.paymentStatus));
+  const done = pays.filter((p) => /^(PAYMENT_COMPLETE|PARTIAL_REFUND_COMPLETE)$/.test(p.paymentStatus)), t = Date.parse((done.find((p) => p.paymentCompleteTime) || {}).paymentCompleteTime || o.wtime); // 결제한 때, 없으면 주문한 때(칸 이름은 공식 문서 기준, 실제 주문으로 확인 필요)
   return {
     orderNo: String(o.orderNo), memberCode: /^gu/.test(o.memberCode || '') ? '' : o.memberCode || '', // 아임웹은 비회원 주문에도 gu 로 시작하는 코드를 줘요(실제 주문으로 확인)
     name: o.ordererName || '', email: o.ordererEmail || '', phone: o.ordererCall || '',
     productNos: nos, canceledNos: prodNos(secs.filter((s) => DEAD.test(s.orderSectionStatus))).filter((n) => !nos.includes(n)), // 같은 상품을 2개 사서 1개만 취소했으면 수강은 그대로
     options: alive.flatMap((s) => (s.sectionItems || []).map((i) => ({ no: +((i.productInfo || {}).prodNo) || 0, key: optionKey(i, field), label: optionLabel(i) }))),
-    paid: !refunded && pays.some((p) => /^(PAYMENT_COMPLETE|PARTIAL_REFUND_COMPLETE)$/.test(p.paymentStatus)), canceled: refunded
+    paid: !refunded && done.length > 0, canceled: refunded, paidAt: t ? new Date(t).toISOString() : ''
   };
 }
 // 없는 주문이면 null, 아임웹이 답하지 못하면 오류
