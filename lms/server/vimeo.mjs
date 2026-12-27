@@ -24,8 +24,9 @@ async function call(env, method, path, body) {
 // Vimeo 상태 → 런런과 같은 네 가지 안내
 const STATE = { available: 'ready', uploading: 'uploading', transcode_starting: 'encoding', transcoding: 'encoding', uploading_error: 'failed', transcoding_error: 'failed', quota_exceeded: 'failed', total_cap_exceeded: 'failed' };
 
-const FIELDS = 'fields=uri,name,duration,status,created_time,pictures.base_link,privacy.embed';
-const shape = (v) => ({ id: v.uri.split('/').pop(), name: v.name, duration: v.duration || 0, state: STATE[v.status] || 'checking', thumb: (v.pictures && v.pictures.base_link) || '', at: v.created_time, locked: ((v.privacy || {}).embed || '') === 'whitelist' });
+const FIELDS = 'fields=uri,name,duration,status,created_time,pictures.base_link,privacy.embed,privacy.view';
+const shape = (v) => ({ id: v.uri.split('/').pop(), name: v.name, duration: v.duration || 0, state: STATE[v.status] || 'checking', thumb: (v.pictures && v.pictures.base_link) || '', at: v.created_time, locked: ((v.privacy || {}).embed || '') === 'whitelist',
+  hidden: (v.privacy || {}).view === 'nobody' || (v.privacy || {}).embed === 'private' }); // 수강생에게 안 보이는 영상. 유료 요금제가 끝나면 Vimeo 가 잠근 영상을 저절로 이렇게 바꿔요(다시 결제하면 돌아옴)
 
 // 100개가 넘으면 쪽을 이어 읽어요. shortcut: 2,000개(20쪽)까지
 export async function list(env) {

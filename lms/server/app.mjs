@@ -8,7 +8,7 @@ const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const now = () => new Date().toISOString();
 const uid = () => crypto.randomUUID();
-export const VERSION = 'lms-1227s12'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
+export const VERSION = 'lms-1227s13'; // /health 에 나와요. 서버 코드를 바꿔 올릴 때 같이 올려요(env.LMS_VERSION 이 있으면 그 값)
 const MEMBER_RE = /^m[0-9a-zA-Z]{8,40}$/; // 아임웹 회원 코드
 const isId = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 // 글자 하나씩 끝까지 비교(어디서 틀렸는지 시간으로 새지 않게)
@@ -106,7 +106,7 @@ export async function enrollByOrder(store, order, ctx) {
   const out = [];
   ctx = ctx || await orderCtx(store, order.memberCode ? { member_code: order.memberCode } : { order_no: order.orderNo });
   // 등록하지 못한 결제: 대시보드 알림과 강좌 편집에 보여요. why = 까닭(없음 기수를 모름 · ended 끝난 기수 · other 다른 기수 수강 중 · guest 비회원 주문 · stopped 관리자가 중지한 회원 · nopay 결제 내역이 비어 있음)
-  const hold = (no, course, why, cohort) => (ctx.unset = ctx.unset || []).push({ orderNo: order.orderNo, productNo: no, courseId: course.id, memberCode: order.memberCode, options: (order.options || []).filter((x) => x.no === no).map((x) => ({ key: x.key, label: x.label || '' })), ...(why ? { why, cohort: cohort || null } : {}) });
+  const hold = (no, course, why, cohort) => (ctx.unset = ctx.unset || []).push({ orderNo: order.orderNo, productNo: no, courseId: course.id, memberCode: order.memberCode, at: order.paidAt || '', options: (order.options || []).filter((x) => x.no === no).map((x) => ({ key: x.key, label: x.label || '' })), ...(why ? { why, cohort: cohort || null } : {}) });
   const has = (course) => ctx.rows.some((e) => e.order_no === order.orderNo && e.course_id === course.id);
   if (!order.memberCode) { // 비회원 주문: 관리자가 회원을 골라 이어 줄 때까지 보류 목록에 둬요(POST /admin/unset-orders). 주문 번호를 적어 손으로 등록했으면 끝난 일이에요
     const sold = [...new Set(order.productNos)].map((no) => [no, courseOf(ctx.courses, no)]).filter((x) => x[1]), left = sold.filter((x) => !has(x[1]));
@@ -692,7 +692,7 @@ async function admin(store, env, req, path, body, me) {
     return {
       completed: perCourse.reduce((n, c) => n + c.completed, 0),
       courses: courses.length, students: new Set(live.map((e) => e.member_code)).size,
-      alerts, setupChecked: !!cfg.setupChecked, imwebLost: !me && im.lost, imwebConnected: im.connected && !im.lost, ...(me ? {} : syncState(chk, im, courses0)),
+      alerts, setupChecked: !!cfg.setupChecked, imwebLost: im.lost, imwebConnected: im.connected && !im.lost, ...(me ? {} : syncState(chk, im, courses0)),
       monthNew: enrolls.filter((e) => e.status !== 'extended' && kst(e.created_at).slice(0, 7) === today.slice(0, 7)).length,
       todayActive: new Set(prog.filter((p) => kst(p.updated_at).slice(0, 10) === today).map((p) => p.member_code)).size,
       unanswered: cs.filter((c) => c.kind === 'qa' && !c.answer && !c.hidden).length,
@@ -743,7 +743,7 @@ async function admin(store, env, req, path, body, me) {
         const guest = x.why === 'guest' && ask-- > 0 ? await imweb.getOrder(env, store, x.orderNo).catch(() => { ask = 0; return null; }) : null;
         if (x.memberCode && !names.has(x.memberCode) && live && names.size < ms.length + 20) names.set(x.memberCode, await imweb.getMember(env, store, x.memberCode).catch(() => null) || {}); // 아직 안 들어온 회원은 20명까지만 물어봐요
         const c = courses.find((y) => y.id === x.courseId), who = guest || names.get(x.memberCode) || {};
-        res.push({ orderNo: x.orderNo, courseId: c.id, course: c.title, cohorts: (c.opts || {}).cohorts || [], memberCode: x.memberCode, name: who.name || '', email: who.email || '', phone: who.phone || '', options: x.options || [], why: x.why || '', cohort: x.cohort || '', current: x.why === 'other' ? (enrolls.find((e) => e.course_id === c.id && e.member_code === x.memberCode && (reserved(e) || e.status === 'pending')) || {}).cohort || '' : '' });
+        res.push({ orderNo: x.orderNo, courseId: c.id, course: c.title, cohorts: (c.opts || {}).cohorts || [], memberCode: x.memberCode, name: who.name || '', email: who.email || '', phone: who.phone || '', at: x.at || '', options: x.options || [], why: x.why || '', cohort: x.cohort || '', current: x.why === 'other' ? (enrolls.find((e) => e.course_id === c.id && e.member_code === x.memberCode && (reserved(e) || e.status === 'pending')) || {}).cohort || '' : '' });
       }
       return res;
     }
@@ -796,7 +796,7 @@ async function admin(store, env, req, path, body, me) {
         await log(store, 'video', { id: v.id, name, size, ...(me ? { by: me.name, code: me.code } : {}) });
         return v;
       }
-      if (path === '/admin/videos/account' && m === 'GET') { const [a, vids, used] = await Promise.all([vimeo.account(env), vimeo.list(env), usedIds()]); return { connected: true, ...a, open: vids.filter((x) => used.has(x.id) && !x.locked).map((x) => ({ id: x.id, name: x.name })), domains: vimeo.domains(env) }; }
+      if (path === '/admin/videos/account' && m === 'GET') { const [a, vids, used] = await Promise.all([vimeo.account(env), vimeo.list(env), usedIds()]); return { connected: true, ...a, open: vids.filter((x) => used.has(x.id) && !x.locked && !x.hidden).map((x) => ({ id: x.id, name: x.name })), hidden: vids.filter((x) => used.has(x.id) && x.hidden).map((x) => ({ id: x.id, name: x.name })), domains: vimeo.domains(env) }; }
       if (path === '/admin/videos/domains' && m === 'POST') {
         if (!vimeo.domains(env).length) bad(400, '허용 도메인이 비어 있습니다. 사이트 주소를 먼저 넣어주세요');
         const r = await lockVideos(env, store, await usedIds()); await log(store, 'video.domains', { locked: r.locked, blocked: r.blocked, failed: r.failed });
@@ -1514,7 +1514,7 @@ export async function handle(req, env, store) {
     if (path === '/cron/sync' && req.method === 'POST') {
       if (!env.CRON_SECRET || !same(bearer, env.CRON_SECRET)) bad(401, '권한이 없어요');
       // 전체 점검은 시작한 때를 먼저 적고 해요 — 5분 안에 시작한 것이 있으면(아직 도는 중이거나 실패했어도) 겹쳐 돌지 않고 빠른 점검만 해요
-      const res = { expired: 0, orders: [] }, quick = !(await recheck(store, (v) => (body.quick === true && Date.now() - Date.parse(v.startedAt || v.completedAt || 0) < 285000 ? null : { ...v, startedAt: now() })));
+      const t0 = Date.now(), res = { expired: 0, orders: [] }, quick = !(await recheck(store, (v) => (body.quick === true && Date.now() - Date.parse(v.startedAt || v.completedAt || 0) < 285000 ? null : { ...v, startedAt: now() })));
       if (!quick) for (const e of await store.list('enrollments', { status: 'active' })) {
         if (!reserved(e)) { await store.update('enrollments', { id: e.id }, { status: 'expired' }); res.expired++; }
       }
@@ -1525,6 +1525,8 @@ export async function handle(req, env, store) {
       if (!quick && res.error) { await recheck(store, (v) => ({ ...v, error: res.error })); const r = await run(true); res.orders = res.orders.concat(r.orders || []); }
       // 유료 Vimeo 면 강의에 쓰는 영상을 저절로 우리 사이트 전용으로 잠가요(결제한 뒤 5분 안에. 무료면 그대로 둬요)
       if (!quick && vimeo.configured(env)) try { if (!(await vimeo.account(env)).free) res.locked = (await lockVideos(env, store, new Set((await store.list('lessons')).map((l) => l.vimeo_id).filter(Boolean)), true)).locked; } catch (e) { console.error('영상 잠금 실패', e); }
+      // 처리 중에 붙인 영상: 처리가 끝나면 길이·썸네일을 채워요(한 번에 10개까지)
+      if (!quick && vimeo.configured(env)) try { for (const l of (await store.list('lessons')).filter((x) => x.vimeo_id && !x.duration && !x.deleted_at).slice(0, 10)) { if (Date.now() - t0 > 60000) break; const v = await fillVideo(env, { vimeo_id: l.vimeo_id }, l); if (v.duration) { await store.update('lessons', { id: l.id }, v); await settle(store, { ...l, ...v }); } } } catch (e) { console.error('영상 길이 채우기 실패', e); }
       return out(res);
     }
 
