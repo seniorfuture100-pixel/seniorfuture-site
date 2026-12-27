@@ -306,6 +306,62 @@ const logins = (pg) => { const n = { v: 0 }; pg.on('request', (r) => { if (r.url
   assert.deepEqual(errs, []);
   await ctx.close();
 }
+const adm = async (m, p, body) => { const r = await fetch(B + '/api/admin/' + p, { method: m, headers: { 'content-type': 'application/json', authorization: 'Bearer dev-admin' }, body: body && JSON.stringify(body) }); const d = await r.json(); assert.equal(r.status, 200, p + ' ' + JSON.stringify(d)); return d; };
+{ // 13) 공지: 없으면 안 그리고, 고정 먼저 3개까지 → 전체 N개 → 제목을 누르면 본문(글은 그대로, 태그는 안 먹음). 레슨을 바꿔도 그대로
+  const { ctx, pg, errs } = await fresh();
+  const asked = []; pg.on('request', (r) => { if (/\/notices$/.test(r.url())) asked.push(r.url()); });
+  await pg.goto(B + '/#/courses/' + C1); await pg.waitForSelector('.lms-lessons'); await pg.waitForTimeout(300);
+  assert.equal(await pg.locator('.lms-notices').isVisible(), false, '공지가 없으면 자리도 없음');
+  for (const n of [1, 2, 3, 4]) await adm('POST', 'notices', { course_id: C1, cohort: '', title: n === 2 ? '아주 긴 공지 제목이 좁은 화면에서도 옆으로 넘치지 않고 말줄임으로 보이는지 보는 시험 제목이에요' : '공지 ' + n, body: '첫 줄 <b>굵게</b>\n둘째 줄', pinned: n === 1 });
+  await pg.reload(); await pg.waitForSelector('.lms-notices__t');
+  const T = '.lms-notices__t';
+  assert.equal(await pg.locator(T).count(), 3); assert.match(await pg.locator(T).first().innerText(), /공지\s*공지 1\s*\d{4}\.\d\d\.\d\d/); assert.equal(await pg.locator('.lms-notices__pin').count(), 1);
+  assert.ok(await pg.evaluate(() => document.querySelector('.lms-notices').getBoundingClientRect().bottom <= document.querySelector('.lms-video').getBoundingClientRect().top), '영상보다 위');
+  assert.equal(await pg.innerText('.lms-notices__m'), '전체 4개'); await pg.click('.lms-notices__m'); assert.equal(await pg.locator(T).count(), 4); assert.equal(await pg.innerText('.lms-notices__m'), '접기');
+  await pg.locator(T).first().focus(); await pg.keyboard.press('Enter');
+  assert.match(await pg.innerText('.lms-notices__b'), / · 강좌 전체\s+첫 줄 <b>굵게<\/b>\n둘째 줄/); assert.equal(await pg.evaluate(() => document.activeElement.getAttribute('aria-expanded')), 'true', '초점은 누른 제목에');
+  await pg.locator('.lms-lesson:not(.is-current)').first().click(); await pg.waitForTimeout(200); assert.equal(await pg.locator('.lms-notices__b').count(), 1, '레슨을 바꿔도 펼친 채로'); assert.equal(asked.length, 2, '레슨을 바꿀 때 다시 부르지 않음');
+  await pg.locator(T).first().click(); assert.equal(await pg.locator('.lms-notices__b').count(), 0);
+  await pg.goto(B + '/#/courses/' + C2); await pg.waitForSelector('.lms-locked'); assert.equal(asked.length, 2, '수강 전 강좌는 부르지 않음'); assert.equal(await pg.locator('.lms-notices').isVisible(), false);
+  assert.deepEqual(errs, []);
+  await ctx.close();
+}
+{ // 14) 웨비나 신청 카드(로그인 없는 화면): 준비 중 → 신청 → 마감. 8개 폭 넘침 0
+  const w = await adm('POST', 'webinars', { title: '시니어 시장 무료 웨비나', instructor: '김강사', starts_at: '2099-01-25T19:30' }), W = 'webinars/' + w.id;
+  const { ctx, pg, errs } = await fresh();
+  const PAGE = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>label{width:100%;margin-bottom:30px}button{border:9px solid red}</style></head><body><h1>웨비나 안내</h1><div class="learnrun-webinar" data-webinar="' + w.id + '" data-join-url="/join"></div><script>window.SF_LMS={api:"/api"}</script><script src="/web/sf-lms.js"></script></body></html>';
+  await ctx.route(B + '/webinar', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: PAGE }));
+  const C = pg.locator('.learnrun-webinar'), says = (t) => C.locator('text=' + t).waitFor(), posts = []; pg.on('request', (r) => { if (r.url().endsWith('/apply')) posts.push({ b: JSON.parse(r.postData()), a: r.headers().authorization }); });
+  await pg.goto(B + '/webinar'); await says('신청 준비 중입니다. 잠시 뒤 다시 확인해 주세요.'); assert.match(await C.locator('.card').innerText(), /시니어 시장 무료 웨비나\s+1월 25일\(일\) 19:30 · 강사 김강사 · 온라인 라이브/); assert.equal(await C.locator('form').count(), 0);
+  const items = (v) => (['age14', 'privacy', 'marketing', 'ad']).map((k, i) => ({ key: k, label: ['만 14세 이상입니다', '개인정보 수집·이용', '마케팅 활용', '광고성 정보 수신'][i], summary: k === 'privacy' ? '이름·휴대전화 번호' : '', detail: '시험 전문 ' + v + '\n둘째 줄 <i>' }));
+  await adm('PATCH', 'webinars/consent', { items: items(1) });
+  await pg.reload(); const name = C.locator('[name=name]'), phone = C.locator('[name=phone]'), go = C.locator('[type=submit]'), err = C.locator('.err'), box = (k) => C.locator('#w-' + k);
+  await go.waitFor(); assert.equal(await C.locator('input:checked').count(), 0, '동의는 미리 체크해 두지 않음');
+  assert.deepEqual(await C.locator('.txt label').allInnerTexts(), ['[필수] 만 14세 이상입니다', '[필수] 개인정보 수집·이용', '[선택] 마케팅 활용', '[선택] 광고성 정보 수신']);
+  await go.click(); assert.equal(await err.innerText(), '이름을 두 글자 이상 입력해 주세요.'); await name.fill('홍시험');
+  await go.click(); assert.equal(await err.innerText(), '휴대전화 번호를 확인해 주세요.'); await phone.pressSequentially('01000000001'); assert.equal(await phone.inputValue(), '010-0000-0001');
+  await go.click(); assert.equal(await err.innerText(), '필수 항목 「만 14세 이상입니다」에 동의해 주세요.'); await C.locator('label[for=w-age14]').click(); await go.click(); assert.match(await err.innerText(), /「개인정보 수집·이용」/); assert.equal(posts.length, 0);
+  const more = C.locator('.more').nth(1); await more.click(); assert.equal(await more.innerText(), '접기'); assert.match(await C.locator('#w-privacy-d').innerText(), /시험 전문 1\n둘째 줄 <i>/); await more.click(); assert.equal(await C.locator('#w-privacy-d').isVisible(), false);
+  await pg.screenshot({ path: path.join(out, 'n3-card-form.png') });
+  await box('privacy').check(); await adm('PATCH', 'webinars/consent', { items: items(2) }); // 적는 사이 동의문이 바뀌면 다시 그리고, 적은 이름·번호는 남김
+  await go.click(); await says('동의 내용이 바뀌었습니다. 다시 확인해 주세요.'); assert.deepEqual([await name.inputValue(), await phone.inputValue(), await C.locator('input:checked').count()], ['홍시험', '010-0000-0001', 0]);
+  await box('age14').check(); await box('privacy').check(); await phone.press('Enter'); await says('무료강의 신청이 완료되었습니다');
+  assert.match(await C.locator('.card').innerText(), /강의 일시 1월 25일\(일\) 19:30[\s\S]*1분이면 됩니다 · 회원 되기/); assert.doesNotMatch(await C.locator('.card').innerText(), /알림톡|문자|카카오|채팅방/); assert.equal(await C.locator('a.btn').getAttribute('href'), B + '/join');
+  assert.deepEqual([posts.length, posts[1].a, posts[1].b.agree], [2, undefined, { age14: true, privacy: true, marketing: false, ad: false }]);
+  await pg.screenshot({ path: path.join(out, 'n3-card-done.png') });
+  const l = (await adm('GET', W + '/applicants')).list; assert.deepEqual(l.map((x) => [x.name, x.phone, x.agree.marketing]), [['홍시험', '01000000001', false]]);
+  await pg.reload(); await go.waitFor(); await pg.route('**/apply', (r) => r.abort()); await name.fill('홍시험'); await phone.fill('01000000001'); await box('age14').check(); await box('privacy').check(); await go.click(); await says('신청하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); assert.equal(await go.isEnabled(), true); await pg.unroute('**/apply');
+  await C.locator('.more').nth(1).click(); // 전문을 펼친 채로 폭마다 넘침 확인
+  for (const v of [360, 390, 768, 820, 1024, 1280, 1440, 1920]) {
+    await pg.setViewportSize({ width: v, height: 900 });
+    assert.ok(await pg.evaluate(() => { const e = document.querySelector('.learnrun-webinar'), c = e.shadowRoot.querySelector('.card'); return document.documentElement.scrollWidth <= document.documentElement.clientWidth && c.scrollWidth <= c.clientWidth && getComputedStyle(c.querySelector('.more')).borderTopWidth === '0px'; }), v + ' 카드 넘침·사이트 꾸밈 섞임');
+    if (v === 390 || v === 1440) await pg.screenshot({ path: path.join(out, 'n3-card-' + v + '.png') });
+  }
+  await adm('PATCH', W, { open: false }); await pg.reload(); await says('신청이 마감되었습니다.'); assert.equal(await C.locator('form').count(), 0);
+  await pg.evaluate(() => { const e = document.createElement('div'); e.className = 'learnrun-webinar'; e.setAttribute('data-webinar', '99999999-9999-4999-8999-999999999999'); document.body.appendChild(e); }); await pg.locator('.learnrun-webinar >> text=웨비나 정보를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.').waitFor(); // 늦게 생긴 자리·없는 웨비나
+  assert.deepEqual(errs, []);
+  await ctx.close();
+}
 { // 12) 8개 폭: 옆으로 넘침 0. 누르는 곳은 휴대폰·태블릿(1023 이하) 44px, PC 는 런런 실측 크기(32~40)를 따르되 24px 이상. 390·1440 은 캡처
   const pages = [['my', '#/my', '.lms-mycard'], ['courses', '#/courses', '.lms-card'], ['course', '#/courses/' + C1, '.lms-learn'], ['learn', '#/learn/' + C1 + '/' + L(2), '.lms-video'], ['qna', '#/qna', '.lms-h1'], ['tasks', '#/assignments', '.lms-taskcard'], ['task', '#/assignments/' + TASK, '.lms-taskform'], ['quiz', '#/quiz/' + C1, '.lms-h1, .lms-empty'], ['certs', '#/certificates', '.lms-h1'], ['locked', '#/learn/' + C2 + '/' + L(4), '.lms-locked']];
   const rows = [];
@@ -313,7 +369,7 @@ const logins = (pg) => { const n = { v: 0 }; pg.on('request', (r) => { if (r.url
     const { ctx, pg } = await fresh(w, w < 768 ? 800 : 900);
     let over = 0, small = [];
     for (const [name, hash, wait] of pages) {
-      await pg.goto(B + '/' + hash); await pg.waitForSelector(wait); await pg.waitForTimeout(250);
+      await pg.goto(B + '/' + hash); await pg.waitForSelector(wait); if (name === 'course' || (name === 'learn' && w < 1024)) { await pg.waitForSelector('.lms-notices__t'); if (!(await pg.isVisible('.lms-notices__b'))) await pg.locator('.lms-notices__t').first().click(); assert.ok(await pg.isVisible('.lms-notices__b'), w + ' 공지'); } await pg.waitForTimeout(250);
       const r = await pg.evaluate((min) => {
         const bad = [];
         document.querySelectorAll('#sf-lms-app a, #sf-lms-app button, #sf-lms-app select, #sf-lms-app summary').forEach((e) => { const q = e.getBoundingClientRect(); if (q.width && q.height && (q.height < min || q.width < min) && !e.closest('.lms-card,.lms-lessons,.lms-mycard h2')) bad.push((e.className || e.tagName) + ' ' + Math.round(q.width) + 'x' + Math.round(q.height)); });

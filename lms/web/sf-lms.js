@@ -1,5 +1,6 @@
 /* 시니어퓨처 자체 강의실 화면 (/learn-run 에서만 불러와요). 옛 브라우저용 ES5 문법.
    설정: window.SF_LMS = { api: '서버 주소' }  · 화면 구성은 docs/자체LMS/01-런런-분석.md 의 화면 목록과 1:1.
+   웨비나 신청 카드: <div class="learnrun-webinar" data-webinar="웨비나 ID"> 가 있는 화면이면 어디서나 그 자리에 신청 폼을 그려요(로그인 없음).
    상품 화면(/shop_view)에서는 SF_LMS.product = 상품 번호 로 불러와, 수강 중인 회원에게 구매 대신 [수강하기]만 보여 줘요.
    화면 주소: #/my 내 학습 · #/courses 강좌목록 · #/courses/ID[/레슨ID] · #/learn/강좌ID/레슨ID · #/qna · #/assignments[/ID] · #/quiz/강좌ID · #/certificates · #/teach */
 (function () {
@@ -456,7 +457,7 @@
     var tab = function (k, t) { return '<button type="button" data-act="panel" data-panel="' + k + '" aria-pressed="false">' + t + '</button>'; };
     var fold = function (k, t, body) { return '<section class="lms-fold" data-box="' + k + '" aria-label="' + t + '"><h2 class="lms-fold__h"><button type="button" data-act="fold" data-panel="' + k + '" aria-expanded="false"><span>' + t + (k === 'task' ? '' : ' (<b data-n="' + k + '">0</b>)') + '</span>' + ico('down') + '</button></h2><div class="lms-fold__c">' + body + '</div></section>'; };
     return '<div class="lms-learn__head"><div><' + H + ' class="lms-lesson-title">' + esc(l.title || c.title) + '</' + H + '>' + (l.done ? '<span class="lms-doneflag">✓ 완료</span>' : '') + (cur.learn && l.duration ? '<p class="lms-total">총 ' + mins(l.duration) + '</p>' : '') + '</div>' +
-      '<button type="button" class="lms-iconbtn lms-sheet-open" data-act="sheet" aria-label="커리큘럼 열기" aria-expanded="false">' + ico('list') + '</button></div>' +
+      '<button type="button" class="lms-iconbtn lms-sheet-open" data-act="sheet" aria-label="커리큘럼 열기" aria-expanded="false">' + ico('list') + '</button></div><section class="lms-notices" aria-label="공지" hidden></section>' +
       '<div class="lms-video"><div class="lms-video__frame"></div></div>' + (cur.learn ? '' : '<div class="lms-seen"><i style="width:' + seenPct(l) + '%"></i></div>') +
       (inapp ? '<p class="lms-tip">영상이 나오지 않으면 오른쪽 위 메뉴에서 <b>다른 브라우저(크롬·사파리)로 열기</b>를 눌러 주세요.</p>' : '') +
       (cur.learn && (prev || next) ? '<div class="lms-pager">' + to(prev, '‹ 이전 강의') + to(next, '다음 강의 ›') + '</div>' : '') +
@@ -465,6 +466,24 @@
       (cur.id ? '<div class="lms-box lms-tabcard"><div class="lms-tabs" role="group" aria-label="과제·댓글·Q&amp;A">' + tab('task', '과제') + tab('comment', '댓글(<b data-n="comment">0</b>)') + tab('qa', 'Q&amp;A') + '</div>' +
         fold('task', '과제', '') + fold('comment', '댓글', (write ? composer('comment') : nowrite('댓글을 쓸')) + '<ul class="lms-posts"></ul>') + fold('qa', 'Q&amp;A', (write ? composer('qa') : nowrite('질문할')) + '<ul class="lms-posts"></ul>') + '</div>' : '') +
       '<div class="lms-only-np">' + under() + '</div>';
+  }
+  // 공지: 수강 중인 강좌의 맨 위에 3개까지(더 있으면 '전체 N개'), 제목을 누르면 본문이 펼쳐져요. 휴대폰·태블릿은 레슨 화면이 강좌 화면을 대신하므로 거기에도 보여요
+  function loadNotices() {
+    var c = cur.c;
+    if (!c.enrolled || (cur.learn && !narrow())) return;
+    if (cur.notices) return drawNotices();
+    get('/student/courses/' + c.id + '/notices', function (st, l) { if (st === 200) { cur.notices = l; drawNotices(); } }); // 못 읽으면 조용히 비워 둬요(강의는 볼 수 있게)
+  }
+  function drawNotices(back) { // back: 다시 그린 뒤 초점을 돌려놓을 단추
+    var l = cur.notices, box = $('.lms-notices', view), h = '', i, x, on, n = cur.noticeAll ? l.length : Math.min(3, l.length);
+    for (i = 0; i < n; i++) {
+      x = l[i]; on = cur.notice === x.id;
+      h += '<li><button type="button" class="lms-notices__t" data-act="notice" data-id="' + esc(x.id) + '" aria-expanded="' + on + '">' + (x.pinned ? '<span class="lms-notices__pin">공지</span>' : '') + '<span class="t">' + esc(x.title) + '</span><span class="sub">' + day(x.at) + '</span></button>' +
+        (on ? '<div class="lms-notices__b"><p class="sub">' + esc(x.author) + ' · ' + esc(x.cohort || '강좌 전체') + '</p><p class="text">' + esc(x.body) + '</p></div>' : '') + '</li>';
+    }
+    box.hidden = !l.length;
+    box.innerHTML = '<div class="lms-notices__h"><h2>공지</h2>' + (l.length > 3 ? '<button type="button" class="lms-notices__m" data-act="noticeall" aria-expanded="' + !!cur.noticeAll + '">' + (cur.noticeAll ? '접기' : '전체 ' + l.length + '개') + '</button>' : '') + '</div><ul>' + h + '</ul>';
+    if (back) $(back, box).focus();
   }
   function nowrite(what) { return '<p class="lms-nowrite">' + ico('lock') + '수강 등록 후 ' + what + ' 수 있습니다</p>'; }
   function composer(kind, parent) { // 글 쓰는 칸(댓글·질문·답글). 사진은 3장까지
@@ -510,6 +529,7 @@
     var id = cur.id, c = cur.c, v = $('.lms-video'), lock = function (l) { v.className = 'lms-video lms-locked' + (l.seq ? ' is-seq' : ''); v.innerHTML = lockBox(l); if ($('[data-act=buy]', v)) ($('.lms-seen') || v).insertAdjacentHTML('afterend', SYNC); };
     posts = {};
     paintTabs();
+    loadNotices();
     if (!id) { if (!c.enrolled) lock(c); else v.innerHTML = videoMsg('영상이 없습니다'); return; }
     loadComments();
     loadTasks();
@@ -1130,7 +1150,86 @@
     loading();
     api('GET', '/student/product/' + (+m[2] || 0), null, function (st, d) { go(st === 200 && d.courseId ? '#/courses/' + d.courseId : '#/courses'); route(); });
   }
+  // ── 웨비나 신청 카드 ── 아무 화면에나 놓는 카드라 사이트 꾸밈과 섞이지 않게 그림자 DOM 안에 그려요(배치·크기·문구는 런런 카드 그대로, 색만 우리 것)
+  // shortcut: 그림자 DOM 이 없는 옛 브라우저(크롬 52·사파리 9 이하)에서는 카드가 나오지 않아요 — 그런 손님이 있으면 sf-lms.css 로 옮겨요
+  var WEB_CSS = ':host{all:initial;display:block;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#17171c;line-height:1.5}*{box-sizing:border-box}[hidden]{display:none!important}' +
+    '.card,form{display:flex;flex-direction:column;gap:14px}.card{max-width:480px;margin:0 auto;padding:24px 20px;border:1px solid #e3e5ea;border-radius:16px;background:#fff;word-break:keep-all;overflow-wrap:anywhere}' +
+    'h3{margin:0;font-size:20px;line-height:1.35;font-weight:700}h3:focus{outline:none}.meta{margin:0;font-size:14px;color:#5c5f6b}label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}' +
+    '.f input{width:100%;height:46px;padding:0 14px;border:1px solid #d5d8df;border-radius:10px;font:inherit;font-size:16px;font-weight:400;color:inherit;background:#fff}input:focus{outline:2px solid #e14d00;outline-offset:1px}button:focus-visible,a:focus-visible{outline:2px solid #e14d00;outline-offset:2px}' +
+    '.agree{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:10px;background:#f5f6f8}.row{display:flex;align-items:flex-start;gap:8px;font-size:14px}.row input{width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:#ff6f0f}.txt{flex:1;min-width:0}.txt label{display:block}.sum{display:block;font-size:12px;color:#5c5f6b}' +
+    '.more{position:relative;border:0;background:none;padding:0;font:inherit;font-size:13px;color:#c94400;text-decoration:underline;cursor:pointer;flex:none}.more:before{content:"";position:absolute;inset:-12px}' + // 누르는 자리는 44
+    '.detail{margin:6px 0 0 26px;max-height:240px;overflow-y:auto;padding:10px 12px;border-radius:8px;background:#fff;font-size:12px;line-height:1.6;color:#3d404a;white-space:pre-wrap}' +
+    '.btn{display:flex;align-items:center;justify-content:center;min-height:50px;padding:0 16px;border:0;border-radius:12px;background:#ff6f0f;color:#fff;font:inherit;font-size:16px;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}.btn:disabled{opacity:.5;cursor:not-allowed}.btn.sub{min-height:44px;border:1px solid #c94400;background:#fff;color:#c94400;font-size:15px}' +
+    '.err{margin:0;font-size:13px;color:#c43a3a}.done{text-align:center}.big{font-size:40px;line-height:1}.line{display:flex;flex-direction:column;gap:10px;padding-top:14px;border-top:1px solid #e3e5ea;font-size:14px;color:#3d404a}.closed{margin:0;text-align:center;color:#5c5f6b}';
+  function webinarCard(el) {
+    var id = el.getAttribute('data-webinar'), root, card, w, need = /^\[(필수|선택)\]\s*/;
+    if (el.shadowRoot || !el.attachShadow || !/^[\w-]{36}$/.test(id)) return;
+    root = el.attachShadow({ mode: 'open' });
+    root.innerHTML = '<style>' + WEB_CSS + '</style><div class="card"><p class="meta">웨비나 정보를 불러오는 중…</p></div>';
+    card = $('.card', root);
+    var when = function () { var d = kst(w.startsAt); return (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일(' + '일월화수목금토'.charAt(d.getUTCDay()) + ') ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()); };
+    var agreeRow = function (x) {
+      return '<div><div class="row"><input type="checkbox" id="w-' + esc(x.key) + '"><span class="txt"><label for="w-' + esc(x.key) + '">' + (x.required ? '[필수] ' : '[선택] ') + esc(x.label.replace(need, '')) + '</label>' + (x.summary ? '<span class="sum">' + esc(x.summary) + '</span>' : '') + '</span>' +
+        '<button type="button" class="more" aria-expanded="false" aria-describedby="w-' + esc(x.key) + '-d">보기</button></div><div class="detail" id="w-' + esc(x.key) + '-d" tabindex="0" hidden>' + esc(x.detail) + '</div></div>';
+    };
+    var done = function () {
+      var a = document.createElement('a'), join = el.getAttribute('data-join-url'); a.href = join || '';
+      card.className = 'card done';
+      card.innerHTML = '<div class="big" aria-hidden="true">✓</div><h3 tabindex="-1">무료강의 신청이 완료되었습니다</h3><p class="meta">강의 일시 ' + when() + '</p>' +
+        (join && /^https?:$/.test(a.protocol) && !memberCode() ? '<div class="line">다시보기와 강의자료는 회원 페이지에서 받으실 수 있습니다.<a class="btn sub" href="' + esc(a.href) + '">1분이면 됩니다 · 회원 되기</a></div>' : '');
+      $('h3', card).focus();
+    };
+    var load = function (was) { // was: 신청하는 사이 동의문·마감이 바뀌어(409) 다시 그릴 때, 적어 둔 이름·번호
+      xhr('GET', '/public/webinars/' + id, null, null, function (st, d) {
+        if (st !== 200) { card.innerHTML = '<p class="closed">웨비나 정보를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.</p>'; return; }
+        w = d;
+        card.innerHTML = '<h3>' + esc(w.title) + '</h3><p class="meta">' + when() + ' · 강사 ' + esc(w.instructor) + ' · ' + esc(w.place || '온라인 라이브') + '</p>' +
+          (!w.ready || !w.consent ? '<p class="closed" role="status">신청 준비 중입니다. 잠시 뒤 다시 확인해 주세요.</p>' : !w.isOpen ? '<p class="closed" role="status">신청이 마감되었습니다.</p>' :
+            '<form novalidate><label class="f">이름 *<input type="text" name="name" autocomplete="name" maxlength="50" placeholder="이름" aria-required="true"></label><label class="f">휴대전화 번호 *<input type="tel" name="phone" autocomplete="tel" inputmode="numeric" maxlength="13" placeholder="010-0000-0000" aria-required="true"></label>' +
+            '<div class="agree">' + w.consent.items.map(agreeRow).join('') + '</div><p class="err" role="alert"></p><button type="submit" class="btn">신청하기</button></form>');
+        if ($('form', card)) form($('form', card), was);
+      });
+    };
+    var form = function (f, was) {
+      var name = $('[name=name]', f), phone = $('[name=phone]', f), err = $('.err', f), go = $('.btn', f), items = w.consent.items;
+      var stop = function (t, at) { err.textContent = t; if (at) at.focus(); };
+      if (was) { name.value = was.name; phone.value = was.phone; stop('동의 내용이 바뀌었습니다. 다시 확인해 주세요.'); }
+      phone.oninput = function () { var n = phone.value.replace(/\D/g, '').slice(0, 11), k = n.length > 7 ? n.length - 4 : 7; phone.value = n.slice(0, 3) + (n.length > 3 ? '-' + n.slice(3, k) : '') + (n.length > 7 ? '-' + n.slice(k) : ''); };
+      f.onclick = function (e) {
+        var b = e.target, box;
+        if (b.className !== 'more') return;
+        box = b.parentNode.nextSibling; box.hidden = !box.hidden;
+        b.setAttribute('aria-expanded', !box.hidden); b.textContent = box.hidden ? '보기' : '접기';
+      };
+      f.onsubmit = function (e) {
+        var agree = {}, i, box, body;
+        e.preventDefault(); err.textContent = '';
+        if (go.disabled) return;
+        if (name.value.trim().length < 2) return stop('이름을 두 글자 이상 입력해 주세요.', name);
+        if (!/^01[016789]\d{7,8}$/.test(phone.value.replace(/\D/g, ''))) return stop('휴대전화 번호를 확인해 주세요.', phone);
+        for (i = 0; i < items.length; i++) {
+          box = root.getElementById('w-' + items[i].key); agree[items[i].key] = box.checked;
+          if (items[i].required && !box.checked) return stop('필수 항목 「' + items[i].label.replace(need, '') + '」에 동의해 주세요.', box);
+        }
+        body = { name: name.value.trim(), phone: phone.value, agree: agree, consentVersion: w.consent.version };
+        go.disabled = true; go.textContent = '신청하는 중…';
+        xhr('POST', '/public/webinars/' + id + '/apply', body, null, function (st, d) {
+          if (st === 200 && d.ok) return done();
+          if (st === 409) return load(body);
+          stop(d.error || '신청하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+          go.disabled = false; go.textContent = '신청하기';
+        });
+      };
+    };
+    load();
+  }
+  function webinars() {
+    var put = function () { var l = document.querySelectorAll('.learnrun-webinar[data-webinar]'); for (var i = 0; i < l.length; i++) webinarCard(l[i]); };
+    put();
+    if (window.MutationObserver) new MutationObserver(put).observe(document.documentElement, { childList: true, subtree: true }); // 늦게 생긴 자리에도 그려요
+  }
   function start() {
+    webinars();
     if (CFG.product) return productButton();
     app = document.getElementById('sf-lms-app');
     var old = document.getElementById('learnrun-app');
@@ -1204,6 +1303,8 @@
           });
         });
       }
+      else if (a === 'notice') { cur.notice = cur.notice === id ? '' : id; drawNotices('[data-id="' + id + '"]'); }
+      else if (a === 'noticeall') { cur.noticeAll = !cur.noticeAll; drawNotices('[data-act=noticeall]'); }
       else if (a === 'grade') gradeWin(t);
       else if (a === 'file') { // 낸 파일 열기. 창은 누른 순간에 먼저 열어야 막히지 않아요
         f = window.open('', '_blank');

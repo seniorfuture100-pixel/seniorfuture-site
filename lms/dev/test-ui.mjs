@@ -95,7 +95,7 @@ await pg.waitForSelector('.dsite');                                // 첫 화면
 await snap('0-dash');
 // 12/6 런런과 같게: 왼쪽 메뉴 묶음(대시보드는 '홈')
 assert.deepEqual((await pg.locator('#nav h2').allTextContents()).filter((t) => t !== '홈'), ['콘텐츠 관리', '회원', '소통', '설정']);
-assert.equal(await pg.locator('#nav [data-tab]').count(), 14);
+assert.equal(await pg.locator('#nav [data-tab]').count(), 17);
 // 노출 섹션 저장 → 손님 목록에 묶음 제목
 await view('expose', '#xsave'); await pg.click('#sadd'); await pg.fill('#ask0', '추천 강좌'); await pg.click('dialog [data-ok]'); await pg.locator('.sect [data-in="' + C1 + '"]').click(); await patched(() => pg.click('#xsave')); await snap('1-expose');
 const sp = await ctx.newPage(); await sp.goto(B + '/#/courses'); await sp.waitForSelector('.lms-sec');

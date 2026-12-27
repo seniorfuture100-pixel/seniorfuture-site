@@ -240,6 +240,17 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
 #sf-lms-app .lms-until{margin-bottom:12px}
 #sf-lms-app .lms-side .lms-finish{margin-bottom:12px;padding:12px 14px;border:0;border-radius:8px;background:#fff}
 
+/* 공지(강좌 맨 위) — 크기·간격은 런런 스타일 그대로 */
+#sf-lms-app .lms-notices{margin-bottom:16px;padding:12px 16px;border:1px solid #eaebee;border-radius:12px}
+#sf-lms-app .lms-notices__h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:15px}
+#sf-lms-app .lms-notices__m{min-height:24px;padding:0;border:0;background:none;color:var(--ot);font-size:13px}
+#sf-lms-app .lms-notices__t{display:flex;align-items:center;gap:8px;width:100%;padding:8px 0;border:0;border-top:1px solid #eaebee;background:none;font-size:14px;line-height:1.5;text-align:left}
+#sf-lms-app .lms-notices__t .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sf-lms-app .lms-notices .sub{font-size:12px;color:var(--t2)}
+#sf-lms-app .lms-notices__pin{flex:none;padding:1px 6px;border-radius:999px;background:var(--tint);color:var(--ot);font-size:11px;font-weight:700}
+#sf-lms-app .lms-notices__b{padding:4px 0 10px}
+#sf-lms-app .lms-notices__b .text{margin-top:4px;font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+
 /* 탭 카드: 넓은 화면은 탭, 휴대폰 레슨 화면은 접는 칸 */
 #sf-lms-app .lms-tabs{display:flex;padding:32px 32px 0;border-bottom:1px solid var(--line)}
 #sf-lms-app .lms-tabs button{min-width:92px;height:40px;padding:0 12px;border:0;border-radius:4px 4px 0 0;background:none;font-size:16px;font-weight:500;color:var(--t2)}
@@ -558,6 +569,9 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
   #sf-lms-app .lms-only-np .lms-until{margin-bottom:8px}
   #sf-lms-app .lms-learn:not(.is-detail){padding-top:0}
   #sf-lms-app .lms-learn__main{gap:12px}
+  #sf-lms-app .lms-notices{margin-bottom:0}
+  #sf-lms-app .lms-notices__t,#sf-lms-app .lms-notices__m{min-height:44px}
+  #sf-lms-app .lms-notices__h{margin-bottom:0}
   #sf-lms-app .lms-seen{margin-top:-12px}
   #sf-lms-app .lms-seen+*{margin-top:-5px}
   #sf-lms-app .lms-learn__head{position:static;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;width:auto;height:auto;padding:24px 0 4px;overflow:visible;clip:auto}
@@ -650,7 +664,7 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
 }
 /* 아임웹이 화면을 0.85배로 줄이는 폭(767~1024px): 누르는 곳이 44px 아래로 내려가지 않게(다른 규칙보다 뒤에 있어야 들어요) */
 @media (min-width:767px) and (max-width:1024px){
-  #sf-lms-app .lms-btn:not(.lms-tp__go),#sf-lms-app .lms-iconbtn,#sf-lms-app .lms-more>.lms-iconbtn,#sf-lms-app .lms-pick__b,#sf-lms-app .lms-pick__l li,#sf-lms-app .lms-tabs button,#sf-lms-app .lms-mytabs button,#sf-lms-app .lms-files a,#sf-lms-app .lms-finish a,#sf-lms-app .lms-link,#sf-lms-app .lms-wait a,#sf-lms-app .lms-guide a,#sf-lms-app .lms-menu button,#sf-lms-app .lms-opt,#sf-lms-app .lms-dash,#sf-lms-app .lms-frow,#sf-lms-app .lms-replyb,#sf-lms-app .lms-sec__h button,#sf-lms-app .lms-gnb__teach{min-height:52px}
+  #sf-lms-app .lms-btn:not(.lms-tp__go),#sf-lms-app .lms-iconbtn,#sf-lms-app .lms-more>.lms-iconbtn,#sf-lms-app .lms-pick__b,#sf-lms-app .lms-pick__l li,#sf-lms-app .lms-tabs button,#sf-lms-app .lms-mytabs button,#sf-lms-app .lms-files a,#sf-lms-app .lms-finish a,#sf-lms-app .lms-link,#sf-lms-app .lms-wait a,#sf-lms-app .lms-guide a,#sf-lms-app .lms-menu button,#sf-lms-app .lms-opt,#sf-lms-app .lms-dash,#sf-lms-app .lms-frow,#sf-lms-app .lms-replyb,#sf-lms-app .lms-sec__h button,#sf-lms-app .lms-notices__t,#sf-lms-app .lms-notices__m,#sf-lms-app .lms-gnb__teach{min-height:52px}
   #sf-lms-app .lms-iconbtn,#sf-lms-app .lms-more>.lms-iconbtn,#sf-lms-app .lms-photo__b{min-width:52px;min-height:52px}
   #sf-lms-app .lms-taskform input[type=text],#sf-lms-app .lms-grade input,#sf-lms-app .lms-auth input{height:52px}
   #sf-lms-app .lms-crumb a{width:52px;height:52px;margin:-18px}
