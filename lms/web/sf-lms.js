@@ -1,5 +1,5 @@
 /* 시니어퓨처 자체 강의실 화면 (/learn-run 에서만 불러와요). 옛 브라우저용 ES5 문법.
-   설정: window.SF_LMS = { api: '서버 주소' }  · 화면 구성은 docs/자체LMS/01-런런-분석.md 의 화면 목록과 1:1.
+   설정: window.SF_LMS = { api: '서버 주소' } (관리 화면을 다른 곳에 두면 admin: '주소' 도)  · 화면 구성은 docs/자체LMS/01-런런-분석.md 의 화면 목록과 1:1.
    웨비나 신청 카드: <div class="learnrun-webinar" data-webinar="웨비나 ID"> 가 있는 화면이면 어디서나 그 자리에 신청 폼을 그려요(로그인 없음).
    상품 화면(/shop_view)에서는 SF_LMS.product = 상품 번호 로 불러와, 수강 중인 회원에게 구매 대신 [수강하기]만 보여 줘요.
    화면 주소: #/my 내 학습 · #/courses 강좌목록 · #/courses/ID[/레슨ID] · #/learn/강좌ID/레슨ID · #/qna · #/assignments[/ID] · #/quiz/강좌ID · #/certificates · #/teach */
@@ -8,6 +8,7 @@
   if (!CFG.api || window.__sfLms) return;
   window.__sfLms = 1;
   var API = CFG.api.replace(/\/$/, ''), TOK = 'sf_lms_tok', BACK = 'sf_lms_back'; // BACK: 로그인하러 가기 전에 보려던 화면
+  var ADMIN = CFG.admin || (API.charAt(0) === '/' ? '/admin/' : 'https://seniorfuture100-pixel.github.io/seniorfuture-site/lms/admin/'); // 관리 화면(시험 서버는 같은 주소 아래)
   var app, view, player, saver, state = { watched: 0, last: -1, pos: 0, dur: 0, lesson: null };
   var seq = 0, first = true; // seq: 화면을 옮길 때마다 1씩 올라요 — 늦게 온 앞 화면 응답을 버리는 데 써요
 
@@ -271,12 +272,13 @@
 
   // ── 위 메뉴 (런런과 같은 순서) ──
   var MENU = [['courses', '강좌목록'], ['my', '내 학습'], ['qna', '내 Q&A'], ['assignments', '내 과제'], ['certificates', '내 수료증']];
-  var teach = false, navCur = ''; // 강사·조교·관리자로 등록된 회원에게만 오른쪽 끝에 '강사 화면' 버튼이 보여요
+  var teach = false, desk = false, navCur = ''; // desk: 강사가 관리 화면에 들어갈 수 있어요(서버 규칙 teacherAdmin) · 강사·조교·관리자로 등록된 회원에게만 오른쪽 끝에 '강사 화면' 버튼이 보여요
+  function deskUrl() { return ADMIN + '?api=' + encodeURIComponent(API) + '#t=' + token(); } // 토큰은 # 뒤에(서버 기록에 남지 않게)
   function nav(cur) {
     var h = '', g = $('.lms-gnb'), a;
     navCur = cur;
     for (var i = 0; i < MENU.length; i++) h += '<a class="lms-gnb__link' + (MENU[i][0] === cur ? ' is-active' : '') + '" href="#/' + MENU[i][0] + '"' + (MENU[i][0] === cur ? ' aria-current="page"' : '') + '><span>' + MENU[i][1].replace('&', '&amp;') + '</span></a>';
-    if (teach) h += '<a class="lms-gnb__link lms-gnb__teach" href="#/teach"' + (cur === 'teach' ? ' aria-current="page"' : '') + '><span>강사 화면</span></a>';
+    if (teach) h += '<a class="lms-gnb__link lms-gnb__teach" ' + (desk ? 'href="' + esc(deskUrl()) + '" target="_blank" rel="noopener noreferrer"' : 'href="#/teach"' + (cur === 'teach' ? ' aria-current="page"' : '')) + '><span>강사 화면</span></a>';
     g.innerHTML = h;
     a = $('[aria-current]', g); // 메뉴가 옆으로 넘칠 때 지금 메뉴가 보이게
     if (a && g.scrollWidth > g.clientWidth) g.scrollLeft += a.getBoundingClientRect().right - g.getBoundingClientRect().right + 20;
@@ -298,7 +300,7 @@
   // 아직 볼 수 없는 강의 자리(재생 칸)에 놓는 상자: 까닭 → 할 일
   function lockBox(l) {
     var t = '수강 등록이 필요합니다', p = '이 강의를 시청하려면 수강 등록이 필요합니다.', b = '';
-    if (l.locked === 'group') { t = '지정된 회원만 볼 수 있는 강좌입니다'; p = '궁금한 점은 고객센터로 문의해 주세요.'; b = '<a class="lms-btn" href="/help">고객센터</a>'; }
+    if (l.locked === 'group') { t = '지정된 회원만 볼 수 있는 강좌입니다'; p = '이 강좌는 사이트 운영자가 지정한 회원 그룹에게만 공개되어 있어요.<br>수강을 원하시면 사이트 운영자에게 문의해 주세요.'; }
     else if (l.seq) { return '<div class="lms-lock"><p class="lms-lock__t">이전 강의를 완료해야 수강할 수 있습니다</p><p>순차 수강 강좌입니다. 이전 강의를 먼저 완료해주세요.</p></div>'; }
     else if (l.startsAt) { t = day(l.startsAt) + '부터 수강할 수 있습니다'; p = '신청이 끝났어요. ' + opens(l) + '이에요.'; }
     else if (l.pending) { p = l.full ? '정원이 차서 대기 중이에요. 자리가 나면 승인돼요.' : '신청이 접수됐어요. 관리자 승인 뒤 수강이 시작돼요.'; b = '<button type="button" class="lms-btn lms-btn--main lms-btn--lg" disabled>승인 대기 중</button>'; }
@@ -849,7 +851,7 @@
     if (!edit && !old.length) return '';
     if (!edit) {
       for (i = 0; i < old.length; i++) h += photo ? picTag('/student/assignments/' + a.id + '/file?n=' + i, i + 1) : '<button type="button" class="lms-frow" data-act="file" data-path="/student/assignments/' + a.id + '/file?n=' + i + '"><b>' + esc(old[i].name || '파일 ' + (i + 1)) + '</b><small>' + (old[i].size ? size(old[i].size) : '') + '</small></button>';
-      return photo ? '<section class="lms-tf"><h2>제출한 사진 ' + old.length + '장</h2><div class="lms-post__pics">' + h + '</div></section>' : h;
+      return photo ? '<section class="lms-tf"><h2>제출한 사진 <small class="lms-tf__n">' + old.length + '장</small></h2><div class="lms-fs is-photo">' + h + '</div></section>' : h;
     }
     return '<section class="lms-tf" data-part="file"><h2>' + (photo ? '사진 첨부' : '파일') + ' <small class="lms-tf__n"></small></h2><p class="lms-tf__d">' + FILE_NOTE[photo ? 'photo' : 'file'] + '</p><div class="lms-fs' + (photo ? ' is-photo' : '') + '"></div></section>';
   }
@@ -870,7 +872,7 @@
   }
   // 올린 파일 줄·사진 칸 다시 그리기. 새로 올리면 먼저 낸 파일은 모두 바뀌어요(서버가 하나씩 남기지는 못해요)
   function drawFiles() {
-    var box = $('.lms-fs', view), a = task.a, max = a.photos == null ? 1 : a.photos, old = !task.files.length && !task.clear && a.submission ? a.submission.files || [] : [], photo, h = '', i, f, n;
+    var box = $('[data-part=file] .lms-fs', view), a = task.a, max = a.photos == null ? 1 : a.photos, old = !task.files.length && !task.clear && a.submission ? a.submission.files || [] : [], photo, h = '', i, f, n;
     if (!box) return;
     photo = box.className.indexOf('is-photo') > 0; n = task.files.length + old.length;
     for (i = 0; i < old.length; i++) h += photo ? '<div class="lms-shot">' + picTag('/student/assignments/' + a.id + '/file?n=' + i, i + 1) + '</div>' : '<div class="lms-frow"><b>' + esc(old[i].name || '파일 ' + (i + 1)) + '</b><small>낸 파일</small></div>';
@@ -1101,7 +1103,7 @@
     memberCode() ? api('GET', '/student/config', null, open) : open(0);
     function paint(st, d) {
       var th = (st === 200 && d.theme) || {}, col = th.color || '', k = 1;
-      if (st === 200 && d.teach) { teach = true; nav(navCur); }
+      if (st === 200 && d.teach) { teach = true; desk = !!d.teacherAdmin; nav(navCur); }
       if (/^#[0-9a-fA-F]{6}$/.test(col)) {
         app.style.setProperty('--o', col);
         app.style.setProperty('--on', lum(col) > 0.45 ? '#212124' : '#fff'); // 밝은 대표 색 위의 단추 글자는 검정
@@ -1254,6 +1256,7 @@
     app.addEventListener('click', function (e) {
       var c = function (s) { return e.target.closest ? e.target.closest(s) : null; }, t = c('[data-act]'), mf = c('.lms-files a'), gl = c('.lms-gnb__link'), s0 = seq;
       if (!c('.lms-pick,.lms-more')) closePop();
+      if (desk && c('.lms-gnb__teach')) gl.href = deskUrl(); // 그사이 다시 받은 토큰으로
       if (gl && gl.getAttribute('href') === location.hash) { e.preventDefault(); return route(); } // 지금 메뉴를 다시 누르면 새로 읽어요
       if (e.target === winEl || (winEl && winEl.classList.contains('is-pic'))) return closeWin(); // 창 바깥(사진은 아무 데나)을 누르면 닫혀요
       if (e.target.className === 'lms-certview') return closeCert();
@@ -1450,7 +1453,7 @@
         links.push(v);
       }
       if (!tq.length && !links.length && !task.files.length && !had) return stop(a.kind === 'photo' ? '작업물 사진을 먼저 첨부해 주세요' : '링크나 파일을 하나 이상 넣어 주세요', a.kind === 'photo' ? '사진을 올린 뒤 제출할 수 있어요.' : '', $('[data-f=link],.lms-fs input', f));
-      v = survey || tq.length; // 문제형은 채점 전에 고칠 수 있는지 서버가 정해요(객관식만 있는 과제는 고칠 수 있어요)
+      v = survey || tq.length || a.kind === 'photo'; // 문제형은 채점 전에 고칠 수 있는지 서버가 정해요(객관식만 있는 과제는 고칠 수 있어요)
       ask(v ? '답안을 제출하시겠습니까?' : '과제를 제출하시겠습니까?', v ? '제출 후에는 답안을 수정할 수 없습니다.' : '채점 전까지는 다시 수정할 수 있습니다.', '제출하기', function () {
         go.disabled = true;
         api('POST', '/student/assignments/' + a.id, { body: note ? note.value : s ? s.body : '', links: links, files: task.files.map(function (x) { return { file: x.file, name: x.name, size: x.size }; }), fileClear: task.clear, answers: answers }, function (st, d) {

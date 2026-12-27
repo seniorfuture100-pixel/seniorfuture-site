@@ -456,8 +456,8 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
 #sf-lms-app .lms-shotadd .lms-ico{width:28px;height:28px}
 #sf-lms-app .is-busy{opacity:.6}
 #sf-lms-app .lms-fs{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:8px}
-#sf-lms-app .lms-fs.is-photo{grid-template-columns:repeat(auto-fill,134px);gap:12px;align-items:center}
-#sf-lms-app .lms-fs .lms-shot,#sf-lms-app .lms-shotadd,#sf-lms-app .lms-fs .lms-pic{width:134px;height:134px;flex-direction:column}
+#sf-lms-app .lms-fs.is-photo{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px;align-items:center}
+#sf-lms-app .lms-fs .lms-shot,#sf-lms-app .lms-shotadd,#sf-lms-app .lms-fs .lms-pic{width:100%;height:auto;aspect-ratio:1;flex-direction:column}
 #sf-lms-app .lms-fs .lms-shot>button:last-child:not(.lms-pic){right:6px;top:6px;width:28px;height:28px;line-height:28px;font-size:13px}
 #sf-lms-app .lms-fs .lms-shot>button:last-child:not(.lms-pic):before{inset:-8px}
 #sf-lms-app .lms-fs>.lms-btn{grid-column:1/-1;justify-self:start}
@@ -661,8 +661,6 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
   #sf-lms-app .lms-taskrows{gap:8px}
   #sf-lms-app .lms-taskrow{padding:12px 14px}
   #sf-lms-app .lms-wait a{flex-wrap:wrap}
-  #sf-lms-app .lms-fs.is-photo{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
-  #sf-lms-app .lms-fs .lms-shot,#sf-lms-app .lms-shotadd,#sf-lms-app .lms-fs .lms-pic{width:100%;height:auto;aspect-ratio:1}
   #sf-lms-app .lms-certs{grid-template-columns:minmax(0,1fr)}
   /* 누르는 높이 44 */
   #sf-lms-app .lms-btn:not(.lms-btn--lg):not(.lms-tp__go),#sf-lms-app .lms-iconbtn,#sf-lms-app .lms-sec__h button,#sf-lms-app .lms-replyb,#sf-lms-app .lms-more>.lms-iconbtn{min-height:44px}

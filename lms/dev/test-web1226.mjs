@@ -391,6 +391,7 @@ const adm = async (m, p, body) => { const r = await fetch(B + '/api/admin/' + p,
     const task = async (id, n) => { await pg.goto(B + '/#/assignments/' + id); await pg.waitForFunction((t) => (document.querySelector('.lms-taskform') || { getAttribute() {} }).getAttribute('data-id') === t, id); await snap('task-' + n); };
     await task(pick1, 'pick'); assert.equal(await pg.innerText('.lms-tp__go'), '답안 수정하기'); assert.equal(await css('.lms-tp__t', 'color'), DARK);
     await task(photo, 'photo'); assert.match(await pg.innerText('.lms-tp__box'), /제출 완료\. 채점 결과를 기다려주세요\./); assert.equal(await pg.locator('.lms-tp__go').count(), 0); assert.equal(await css('.lms-tf h2', 'color'), DARK);
+    assert.match(await pg.innerText('.lms-tf h2'), /^제출한 사진\s*1장$/); near((await box('.lms-tf__n')).h, 24, '장수 알약'); assert.deepEqual([await css('.lms-tf__n', 'fontSize'), await css('.lms-tf__n', 'fontWeight'), await css('.lms-tf__n', 'backgroundColor')], ['14px', '500', 'rgb(242, 243, 246)']); const shot = await box('.lms-fs .lms-pic'); near(shot.w, pc ? 136 : 141, '낸 사진 폭'); near(shot.h, shot.w, '낸 사진 네모'); assert.equal(await css('.lms-fs', 'gap'), '12px'); // 3회 채점 H21. 한 칸 최소 120 으로 채움: 스크롤바(15px)가 있는 창에서 잰 런런 133.5 = 스크롤바 없는 시험 창 136·141
     await task(link, 'link'); assert.deepEqual([await css('.lms-tp__r', 'color'), await css('.lms-tf h2', 'color'), await css('.lms-tf__b', 'color'), await css('.lms-frow b', 'color')], [DARK, DARK, DARK, DARK]);
     await task(survey, 'survey'); assert.equal(await css('.lms-tp__r', 'color'), DARK);
     // 수료증: 화면은 SVG, 받는 파일은 캔버스. 둘 다 모서리가 비고(파임) 선은 24 안쪽에서 시작해요
@@ -402,8 +403,24 @@ const adm = async (m, p, body) => { const r = await fetch(B + '/api/admin/' + p,
   }
   // 그룹 전용 강좌: 그룹 밖 회원에게는 재생 칸에 까닭
   await adm('PATCH', 'courses/' + C2, { groups: ['VIP'], groupsForce: true });
-  for (const w of [1440, 390]) { const { ctx, pg } = await fresh(w, 844); await pg.goto(B + '/#/courses/' + C2 + '/' + L(4)); await pg.waitForSelector('.lms-lock'); await pg.waitForTimeout(400); assert.match(await pg.innerText('.lms-video'), /지정된 회원만 볼 수 있는 강좌입니다/); await pg.screenshot({ path: path.join(out, 'w2-' + w + '-group.png'), fullPage: true }); await ctx.close(); }
+  for (const w of [1440, 390]) { const { ctx, pg } = await fresh(w, 844); await pg.goto(B + '/#/courses/' + C2 + '/' + L(4)); await pg.waitForSelector('.lms-lock'); await pg.waitForTimeout(400); assert.match(await pg.innerText('.lms-video'), /지정된 회원만 볼 수 있는 강좌입니다\s+이 강좌는 사이트 운영자가 지정한 회원 그룹에게만 공개되어 있어요\.\n수강을 원하시면 사이트 운영자에게 문의해 주세요\.\s*$/); assert.equal(await pg.locator('.lms-lock a, .lms-lock button').count(), 0); await pg.screenshot({ path: path.join(out, 'w2-' + w + '-group.png'), fullPage: true }); await ctx.close(); }
   await adm('PATCH', 'courses/' + C2, { groups: [] }); await adm('PATCH', 'courses/' + C1, { materials: course.materials || [] }); await adm('PATCH', 'config', { rules: { lockTasks: false } }); for (const id of [pick1, photo, link, survey]) await adm('PATCH', 'assignments/' + id, { published: false });
+}
+{ // 16) 3회 채점: 사진 과제 확인 창 글(H20) · 강사가 새 창으로 여는 관리 화면(A42)
+  const id = (await adm('POST', 'courses/' + C1 + '/assignments', { title: '사진 확인 창' })).id, png = { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') }; await adm('PATCH', 'assignments/' + id, { kind: 'photo', published: true, opts: { photos: 5 } });
+  await adm('PATCH', 'config', { rules: { teacherAdmin: true }, staff: [{ code: 'm20261205testmember001', role: 'instructor', name: '시험 강사', courses: [C1], cohorts: [] }] });
+  for (const w of [1440, 390]) {
+    const { ctx, pg, errs } = await fresh(w, 844); await pg.goto(B + '/#/assignments/' + id); await pg.waitForSelector('.lms-shotadd'); await pg.locator('.lms-taskform input[type=file]').setInputFiles([png, png]); await pg.waitForFunction(() => document.querySelectorAll('.lms-shot').length === 2 && !document.querySelector('.lms-fs .is-busy'));
+    const q = await pg.locator('.lms-shot').first().boundingBox(); assert.ok(Math.abs(q.width - (w === 1440 ? 136 : 141)) <= 1 && Math.abs(q.height - q.width) <= 1, w + ' 올리는 사진 네모'); await pg.screenshot({ path: path.join(out, 'w3-' + w + '-photo-edit.png'), fullPage: true });
+    await pg.click('.lms-tp__go'); assert.match(await pg.innerText('.lms-win'), /답안을 제출하시겠습니까\?\s+제출 후에는 답안을 수정할 수 없습니다\./); await pg.keyboard.press('Escape');
+    const go = pg.locator('.lms-gnb__teach'); assert.deepEqual([await go.getAttribute('target'), await go.getAttribute('rel')], ['_blank', 'noopener noreferrer']); assert.match(await go.getAttribute('href'), /^\/admin\/\?api=%2Fapi#t=m20261205testmember001\.\d+\.[\w-]+$/);
+    const [win] = await Promise.all([ctx.waitForEvent('page'), go.click()]); await win.waitForSelector('#logout', { state: 'attached' }); await win.waitForFunction(() => /(시험 강사|김시험)님/.test(document.querySelector('#whon').textContent)); assert.ok(!/#t=/.test(win.url()), '주소에서 토큰을 지움');
+    assert.match(pg.url(), new RegExp('#/assignments/' + id), '강의실 창은 그대로'); await win.waitForSelector('.dsite, .phead, #main h2'); await win.screenshot({ path: path.join(out, 'w3-' + w + '-desk.png') });
+    assert.deepEqual(errs, []); await ctx.close();
+  }
+  await adm('PATCH', 'config', { rules: { teacherAdmin: false } }); // 끄면 지금처럼 같은 창의 #/teach
+  { const { ctx, pg } = await fresh(); await pg.goto(B + '/#/my'); await pg.waitForSelector('.lms-gnb__teach'); assert.deepEqual([await pg.getAttribute('.lms-gnb__teach', 'href'), await pg.getAttribute('.lms-gnb__teach', 'target')], ['#/teach', null]); await pg.click('.lms-gnb__teach'); await pg.waitForSelector('.lms-gnb__teach[aria-current=page]'); await ctx.close(); }
+  await adm('PATCH', 'config', { staff: [] }); await adm('PATCH', 'assignments/' + id, { published: false });
 }
 { // 12) 8개 폭: 옆으로 넘침 0. 누르는 곳은 휴대폰·태블릿(1023 이하) 44px, PC 는 런런 실측 크기(32~40)를 따르되 24px 이상. 390·1440 은 캡처
   const pages = [['my', '#/my', '.lms-mycard'], ['courses', '#/courses', '.lms-card'], ['course', '#/courses/' + C1, '.lms-learn'], ['learn', '#/learn/' + C1 + '/' + L(2), '.lms-video'], ['qna', '#/qna', '.lms-h1'], ['tasks', '#/assignments', '.lms-taskcard'], ['task', '#/assignments/' + TASK, '.lms-taskform'], ['quiz', '#/quiz/' + C1, '.lms-h1, .lms-empty'], ['certs', '#/certificates', '.lms-h1'], ['locked', '#/learn/' + C2 + '/' + L(4), '.lms-locked']];
