@@ -403,6 +403,7 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
 #sf-lms-app .lms-fs .lms-shot,#sf-lms-app .lms-shotadd,#sf-lms-app .lms-fs .lms-pic{width:134px;height:134px;flex-direction:column}
 #sf-lms-app .lms-fs .lms-shot>button:last-child:not(.lms-pic){right:6px;top:6px;width:28px;height:28px;line-height:28px;font-size:13px}
 #sf-lms-app .lms-fs .lms-shot>button:last-child:not(.lms-pic):before{inset:-8px}
+#sf-lms-app .lms-fs>.lms-btn{grid-column:1/-1;justify-self:start}
 #sf-lms-app .lms-frow{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:4px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:14px;text-align:left}
 #sf-lms-app .lms-frow b{flex:1;min-width:0;font-weight:500;overflow-wrap:anywhere}
 #sf-lms-app .lms-frow small{flex:none;font-size:12px;color:var(--t2)}
@@ -422,7 +423,7 @@ html.lms-noscroll,html.lms-cert-on{overflow:hidden}
 #sf-lms-app .lms-cert__r{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 #sf-lms-app .lms-cert__r .lms-btn{min-height:44px}
 #sf-lms-app .lms-certview{position:fixed;inset:0;z-index:9999;display:flex;overflow:auto;padding:16px;background:rgba(0,0,0,.6)}
-#sf-lms-app .lms-certview__paper{width:100%;max-width:595px;margin:auto}
+#sf-lms-app .lms-certview__paper{width:100%;max-width:min(595px,max(280px,calc((100vh - 110px)*.7066)));margin:auto}
 #sf-lms-app .lms-certview__btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
 #sf-lms-app .lms-certview__btns .lms-btn{min-height:44px}
 /* 종이 595×842(A4 비율). A 두 줄 테두리 · B 위쪽 색 띠 · C 얇은 두 줄. --cc = 대표 색(기본 금색) */

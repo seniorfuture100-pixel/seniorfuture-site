@@ -542,7 +542,7 @@
       }, function () { var f = $('.lms-video__frame'); if (f) f.innerHTML = videoMsg('영상을 재생할 수 없습니다', '다른 브라우저(크롬·사파리)로 열거나 잠시 뒤 다시 시도해 주세요.', true); });
       p.on('timeupdate', function (d) { tick(d.seconds, d.duration); });
       p.on('seeked', function (d) { state.last = state.pos = d.seconds; save(); });
-      p.on('pause', function () { state.playing = false; save(); });
+      p.on('pause', function () { if (state.playing) { state.playing = false; save(); } });
       p.on('ended', function () { state.playing = false; state.ended = true; save(); over('end'); });
       p.on('play', function () { state.playing = true; state.ended = false; over(''); save(true); });
       saver = setInterval(function () { if (state.playing) save(); }, 5000); // 멈춰 있는 동안은 저장하지 않아요
@@ -573,6 +573,7 @@
     api('POST', '/student/progress', progBody(claim), function (st, d) {
       if (les !== state.lesson) return; // 그새 다른 화면으로 갔어요
       if (st === 409 && d.elsewhere) { // 다른 기기가 재생을 시작했어요 → 여기는 멈춰요
+        state.playing = false;
         if (player) player.pause();
         return over('else');
       }
@@ -587,6 +588,7 @@
     var l = cur.c.lessons[lessonAt()], t = $('.lms-lesson-title');
     if (!l || l.done) return;
     l.done = true;
+    if ($('.lms-seen i')) $('.lms-seen i').style.width = '100%';
     if (t && !$('.lms-doneflag')) t.insertAdjacentHTML('afterend', '<span class="lms-doneflag">✓ 완료</span>');
     get('/student/courses/' + cur.c.id, function (st, c) {
       if (st !== 200) return;
@@ -843,13 +845,13 @@
     if (!box) return;
     photo = box.className.indexOf('is-photo') > 0; n = task.files.length + old.length;
     for (i = 0; i < old.length; i++) h += photo ? '<div class="lms-shot">' + picTag('/student/assignments/' + a.id + '/file?n=' + i, i + 1) + '</div>' : '<div class="lms-frow"><b>' + esc(old[i].name || '파일 ' + (i + 1)) + '</b><small>낸 파일</small></div>';
-    if (old.length) h += '<button type="button" class="lms-btn lms-btn--sm" data-act="fclear">낸 ' + (photo ? '사진' : '파일') + ' 지우기</button>';
     for (i = 0; i < task.files.length; i++) {
       f = task.files[i];
       h += photo ? '<div class="lms-shot">' + (f.view ? '<img src="' + f.view + '" alt="' + esc(f.name) + '">' : '<span>' + esc(f.name) + '</span>') + '<button type="button" data-act="fdel" data-n="' + i + '" aria-label="' + esc(f.name) + ' 지우기">✕</button></div>'
         : '<div class="lms-frow"><b>' + esc(f.name) + '</b><small>' + size(f.size) + '</small><button type="button" class="lms-iconbtn" data-act="fdel" data-n="' + i + '" aria-label="' + esc(f.name) + ' 지우기">✕</button></div>';
     }
     if (task.files.length < max) h += '<label class="' + (photo ? 'lms-shotadd' : 'lms-dash') + (task.busy ? ' is-busy' : '') + '">' + (photo ? ico('camera') : '') + '<span>' + (task.busy ? '올리는 중…' : photo ? '사진 추가' : '파일 선택') + '</span><input type="file" class="lms-sr" data-act="taskfile"' + (max > 1 ? ' multiple' : '') + (task.busy ? ' disabled' : '') + ' accept="image/jpeg,image/png,image/webp,image/gif,image/heic,.heic' + (photo ? '' : ',.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx') + '"></label>';
+    if (old.length) h += '<button type="button" class="lms-btn lms-btn--sm" data-act="fclear">낸 ' + (photo ? '사진' : '파일') + ' 지우기</button>';
     box.innerHTML = h;
     $('[data-part=file] .lms-tf__n', view).textContent = n + '/' + max + (photo ? '장' : '개');
     pics();
