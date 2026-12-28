@@ -144,7 +144,7 @@ function ruleHtml(r, i) {
     : f === 'sms' || f === 'mail' ? sel('v', '동의', r.v, [['Y', '동의함'], ['N', '동의 안 함'], ['?', '알 수 없음(비회원 등)']])
     : f === 'spent' || f === 'count' ? inp('n', '기준', r.n, f === 'spent' ? '원' : '번') + sel('op', '이상·이하', r.op, [['gte', '이상'], ['lte', '이하']])
     : f === 'product' ? sel('v', '상품', r.v, [['any', '아무 상품이나'], ['tried', '아무 주문(취소·입금 전 포함)'], ['paid', '유료 상품'], ['free', '무료 신청'], ...Object.entries(D.products).sort((a, b) => b[0] - a[0]).map(([no, name]) => [no, name + ' (' + no + ')'])]) + sel('op', '구매 여부', r.op, [['yes', '산 적 있음'], ['no', '산 적 없음']])
-    : f === 'course' ? sel('id', '강좌', r.id, [['', '아무 강좌나'], ...D.courses.map((x) => [x.id, x.title])]) + sel('st', '수강 상태', r.st, [['any', '신청·수강 기록 있음'], ...Object.entries(ST), ['none', '신청·수강 기록 없음']]) + (r.st === 'none' ? '' : (c && c.cohorts.length ? sel('co', '기수', r.co, [['', '모든 기수'], ...c.cohorts.map((x) => [x, x])]) : '') + '<span class="pair"><span class="unit">진도</span>' + inp('min', '진도 몇 퍼센트부터', r.min, '', PCT) + '<span class="unit">~</span>' + inp('max', '진도 몇 퍼센트까지', r.max, '', PCT) + '<span class="unit">%</span></span>' + sel('task', '과제', r.task, [['', '과제 상관없음'], ['left', '과제 남음']]) + sel('done', '수료', r.done, [['', '수료 상관없음'], ['Y', '수료함'], ['N', '수료 못 함']]))
+    : f === 'course' ? sel('id', '강좌', r.id, [['', '아무 강좌나'], ...D.courses.map((x) => [x.id, x.title])]) + sel('st', '수강 상태', r.st, [['any', '신청·수강 기록 있음'], ...Object.entries(ST), ['none', '신청·수강 기록 없음']]) + (r.st === 'none' ? '' : (r.co || (c && c.cohorts.length) ? sel('co', '기수', r.co, [['', '모든 기수'], ...(c ? c.cohorts : []).map((x) => [x, x])]) : '') + '<span class="pair"><span class="unit">진도</span>' + inp('min', '진도 몇 퍼센트부터', r.min, '', PCT) + '<span class="unit">~</span>' + inp('max', '진도 몇 퍼센트까지', r.max, '', PCT) + '<span class="unit">%</span></span>' + sel('task', '과제', r.task, [['', '과제 상관없음'], ['left', '과제 남음']]) + sel('done', '수료', r.done, [['', '수료 상관없음'], ['Y', '수료함'], ['N', '수료 못 함']]))
     : sel('op', '때', r.op, [['in', '최근 며칠 안'], ['over', '며칠 넘게 지남'], ['from', '이 날짜부터'], ['to', '이 날짜까지'], ['none', '기록 없음']]) + (r.op === 'none' ? '' : r.op === 'from' || r.op === 'to' ? inp('d', '날짜', r.d, '', 'type="date"') : inp('n', '며칠', r.n, '일'));
   return `<div class="rule" data-i="${i}" role="group" aria-label="조건 ${i + 1}"><select data-k="f" aria-label="무엇으로 고를까요">${FIELDS.map(([g, l]) => `<optgroup label="${g}">${l.map(([v, n]) => `<option value="${v}"${v === f ? ' selected' : ''}>${n}</option>`).join('')}</optgroup>`).join('')}</select>${body}<button type="button" class="btn" data-del aria-label="조건 ${i + 1} 빼기">빼기</button></div>`;
 }
@@ -173,7 +173,7 @@ $('cond').onclick = async (e) => {
 // 묻는 창: 할 일이 끝나면 그 답을, 그만두면 null 을 돌려줘요
 const ask = (title, html, yes, run) => new Promise((done) => {
   const d = $('ask'); d.innerHTML = `<form><h2 id="atitle">${esc(title)}</h2>${html}<p class="err" role="alert"></p><div class="f"><button type="button" class="btn" data-no>그만두기</button><button class="btn main">${esc(yes)}</button></div></form>`;
-  let out = null; d.onclose = () => done(out); const busy = () => d.querySelector('.btn.main').disabled; d.querySelector('[data-no]').onclick = () => busy() || d.close(); d.onkeydown = (e) => { if (e.key === 'Escape' && busy()) e.preventDefault(); }; // 저장하는 중에는 닫지 않아요
+  let out = null; d.onclose = () => done(out); const busy = () => d.querySelector('.btn.main').disabled; d.querySelector('[data-no]').onclick = () => busy() || d.close(); d.oncancel = (e) => { if (busy()) e.preventDefault(); }; // 저장하는 중에는 닫지 않아요
   d.querySelector('form').onsubmit = async (e) => { e.preventDefault(); const b = d.querySelector('.btn.main'); b.disabled = true; try { out = await run(); d.close(); } catch (x) { d.querySelector('.err').textContent = x.message; b.disabled = false; } };
   d.showModal();
 });
@@ -205,7 +205,8 @@ function person(key) {
   ${r.guest ? '' : `<section id="extra"><h3>장바구니와 찜</h3>${none('읽는 중입니다')}</section>`}`;
   d.querySelector('[data-no]').onclick = () => d.close();
   if (!r.guest) {
-    $('msave').onclick = async (e) => { const b = e.currentTarget, err = d.querySelector('.memo .err'); b.disabled = true; err.textContent = ''; try { r.memo = (await api('PATCH', '/admin/crm/members/' + r.code, { memo: $('memo').value })).memo; drawList(); b.textContent = '저장했습니다'; $('memo').oninput = () => { b.textContent = '메모 저장'; }; } catch (x) { err.textContent = x.message; } b.disabled = false; };
+    $('msave').onclick = async (e) => { const b = e.currentTarget, err = d.querySelector('.memo .err'); b.disabled = true; err.textContent = ''; try { r.memo = (await api('PATCH', '/admin/crm/members/' + r.code, { memo: $('memo').value })).memo; drawList(); b.textContent = dirty() ? '메모 저장' : '저장했습니다'; } catch (x) { err.textContent = x.message; } b.disabled = false; if (document.activeElement === document.body) b.focus(); };
+    $('memo').oninput = () => { $('msave').textContent = '메모 저장'; };
     api('GET', '/admin/crm/members/' + r.code).then((x) => { const box = $('extra'); if (!box || d.dataset.key !== key) return; const part = (n, l) => (l === null ? none(n + '를 읽지 못했습니다.') : l.length ? `<ul>${l.map((y) => li(esc(y.name), y.price === null ? '' : won(y.price), n + (day(y.at) ? ' · ' + day(y.at) : ''))).join('')}</ul>` : ''); box.innerHTML = `<h3>장바구니와 찜</h3>${part('장바구니', x.cart) + part('찜', x.wish) || none('담아 둔 상품이 없습니다.')}`; }).catch((x) => { if ($('extra') && d.dataset.key === key) $('extra').innerHTML = `<h3>장바구니와 찜</h3>${none(esc(x.message))}`; });
   }
   d.dataset.key = key; d.showModal(); d.scrollTop = 0;
@@ -214,8 +215,8 @@ function person(key) {
 const dirty = () => { const m = $('memo'), r = D && D.list.find((x) => x.key === $('one').dataset.key); return !!(m && r && m.value.trim() !== r.memo); };
 const stay = () => dirty() && !confirm('메모를 저장하지 않고 닫을까요?');
 $('one').addEventListener('cancel', (e) => { if (stay()) e.preventDefault(); });
-// Esc 를 여러 번 누르면 크롬이 cancel 을 막지 못하게 해서 글쇠에서 먼저 받아요
-$('one').addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; e.preventDefault(); if (!stay()) $('one').close(); });
+// Esc 를 여러 번 누르면 크롬이 cancel 을 막지 못하게 해서 글쇠에서 먼저 받아요(초점이 창 밖으로 빠졌을 때도)
+document.addEventListener('keydown', (e) => { const d = e.key === 'Escape' && document.querySelector('dialog[open]'); if (!d) return; e.preventDefault(); if (d.id === 'ask') d.querySelector('[data-no]').click(); else if (!stay()) d.close(); }, true);
 addEventListener('beforeunload', (e) => { if (dirty()) e.preventDefault(); });
 let outside = false; $('one').addEventListener('pointerdown', (e) => { outside = e.clientX < $('one').getBoundingClientRect().left; }); // 글을 끌다가 창 밖에서 놓은 것은 닫기가 아니에요
 $('one').addEventListener('click', (e) => { const back = e.target === $('one') && outside; if ((back || e.target.closest('[data-no]')) && stay()) { e.stopImmediatePropagation(); return; } if (back) $('one').close(); }, true);
@@ -223,7 +224,7 @@ $('one').onclose = () => { const d = $('one'); d.innerHTML = ''; if (document.ac
 
 // 엑셀에서 바로 열리는 CSV(한글이 깨지지 않게 BOM). 값 앞의 = + - @ 는 수식으로 읽히지 않게 막아요. 받은 기록을 먼저 남기고, 남기지 못하면 받지 않아요
 $('csv').onclick = async (e) => {
-  const l = found(), b = e.currentTarget, name = (now.id || (!now.rules.length && !$('q').value.trim()) ? now.name : '고른 고객') + '_' + l.length + '명'; b.disabled = true;
+  const l = found(), b = e.currentTarget, was = [...PRESETS, ...D.groups].find((g) => g.id === now.id) || { rules: [] }, same = !$('q').value.trim() && !!was.any === now.any && JSON.stringify(was.rules) === JSON.stringify(now.rules), name = (same ? now.name : '고른 고객') + '_' + l.length + '명'; b.disabled = true;
   try { await api('POST', '/admin/crm/export', { count: l.length, name }); } catch (x) { b.disabled = false; return x.message && toast(x.message); }
   b.disabled = false; const yn = (v) => (v ? 'Y' : v === false ? 'N' : '모름'), cell = (v) => { v = String(v ?? ''); if (/^[=+\-@\t\r＝＋－＠]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
   const lines = [['이름', '구분', '연락처', '메일', '문자 수신 동의', '메일 수신 동의', '가입일', '사이트 로그인', '강의실 방문', '구매 금액', '유료 구매 횟수', '마지막 구매·신청일', '수강', '메모'], ...l.map((r) => [r.name, r.guest ? '비회원' : '회원', phone(r.phone), r.email, yn(r.sms), yn(r.mail), day(r.joinedAt), day(r.loginAt), day(r.seenAt), r.spent, r.paidCount, day(r.lastOrderAt), r.courses.map((c) => title(c.id) + (c.cohort ? ' ' + c.cohort : '') + ' ' + ST[c.st] + ' ' + (+c.percent || 0) + '%').join(' / '), r.memo])];

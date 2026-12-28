@@ -39,7 +39,7 @@ export function clean(r) {
 }
 
 const HIT = {
-  text: (row, r) => { const v = String(row[r.f] || '').toLowerCase(), q = r.v.toLowerCase(); return v.includes(q) || (r.f === 'phone' && /^[\d\s()+.-]+$/.test(q) && !!digits(q) && digits(v).replace(/^82(?=1)/, '0').includes(digits(q))); },
+  text: (row, r) => { const v = String(row[r.f] || '').toLowerCase(), q = r.v.toLowerCase(); return v.includes(q) || (r.f === 'phone' && /^[\d\s()+./\u2010-\u2015-]+$/.test(q) && !!digits(q) && digits(v).replace(/^82(?=1)/, '0').includes(digits(q).replace(/^82(?=10\d{6})/, '0'))); },
   agree: (row, r) => (r.v === '?' ? row[r.f] === null : row[r.f] === (r.v === 'Y')),
   date: (row, r, t) => {
     const at = Date.parse(row[DATES[r.f]] || '');

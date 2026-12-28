@@ -33,7 +33,7 @@ for (const pg of [false, true]) {
   { // 탈퇴·동의 철회는 다시 읽으면 바로 반영
     s.im.members[FREE].emailAgree = 'N'; const keep = s.im.members[NONE]; delete s.im.members[NONE];
     assert.equal(row((await s.adm('GET', P)).data, '이무료').mail, true, T('60초 동안은 기억')); const d = await get(); assert.equal(row(d, '이무료').mail, false); assert.equal(row(d, '최가입'), undefined);
-    s.im.members[NONE] = keep; await get(); await s.adm('PATCH', P + '/members/' + NONE, { memo: '상담함' }); const memo = () => s.db.crm_notes.find((x) => x.code === NONE).memo; await get(); assert.equal(memo(), '상담함'); delete s.im.members[NONE]; await get(); assert.equal(memo(), '', T('탈퇴한 분의 메모는 지움')); s.im.members[NONE] = keep; s.im.members[FREE].emailAgree = 'Y'; await get();
+    s.im.members[NONE] = keep; await get(); await s.adm('PATCH', P + '/members/' + NONE, { memo: '상담함' }); const memo = () => s.db.crm_notes.find((x) => x.code === NONE).memo; await get(); assert.equal(memo(), '상담함'); const all = s.im.members; s.im.members = {}; await get(); assert.equal(memo(), '상담함', T('회원 목록이 비어 오면 메모를 지우지 않음')); s.im.members = all; delete s.im.members[NONE]; await get(); assert.equal(memo(), '', T('탈퇴한 분의 메모는 지움')); s.im.members[NONE] = keep; s.im.members[FREE].emailAgree = 'Y'; await get();
   }
 
   { // 아임웹이 답하지 않으면 반쪽 목록을 보이지 않아요
@@ -73,6 +73,7 @@ for (const pg of [false, true]) {
     assert.deepEqual(preset('p-free'), ['이무료', '정가족', '정비회원']); assert.deepEqual(preset('p-paid'), ['김시험', '박유료']); assert.deepEqual(preset('p-again'), ['박유료']); assert.deepEqual(preset('p-never'), [], T('입금 전 주문이 있으면 가입만 한 분이 아님')); assert.deepEqual(preset('p-unseen'), ['박유료']); assert.deepEqual(preset('p-task'), ['김시험']); assert.deepEqual(preset('p-done'), []); assert.deepEqual(preset('p-sms'), ['김시험', '박유료']);
     assert.deepEqual(by([]).length, 6); assert.deepEqual(by([{ f: 'sms', v: '?' }, { f: 'kind', v: 'member' }]), ['최가입']); assert.deepEqual(by([{ f: 'phone', v: '01022220001' }]), ['정가족', '정비회원']);
     for (const v of ['nobody1@example.com', '없는사람2']) assert.deepEqual(by(['name', 'phone', 'email'].map((f) => ({ f, v })), true), [], T('숫자가 든 메일·이름을 번호로 보지 않음')); assert.ok(hit({ phone: '+82 10-7777-8888' }, { f: 'phone', v: '010-7777-8888' }));
+    for (const v of ['+821077778888', '821077778888', '+82 10 7777 8888', '010–7777–8888']) assert.ok(hit({ phone: '+82 10-7777-8888' }, { f: 'phone', v }), v);
     assert.deepEqual(by([{ f: 'spent', op: 'gte', n: 200000 }, { f: 'name', v: '최' }], true), ['박유료', '최가입'], T('하나라도 맞으면'));
     assert.deepEqual(by([{ f: 'course', id: C1, st: 'active', max: 50 }]), ['김시험']); assert.deepEqual(by([{ f: 'course', id: C2, st: 'any', co: '12기' }]), ['박유료']); assert.deepEqual(by([{ f: 'course', id: C2, st: 'none' }, { f: 'course', id: '', st: 'active' }]), ['김시험']);
     assert.deepEqual(by([{ f: 'product', v: '103', op: 'yes' }]), ['김시험', '박유료']); assert.deepEqual(by([{ f: 'product', v: '82', op: 'no' }, { f: 'product', v: '103', op: 'yes' }]), ['김시험']);

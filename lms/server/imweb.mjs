@@ -84,8 +84,9 @@ async function unit(env, store) {
   return u || '';
 }
 
-export async function getMember(env, store, code) {
+export async function getMember(env, store, code, sure) {
   const d = await call(env, store, '/member-info/members?' + new URLSearchParams({ page: 1, limit: 1, unitCode: await unit(env, store), memberCode: code }), false, true);
+  if (sure && !(d && Array.isArray(d.list))) throw new Error('회원 정보를 읽지 못했습니다'); // sure: 답의 모양이 이상하면 '없는 회원'(null)으로 보지 않아요
   const m = d && (d.list || [])[0];
   return m && m.memberCode === code ? person(m) : null;
 }

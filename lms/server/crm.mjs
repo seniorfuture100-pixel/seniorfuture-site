@@ -43,7 +43,7 @@ async function read(env, store) {
     return { ...r, seenAt: latest([visit[r.code], ...r.courses.map((c) => c.lastSeen)]), lastOrderAt: (r.orders[0] || {}).at || null, spent: paid.reduce((s, o) => s + o.amount, 0), paidCount: paid.length };
   }).sort((a, b) => Date.parse(b.joinedAt || b.lastOrderAt || 0) - Date.parse(a.joinedAt || a.lastOrderAt || 0));
   // 탈퇴한 분의 메모는 지워요. 목록에서 빠진 것만으로는 지우지 않고 그 회원이 정말 없는지 한 번 더 물어요
-  for (const x of await store.list('crm_notes')) if (x.memo && !rows.has(x.code) && (await imweb.getMember(env, store, x.code).catch(() => 0)) === null) await store.update('crm_notes', { code: x.code }, { memo: '', updated_at: now() });
+  if (people.length) for (const x of await store.list('crm_notes')) if (x.memo && !rows.has(x.code) && (await imweb.getMember(env, store, x.code, true).catch(() => undefined)) === null) await store.update('crm_notes', { code: x.code }, { memo: '', updated_at: now() });
   return { at: now(), list, left, products, courses: live.map((c) => ({ id: c.id, title: c.title, cohorts: cohortsOf(c) })), warn: got.error ? '주문을 일부만 읽었습니다. 구매 금액과 횟수가 실제보다 적게 보일 수 있습니다' : '', uids: new Map(people.map((p) => [p.code, p.uid])) };
 }
 // 같은 순간에 온 요청은 한 번만 읽어요. 실패한 것은 기억하지 않아요

@@ -7,6 +7,7 @@
 | `web/` | 손님 강의실 화면 `sf-lms.js`·`sf-lms.css` (옛 브라우저용 ES5). `/learn-run` 과 상품 화면(수강 중이면 [수강하기] 버튼)에서 불러와요 |
 | `admin/` | 관리자 화면 `index.html` — 왼쪽 메뉴 4묶음(런런과 같은 이름): 대시보드 / 콘텐츠 관리(강좌 관리·강좌 노출 관리·과제 관리·자료 관리·영상 라이브러리) / 회원(수강생 관리·그룹 관리·강사·조교 관리) / 소통(Q&A 관리·댓글 관리) / 설정(환경설정·수료증 템플릿·주문 연동 기록) |
 | `server/` | 서버 본체 `app.mjs` (Node·Supabase Edge 공용), DB 표 `schema.sql`, 아임웹 연결 `imweb.mjs`, DB 연결 `supabase-store.mjs` |
+| `crm/` | 고객 관리 화면(보기·묶기만, 발송 없음). 관리자 암호로 들어와요. `rules.mjs` 묶는 조건은 서버 `server/crm.mjs` 와 같이 써요. 시험 `dev/test-crm.mjs`·`dev/test-crm-ui.mjs` |
 | `dev/` | 시험용 서버·자료·점검 |
 
 ## 내 컴퓨터에서 돌려 보기
@@ -26,7 +27,7 @@ node lms/dev/test-ui.mjs <캡처폴더>   # 이어서 test-admin1226 · test-web
 
 ## 운영에 올릴 때 (사장님 로그인·승인이 필요해요)
 1. **Supabase**: 프로젝트(서울) 만들기 → SQL 편집기에 `server/schema.sql` 전체 실행(새 DB·쓰던 DB 모두 이 파일 하나, 여러 번 실행해도 돼요). **SQL 먼저, 서버 코드는 그다음**이에요.
-2. `server/` 의 `app.mjs`·`imweb.mjs`·`supabase-store.mjs`·`member-proof.mjs`·`vimeo.mjs`·`supabase-entry.mjs` 를 Edge Function `lms` 로 배포(배포 파일은 이 저장소 커밋을 가리키는 import 한 줄 — `supabase-entry.mjs` 머리말 참고. jsDelivr 는 저장소가 50MB 를 넘어 새 커밋을 거절해서 raw.githubusercontent.com 주소를 써요)(JWT 확인 끔 — 인증은 우리 세션 토큰·관리자 암호가 해요).
+2. `server/` 의 `app.mjs`·`imweb.mjs`·`supabase-store.mjs`·`member-proof.mjs`·`vimeo.mjs`·`crm.mjs`·`supabase-entry.mjs` 를 Edge Function `lms` 로 배포(배포 파일은 이 저장소 커밋을 가리키는 import 한 줄 — `supabase-entry.mjs` 머리말 참고. jsDelivr 는 저장소가 50MB 를 넘어 새 커밋을 거절해서 raw.githubusercontent.com 주소를 써요)(JWT 확인 끔 — 인증은 우리 세션 토큰·관리자 암호가 해요).
 3. 환경 변수(서버에만): `SESSION_SECRET`, `ADMIN_TOKEN`, `CRON_SECRET`, `ALLOW_ORIGINS=https://seniorfuture.kr,관리자 화면 주소`,
    `IMWEB_CLIENT_ID`, `IMWEB_CLIENT_SECRET`, `IMWEB_REDIRECT_URI=…/lms/oauth/imweb/callback`, `IMWEB_SITE_CODE`.
    넣어야만 켜지는 값: `LMS_AUTH_MODE`(본인 확인. `imweb-email` = 가입 이메일로 받은 번호, `supabase` = 관리자가 이어 준 계정. 비우면 지금처럼 회원 코드만 확인), `IMWEB_COHORT_FIELD`(주문에서 옵션 값을 읽을 칸, 예 `productInfo.optionDetailCode` — 실제 주문으로 확인한 뒤), `WEBHOOK_SECRET`(웹훅 주소 뒤 `?key=`), `VIMEO_TOKEN`. 시험 전용이라 운영에 넣으면 안 되는 값: `DEV_LOGIN`, `SKIP_WATCH_CHECK`.
