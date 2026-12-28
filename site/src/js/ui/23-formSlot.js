@@ -15,6 +15,15 @@ SFUI.register('formSlot', function (root) {
     var oldSection = form.closest('.doz_section, [doz_type="section"], .section_wrap');
     slot.appendChild(form);
     slot.classList.add('is-filled');
+    // 제출이 아임웹에 저장된 순간 '새 신청' 신호만 서버로 보냄(고객 정보 없음) → 서버가 아임웹에서 읽어 접수 알림톡 발송
+    if (window.jQuery && navigator.sendBeacon && SFUI.once(document.documentElement, 'FormSignal')) {
+      jQuery(document).ajaxSuccess(function (e, xhr, opt, res) {
+        if (String(opt.url).indexOf('/ajax/form_add.cm') === 0 && res && res.msg === 'SUCCESS' && res.captcha_required !== true) {
+          navigator.sendBeacon('https://txcwkfjikcizvhjbzrax.supabase.co/functions/v1/form-notice?signal=1');
+        }
+      });
+    }
+
     if (oldSection && !oldSection.querySelector('[data-widget-type]')) oldSection.style.display = 'none';
 
     if (slot.getAttribute('data-sf-form-slot') === 'biz-contact') {
