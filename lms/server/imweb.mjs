@@ -125,13 +125,14 @@ export async function groupMembers(env, store, key) {
   }
   return out;
 }
-// 모든 회원의 그룹(관리자 '회원·그룹 동기화'). 중간에 답이 없으면 오류를 던져요 — 반만 읽고 그룹에서 빠진 것으로 보지 않게
-export async function allMembers(env, store) {
+// 모든 회원의 그룹(관리자 '회원·그룹 동기화'). full = 고객 관리용으로 동의·적립금까지. 중간에 답이 없으면 오류를 던져요 — 반만 읽고 그룹에서 빠진 것으로 보지 않게
+const yn = (v) => (v === 'Y' ? true : v === 'N' ? false : null); // 값이 오지 않으면 null(모름) — 동의한 것으로 보지 않아요
+export async function allMembers(env, store, full) {
   const out = [], unitCode = await unit(env, store);
   for (let page = 1; page <= 200; page++) {
     const d = await call(env, store, '/member-info/members?' + new URLSearchParams({ page, limit: 100, unitCode }), false, true);
     if (!d || !Array.isArray(d.list)) throw new Error('회원 목록을 읽지 못했습니다');
-    out.push(...d.list.filter((m) => m && m.memberCode).map((m) => ({ code: m.memberCode, groups: groupsOf(m) })));
+    out.push(...d.list.filter((m) => m && m.memberCode).map((m) => (full ? { ...person(m), uid: m.uid || '', sms: yn(m.smsAgree), mail: yn(m.emailAgree), point: m.point == null ? null : +m.point || 0 } : { code: m.memberCode, groups: groupsOf(m) })));
     if (!d.list.length || page >= (d.totalPage || 1)) break;
   }
   return out;
@@ -190,7 +191,8 @@ export function shape(o, field) {
     productNos: nos, canceledNos: prodNos(secs.filter((s) => DEAD.test(s.orderSectionStatus))).filter((n) => !nos.includes(n)), // 같은 상품을 2개 사서 1개만 취소했으면 수강은 그대로
     options: alive.flatMap((s) => (s.sectionItems || []).map((i) => ({ no: +((i.productInfo || {}).prodNo) || 0, key: optionKey(i, field), label: optionLabel(i) }))),
     names: Object.fromEntries(secs.flatMap((s) => (s.sectionItems || []).map((i) => i.productInfo || {})).filter((p) => p.prodNo).map((p) => [+p.prodNo, String(p.prodName || '')])),
-    unsure: !pays.length && !free, paid: free || !refunded && pays.some((p) => /^(PAYMENT_COMPLETE|PARTIAL_REFUND_COMPLETE)$/.test(p.paymentStatus)), canceled: refunded, paidAt: t ? new Date(t).toISOString() : ''
+    unsure: !pays.length && !free, paid: free || !refunded && pays.some((p) => /^(PAYMENT_COMPLETE|PARTIAL_REFUND_COMPLETE)$/.test(p.paymentStatus)), canceled: refunded, paidAt: t ? new Date(t).toISOString() : '',
+    at: Date.parse(o.wtime) ? new Date(o.wtime).toISOString() : '', free: !(+o.totalPrice > 0) && !(+o.totalPaymentPrice > 0), amount: Math.max(0, (+o.totalPaymentPrice || 0) - (+o.totalRefundedPrice || 0)) // 고객 관리: 낸 돈 - 돌려준 돈
   };
 }
 // 없는 주문이면 null, 아임웹이 답하지 못하면 오류
@@ -215,6 +217,13 @@ async function readPages(env, store, query, cron) {
 export async function memberOrders(env, store, code) { const r = await readPages(env, store, { memberCode: code }); if (r.error) throw r.error; return r.list.filter((o) => o.memberCode === code); }
 // 최근 90일 주문(정기 점검) → { list, error }. 테스트 연동 앱은 웹훅이 오지 않아서 이 길이 주문 연동의 본선이에요.
 export const recentOrders = (env, store) => readPages(env, store, { startWtime: new Date(Date.now() - 90 * 864e5).toISOString() }, true);
+// 지금까지의 모든 주문(고객 관리) → { list, error }
+export const allOrders = (env, store) => readPages(env, store, {}, true);
+// 한 회원의 장바구니(carts)·찜(wish-list)
+export async function basket(env, store, uid, kind) {
+  const d = await call(env, store, '/member-info/members/' + encodeURIComponent(uid) + '/' + kind + '?' + new URLSearchParams({ unitCode: await unit(env, store) }), false, true);
+  return ((d && d.list) || []).map((x) => ({ no: +x.prodNo || 0, name: String(x.prodName || ''), price: x.itemPrice == null ? null : +x.itemPrice, at: x.addTime || null }));
+}
 // 새로 생긴 일만(30초마다) → { list, error }: 최근 일주일의 새 주문(무통장입금은 며칠 뒤 입금돼요) + 최근 2주에 접수된 취소(접수하고 며칠 뒤 끝나기도 해요) + 최근 일주일에 접수된 반품. 오래된 주문의 취소도 '접수한 때'로 찾아요
 export async function freshOrders(env, store) {
   const ago = (d) => new Date(Date.now() - d * 864e5).toISOString();

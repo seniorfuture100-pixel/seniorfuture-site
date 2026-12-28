@@ -3,7 +3,7 @@ const match = (row, where) => Object.keys(where || {}).every((k) => row[k] === w
 // schema.sql 의 기본 키·고유 색인과 같은 규칙(겹치면 e.dup 오류) — 시험 DB 에서도 '같은 줄 두 번'이 막히게
 const live = (r) => r.status === 'active' || r.status === 'pending';
 const UNIQUE = {
-  members: [{ keys: ['code'] }], settings: [{ keys: ['key'] }], progress: [{ keys: ['member_code', 'lesson_id'] }], quiz_results: [{ keys: ['member_code', 'course_id'] }],
+  members: [{ keys: ['code'] }], crm_notes: [{ keys: ['code'] }], settings: [{ keys: ['key'] }], progress: [{ keys: ['member_code', 'lesson_id'] }], quiz_results: [{ keys: ['member_code', 'course_id'] }],
   submissions: [{ keys: ['assignment_id', 'member_code'] }], material_opens: [{ keys: ['member_code', 'course_id', 'title'] }], certificates: [{ keys: ['member_code', 'course_id'] }, { keys: ['no'], when: (r) => /^CERT-/.test(r.no) }],
   enrollments: [{ keys: ['member_code', 'course_id'], when: live }, { keys: ['order_no', 'course_id'], when: (r) => r.source === 'order' && r.order_no != null }],
   webinar_applicants: [{ keys: ['webinar_id', 'phone'], when: (r) => r.phone != null }],

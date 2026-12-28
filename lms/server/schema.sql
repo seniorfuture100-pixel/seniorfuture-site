@@ -332,6 +332,15 @@ grant all on webinar_applicants to service_role;
 -- 기수를 옮기기 전에 듣던 기수 { cohort, status, starts_at, ends_at, source }. 옮긴 기수에서 제외하면 이 상태로 돌아가요
 alter table enrollments add column if not exists prev jsonb;
 
+-- 고객 관리(CRM): 운영자가 적은 메모만 담아요. 이름·연락처·동의·주문은 아임웹에서 그때그때 읽고 여기 두지 않아요. 저장한 묶음은 settings 표의 'crm_groups' 줄
+create table if not exists crm_notes (
+  code text primary key,               -- 아임웹 회원 코드
+  memo text not null default '',
+  updated_at timestamptz not null default now()
+);
+alter table crm_notes enable row level security;
+grant all on crm_notes to service_role;
+
 -- ── 확인(읽기만 해요). 아래 칸이 모두 true 면 새 서버 코드를 올려도 돼요 ──
 -- 예약 작업(5분 점검)은 따로 확인: cron.job 의 net.http_post 에 timeout_milliseconds := 60000 을 넣어야 주문이 많을 때 중간에 끊기지 않아요
 select

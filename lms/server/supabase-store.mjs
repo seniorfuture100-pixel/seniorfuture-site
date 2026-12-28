@@ -1,7 +1,7 @@
 // 운영 DB(Supabase PostgREST). 12/5 실제 서버에서 읽기·쓰기·파일 올리기 확인(파일 내려받기 주소는 관리자 화면에서 확인 필요).
 // env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (서버 환경 변수에만 — 저장소·브라우저에 넣지 않아요)
 // ⚠ 12/26 에 바꾼 부분(쪽 나눠 읽기·겹침 무시 넣기)은 가짜 PostgREST(dev/fake-pg.mjs)로만 확인했어요. 실제 서버 확인 필요.
-const KEY = { members: 'code', settings: 'key', progress: 'member_code,lesson_id', quiz_results: 'member_code,course_id', submissions: 'assignment_id,member_code', material_opens: 'member_code,course_id,title', certificates: 'member_code,course_id' }; // 쪽을 나눠 읽을 때 줄 순서가 흔들리지 않게 하는 정렬 칸(나머지 표는 id)
+const KEY = { members: 'code', settings: 'key', progress: 'member_code,lesson_id', quiz_results: 'member_code,course_id', submissions: 'assignment_id,member_code', material_opens: 'member_code,course_id,title', certificates: 'member_code,course_id', crm_notes: 'code' }; // 쪽을 나눠 읽을 때 줄 순서가 흔들리지 않게 하는 정렬 칸(나머지 표는 id)
 const PAGE = 1000;
 export function supabaseStore(env) {
   const base = env.SUPABASE_URL + '/rest/v1/';

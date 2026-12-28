@@ -12,6 +12,7 @@ const NOW = () => new Date().toISOString();
 const c = (type, nn, def, fk) => ({ type, nn: !!nn, def, fk });
 const ts = () => c('ts', true, NOW), id = () => c('uuid', true);
 export const SCHEMA = {
+  crm_notes: { pk: ['code'], cols: { code: c('text', true), memo: c('text', true, ''), updated_at: ts() } },
   members: { pk: ['code'], cols: { code: c('text', true), name: c('text'), email: c('text'), phone: c('text'), created_at: ts(), groups: c('jsonb'), seen_at: c('ts') } },
   courses: { pk: ['id'], cols: { id: id(), title: c('text', true), summary: c('text', true, ''), thumb: c('text', true, ''), product_no: c('int'), days: c('int'), published: c('bool', true, false), sort: c('int', true, 0), created_at: ts(), quiz: c('jsonb'), pass_score: c('int', true, 60), materials: c('jsonb'), category: c('text'), open_at: c('ts'), section: c('text'), capacity: c('int'), approval: c('bool', true, false), groups: c('jsonb'), cohort: c('text'), apply_open: c('bool', true, false), opts: c('jsonb') } },
   lessons: { pk: ['id'], cols: { id: id(), course_id: c('uuid', true, undefined, 'courses.id'), sort: c('int', true, 0), title: c('text', true), summary: c('text', true, ''), vimeo_id: c('text', true, ''), duration: c('int', true, 0), published: c('bool', true, true), preview: c('bool', true, false), created_at: ts(), deleted_at: c('ts'), thumb: c('text', true, '') } },
@@ -147,6 +148,7 @@ export function fakeImweb() {
     if (url.pathname === '/member-info/members') { const code = url.searchParams.get('memberCode'); const list = code ? (im.members[code] ? [im.members[code]] : []) : Object.values(im.members); return J({ data: { list, totalPage: 1 } }); }
     if (url.pathname === '/member-info/groups') return J({ data: { list: im.groups, totalPage: 1 } });
     let g; if ((g = url.pathname.match(/^\/member-info\/groups\/(.+)\/members$/))) return J({ data: { list: Object.values(im.members).filter((x) => (x.group || []).includes(decodeURIComponent(g[1]))), totalPage: 1 } });
+    if ((g = url.pathname.match(/^\/member-info\/members\/[^/]+\/(carts|wish-list)$/)) && im.baskets) return J({ data: { list: im.baskets[g[1]] } });
     if (url.pathname === '/products') return J({ data: [{ list: im.products, totalPage: 1 }] }); // 상품 쪽은 문서에 data 가 배열로 적혀 있어요
     if ((g = url.pathname.match(/^\/products\/(\d+)\/option-details$/))) return J({ data: [{ list: im.options[g[1]] || [], totalPage: 1 }] });
     if (url.pathname === '/orders') { const g = (k) => url.searchParams.get(k), code = g('memberCode'); im.orderReads = (im.orderReads || []).concat(url.search); // 시각이 적힌 주문만 시각 조건으로 걸러요(wtime 주문 · cancelAt 취소 접수)
