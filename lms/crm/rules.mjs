@@ -22,7 +22,7 @@ export function clean(r) {
     const n = num(r.n, 3650); return one(r.op, ['in', 'over']) && n !== null ? { f, op: r.op, n } : null;
   }
   if (f === 'spent' || f === 'count') { const n = num(r.n, 1e10); return one(r.op, ['gte', 'lte']) && n !== null ? { f, op: r.op, n } : null; }
-  if (f === 'product') { const v = one(r.v, ['any', 'free', 'paid']) || (num(r.v, 1e9) ? String(+r.v) : null); return v && one(r.op, ['yes', 'no']) ? { f, v, op: r.op } : null; }
+  if (f === 'product') { const v = one(r.v, ['any', 'free', 'paid', 'tried']) || (num(r.v, 1e9) ? String(+r.v) : null); return v && one(r.op, ['yes', 'no']) ? { f, v, op: r.op } : null; }
   if (f === 'course') {
     const x = { f, id: text(r.id, 36), st: one(r.st, ['any', 'active', 'wait', 'pending', 'ended', 'stopped', 'none']) || 'any' };
     if (x.st === 'none') return x;
@@ -30,6 +30,7 @@ export function clean(r) {
     if (co && x.id) x.co = co;
     if (min !== null) x.min = min;
     if (max !== null) x.max = max;
+    if ((min === null && text(r.min, 9)) || (max === null && text(r.max, 9))) return null;
     if (r.task === 'left') x.task = 'left';
     if (r.done === 'Y' || r.done === 'N') x.done = r.done;
     return x;
@@ -38,7 +39,7 @@ export function clean(r) {
 }
 
 const HIT = {
-  text: (row, r) => { const v = String(row[r.f] || '').toLowerCase(), q = r.v.toLowerCase(); return v.includes(q) || (r.f === 'phone' && !!digits(q) && digits(v).includes(digits(q))); },
+  text: (row, r) => { const v = String(row[r.f] || '').toLowerCase(), q = r.v.toLowerCase(); return v.includes(q) || (r.f === 'phone' && /^[\d\s()+.-]+$/.test(q) && !!digits(q) && digits(v).replace(/^82(?=1)/, '0').includes(digits(q))); },
   agree: (row, r) => (r.v === '?' ? row[r.f] === null : row[r.f] === (r.v === 'Y')),
   date: (row, r, t) => {
     const at = Date.parse(row[DATES[r.f]] || '');
@@ -48,7 +49,8 @@ const HIT = {
     if (r.op === 'to') return at < Date.parse(r.d + 'T00:00:00+09:00') + DAY;
     return r.op === 'in' ? t - at <= r.n * DAY : t - at > r.n * DAY;
   },
-  product: (row, r) => row.orders.some((o) => (r.v === 'any' ? true : r.v === 'free' ? o.free : r.v === 'paid' ? !o.free : o.items.includes(+r.v))) === (r.op === 'yes'),
+  // tried = 취소했거나 아직 입금 전인 주문까지 친 '주문한 적'
+  product: (row, r) => (r.v === 'tried' ? row.orders.length + row.canceled + row.waiting > 0 : row.orders.some((o) => (r.v === 'any' ? true : r.v === 'free' ? o.free : r.v === 'paid' ? !o.free : o.items.includes(+r.v)))) === (r.op === 'yes'),
   course: (row, r) => {
     const mine = row.courses.filter((c) => !r.id || c.id === r.id);
     if (r.st === 'none') return !mine.length;
@@ -73,9 +75,10 @@ export function pick(rows, group, t) {
 export const PRESETS = [
   { id: 'p-free', name: '무료만 신청한 분', rules: [{ f: 'product', v: 'free', op: 'yes' }, { f: 'product', v: 'paid', op: 'no' }] },
   { id: 'p-paid', name: '유료로 산 분', rules: [{ f: 'product', v: 'paid', op: 'yes' }] },
-  { id: 'p-again', name: '두 번 넘게 산 분', rules: [{ f: 'count', op: 'gte', n: 2 }] },
-  { id: 'p-never', name: '가입만 한 분', rules: [{ f: 'kind', v: 'member' }, { f: 'product', v: 'any', op: 'no' }, { f: 'course', id: '', st: 'none' }] },
-  { id: 'p-quiet', name: '2주 넘게 안 온 수강생', rules: [{ f: 'course', id: '', st: 'active' }, { f: 'seen', op: 'over', n: 14 }] },
+  { id: 'p-again', name: '두 번 이상 산 분', rules: [{ f: 'count', op: 'gte', n: 2 }] },
+  { id: 'p-never', name: '가입만 한 분', rules: [{ f: 'kind', v: 'member' }, { f: 'product', v: 'tried', op: 'no' }, { f: 'course', id: '', st: 'none' }] },
+  { id: 'p-quiet', name: '다녀간 지 2주 넘은 수강생', rules: [{ f: 'course', id: '', st: 'active' }, { f: 'seen', op: 'over', n: 14 }] },
+  { id: 'p-unseen', name: '한 번도 안 온 수강생', rules: [{ f: 'course', id: '', st: 'active' }, { f: 'seen', op: 'none' }] },
   { id: 'p-task', name: '과제가 남은 수강생', rules: [{ f: 'course', id: '', st: 'active', task: 'left' }] },
   { id: 'p-done', name: '수료한 분', rules: [{ f: 'course', id: '', st: 'any', done: 'Y' }] },
   { id: 'p-sms', name: '문자 수신에 동의한 분', rules: [{ f: 'sms', v: 'Y' }] }

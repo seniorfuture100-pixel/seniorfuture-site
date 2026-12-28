@@ -349,6 +349,6 @@ select
   (select is_nullable = 'YES' from information_schema.columns where table_schema = 'public' and table_name = 'comments' and column_name = 'member_code') as replies_ready,
   (select file_size_limit = 52428800 from storage.buckets where id = 'lms-tasks') as files_ready,
   to_regclass('public.certificates') is not null as certificates_ready,
-  (select count(*) = 3 from pg_class where relnamespace = 'public'::regnamespace and relname in ('notices', 'webinars', 'webinar_applicants') and relrowsecurity) as webinars_ready,
+  (select count(*) = 4 from pg_class where relnamespace = 'public'::regnamespace and relname in ('notices', 'webinars', 'webinar_applicants', 'crm_notes') and relrowsecurity) as webinars_ready,
   (select count(*) = 4 from pg_indexes where schemaname = 'public' and indexname in ('enroll_one_live', 'enroll_order_once', 'courses_product_one', 'certificates_no_one')) as indexes_ready,
   exists (select 1 from pg_trigger where tgname = 'enroll_capacity' and not tgisinternal) as capacity_ready;

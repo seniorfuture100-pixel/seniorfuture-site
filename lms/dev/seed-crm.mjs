@@ -29,6 +29,7 @@ export function crmWorld(o) {
   named(buy('P3', PAID, [103], 33000, 60, { payments: [{ paymentStatus: 'PARTIAL_REFUND_COMPLETE' }], totalRefundedPrice: 10000 }), N);
   named(buy('P4', PAID, [103], 33000, 50, { payments: [{ paymentStatus: 'REFUND_COMPLETE' }], totalRefundedPrice: 33000 }), N);
   named(buy('X1', GONE, [82], 200000, 70), N); // 탈퇴한 회원
+  named(buy('W1', NONE, [82], 200000, 1, { payments: [{ paymentStatus: 'PAYMENT_PREPARATION' }] }), N); // 입금 전
   const guest = (no, name, call, amount, day) => named(buy(no, 'gu' + no, [116], amount, day, { isMember: 'N', ordererName: name, ordererCall: call, ordererEmail: 'guest@example.com' }), N);
   guest('G1', '정비회원', '010-2222-0001', 0, 4); guest('G2', '정비회원', '01022220001', 0, 1); guest('G3', '정가족', '010-2222-0001', 0, 1);
   return s;

@@ -19,13 +19,21 @@ for (const pg of [false, true]) {
     assert.deepEqual([a.courses[0].percent, a.courses[0].tasksLeft, a.courses[0].done], [33, 1, false]); assert.ok(Date.parse(a.seenAt) > Date.parse(ago(30)));
     assert.deepEqual([f.spent, f.paidCount, f.orders.length, d.products[116], d.left], [0, 0, 1, '무료 라이브', 1]);
     assert.equal(JSON.stringify(d).includes(GONE), false, T('탈퇴한 회원은 어디에도 없음')); assert.equal(JSON.stringify(d).includes('@uid'), false); assert.equal(d.warn, '');
+    assert.deepEqual(names(pick(d.list, PRESETS.find((p) => p.id === 'p-quiet'))), ['김시험']);
     const g = row(d, '정비회원'); assert.deepEqual([g.guest, g.code, g.orders.length, row(d, '정가족').orders.length], [true, '', 2, 1], T('번호가 같아도 이름이 다르면 다른 분'));
+  }
+
+  { // 입금 전 주문 · 낸 과제
+    const d = await get(), c = row(d, '최가입'); assert.deepEqual([c.waiting, c.orders.length, c.canceled], [1, 0, 0], T('입금 전 주문'));
+    const left = async () => row(await get(), '김시험').courses[0].tasksLeft, A = 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001';
+    s.db.submissions = s.db.submissions || []; const x = { assignment_id: A, member_code: MEMBER, body: 'x', status: 'submitted', created_at: ago(1), updated_at: ago(1) }; s.db.submissions.push(x); assert.equal(await left(), 0, T('내고 채점을 기다리면 남은 과제가 아님')); x.status = 'returned'; assert.equal(await left(), 1); s.db.submissions.length = 0;
+    const opts = s.db.courses[0].opts; s.db.courses[0].opts = { need_tasks: false }; assert.equal(await left(), 1, T('필수가 아닌 과제도 셈')); s.db.courses[0].opts = opts;
   }
 
   { // 탈퇴·동의 철회는 다시 읽으면 바로 반영
     s.im.members[FREE].emailAgree = 'N'; const keep = s.im.members[NONE]; delete s.im.members[NONE];
     assert.equal(row((await s.adm('GET', P)).data, '이무료').mail, true, T('60초 동안은 기억')); const d = await get(); assert.equal(row(d, '이무료').mail, false); assert.equal(row(d, '최가입'), undefined);
-    s.im.members[NONE] = keep; s.im.members[FREE].emailAgree = 'Y'; await get();
+    s.im.members[NONE] = keep; await get(); await s.adm('PATCH', P + '/members/' + NONE, { memo: '상담함' }); const memo = () => s.db.crm_notes.find((x) => x.code === NONE).memo; await get(); assert.equal(memo(), '상담함'); delete s.im.members[NONE]; await get(); assert.equal(memo(), '', T('탈퇴한 분의 메모는 지움')); s.im.members[NONE] = keep; s.im.members[FREE].emailAgree = 'Y'; await get();
   }
 
   { // 아임웹이 답하지 않으면 반쪽 목록을 보이지 않아요
@@ -62,8 +70,9 @@ for (const pg of [false, true]) {
 
   { // 조건으로 묶기
     const { list } = await get(), by = (rules, any) => names(pick(list, { rules, any })), preset = (id) => names(pick(list, PRESETS.find((p) => p.id === id)));
-    assert.deepEqual(preset('p-free'), ['이무료', '정가족', '정비회원']); assert.deepEqual(preset('p-paid'), ['김시험', '박유료']); assert.deepEqual(preset('p-again'), ['박유료']); assert.deepEqual(preset('p-never'), ['최가입']); assert.deepEqual(preset('p-quiet'), []); assert.deepEqual(preset('p-task'), ['김시험']); assert.deepEqual(preset('p-done'), []); assert.deepEqual(preset('p-sms'), ['김시험', '박유료']);
+    assert.deepEqual(preset('p-free'), ['이무료', '정가족', '정비회원']); assert.deepEqual(preset('p-paid'), ['김시험', '박유료']); assert.deepEqual(preset('p-again'), ['박유료']); assert.deepEqual(preset('p-never'), [], T('입금 전 주문이 있으면 가입만 한 분이 아님')); assert.deepEqual(preset('p-unseen'), ['박유료']); assert.deepEqual(preset('p-task'), ['김시험']); assert.deepEqual(preset('p-done'), []); assert.deepEqual(preset('p-sms'), ['김시험', '박유료']);
     assert.deepEqual(by([]).length, 6); assert.deepEqual(by([{ f: 'sms', v: '?' }, { f: 'kind', v: 'member' }]), ['최가입']); assert.deepEqual(by([{ f: 'phone', v: '01022220001' }]), ['정가족', '정비회원']);
+    for (const v of ['nobody1@example.com', '없는사람2']) assert.deepEqual(by(['name', 'phone', 'email'].map((f) => ({ f, v })), true), [], T('숫자가 든 메일·이름을 번호로 보지 않음')); assert.ok(hit({ phone: '+82 10-7777-8888' }, { f: 'phone', v: '010-7777-8888' }));
     assert.deepEqual(by([{ f: 'spent', op: 'gte', n: 200000 }, { f: 'name', v: '최' }], true), ['박유료', '최가입'], T('하나라도 맞으면'));
     assert.deepEqual(by([{ f: 'course', id: C1, st: 'active', max: 50 }]), ['김시험']); assert.deepEqual(by([{ f: 'course', id: C2, st: 'any', co: '12기' }]), ['박유료']); assert.deepEqual(by([{ f: 'course', id: C2, st: 'none' }, { f: 'course', id: '', st: 'active' }]), ['김시험']);
     assert.deepEqual(by([{ f: 'product', v: '103', op: 'yes' }]), ['김시험', '박유료']); assert.deepEqual(by([{ f: 'product', v: '82', op: 'no' }, { f: 'product', v: '103', op: 'yes' }]), ['김시험']);
@@ -73,5 +82,5 @@ for (const pg of [false, true]) {
 
 // 날짜 조건은 한국 날짜로(그날 0시부터 24시 전까지)
 const day = { joinedAt: '2026-12-27T15:00:00.000Z' }; assert.equal(hit(day, { f: 'join', op: 'from', d: '2026-12-28' }), true); assert.equal(hit(day, { f: 'join', op: 'to', d: '2026-12-27' }), false); assert.equal(hit(day, { f: 'join', op: 'to', d: '2026-12-28' }), true);
-for (const r of [null, {}, { f: 'toString' }, { f: 'constructor', v: 'x' }, { f: 'spent', op: 'gte', n: '' }, { f: 'join', op: 'from', d: '2026-13-01' }, { f: 'product', v: '-1', op: 'yes' }, { f: 'course', id: { x: 1 }, st: 'none', evil: 1 }]) { const c = clean(r); assert.ok(c === null || (c.f === 'course' && !('evil' in c)), JSON.stringify(r)); }
+for (const r of [null, {}, { f: 'toString' }, { f: 'constructor', v: 'x' }, { f: 'spent', op: 'gte', n: '' }, { f: 'join', op: 'from', d: '2026-13-01' }, { f: 'product', v: '-1', op: 'yes' }, { f: 'course', id: '', st: 'any', min: 150 }, { f: 'course', id: { x: 1 }, st: 'none', evil: 1 }]) { const c = clean(r); assert.ok(c === null || (c.f === 'course' && !('evil' in c)), JSON.stringify(r)); }
 console.log('고객 관리 시험 통과');

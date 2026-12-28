@@ -709,7 +709,7 @@ export async function enrollRows(store, courseId) {
     const ts = tasks.filter((a) => a.course_id === e.course_id && a.published && forCohort(a, e.cohort)), sub = subs.filter((s) => s.member_code === e.member_code && ts.some((a) => a.id === s.assignment_id));
     const cert = certs.find(of), fin = judge(courses.find((c) => c.id === e.course_id) || {}, ts, sub, qrs.find(of), ls.length, did.length), done = !!cert || fin.done;
     return { ...e, live: isActive(e), waiting: reserved(e) && !isActive(e), member: mmap[e.member_code] || { code: e.member_code }, percent: pctOf(ls, (id) => seen.find((p) => p.lesson_id === id)), lastSeen: last, doneLessons: did.length, lessonCount: ls.length,
-      done, doneAt: done ? (cert && cert.issued_at) || did.map((p) => p.done_at).filter(Boolean).sort().pop() || null : null, quizScore: fin.quizScore, tasksLeft: fin.tasksLeft, ungraded: sub.filter((s) => s.status === 'submitted').length };
+      done, doneAt: done ? (cert && cert.issued_at) || did.map((p) => p.done_at).filter(Boolean).sort().pop() || null : null, quizScore: fin.quizScore, tasksLeft: ts.filter((a) => !sub.some((s) => s.assignment_id === a.id && s.status !== 'returned')).length, ungraded: sub.filter((s) => s.status === 'submitted').length };
   });
 }
 

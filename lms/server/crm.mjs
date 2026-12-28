@@ -18,17 +18,17 @@ async function read(env, store) {
   const [got, enrolls, courses, seen, cfg, groups] = await Promise.all([imweb.allOrders(env, store), enrollRows(store), store.list('courses'), store.list('members'), config(store), imweb.groups(env, store).catch(() => null)]);
   const gname = (k) => ((groups || []).find((g) => g.code === k) || {}).name || k, live = courses.filter((c) => !gone(c));
   const blank = { sms: null, mail: null, joinedAt: null, loginAt: null, seenAt: null, point: null, groups: [], role: '', guest: false };
-  const rows = new Map(people.map((p) => [p.code, { ...blank, key: p.code, code: p.code, name: p.name, email: p.email, phone: p.phone, sms: p.sms, mail: p.mail, joinedAt: p.joinedAt, loginAt: p.lastLogin, point: p.point, groups: [...new Set(p.groups.map(gname))], role: (staffOf(cfg, p.code) || {}).role || '', orders: [], canceled: 0, courses: [] }]));
+  const rows = new Map(people.map((p) => [p.code, { ...blank, key: p.code, code: p.code, name: p.name, email: p.email, phone: p.phone, sms: p.sms, mail: p.mail, joinedAt: p.joinedAt, loginAt: p.lastLogin, point: p.point, groups: [...new Set(p.groups.map(gname))], role: (staffOf(cfg, p.code) || {}).role || '', orders: [], canceled: 0, waiting: 0, courses: [] }]));
   const products = {}; let left = 0; // left = 탈퇴한 회원의 주문 수(누구인지는 보이지 않아요)
   for (const o of got.list) {
     let row = rows.get(o.memberCode);
     if (!row && o.memberCode) { left++; continue; }
     if (!row) { // 비회원: 이름과 전화번호가 모두 같을 때만 같은 분으로 봐요(가족이 번호를 같이 쓸 수 있어요)
       const key = 'g:' + digits(o.phone) + ':' + o.name.trim() + (o.phone ? '' : ':' + o.orderNo);
-      row = rows.get(key) || { ...blank, key, code: '', name: o.name, email: o.email, phone: o.phone, guest: true, orders: [], canceled: 0, courses: [] };
+      row = rows.get(key) || { ...blank, key, code: '', name: o.name, email: o.email, phone: o.phone, guest: true, orders: [], canceled: 0, waiting: 0, courses: [] };
       rows.set(key, row);
     }
-    if (o.paid && o.productNos.length) { row.orders.push({ no: o.orderNo, at: o.paidAt || o.at, amount: o.amount, free: o.free, items: [...new Set(o.productNos)] }); for (const no of o.productNos) products[no] = o.names[no] || products[no] || '상품 ' + no; } else if (o.canceled || (!o.productNos.length && o.canceledNos.length)) row.canceled++;
+    if (o.paid && o.productNos.length) { row.orders.push({ no: o.orderNo, at: o.paidAt || o.at, amount: o.amount, free: o.free, items: [...new Set(o.productNos)] }); for (const no of o.productNos) products[no] = o.names[no] || products[no] || '상품 ' + no; } else if (o.canceled || (!o.productNos.length && o.canceledNos.length)) row.canceled++; else row.waiting++; // 입금 전이거나 결제를 확인하지 못한 주문
   }
   // 한 강좌에 줄이 여럿이면(다시 등록·기간 이음) 지금 상태에 가까운 줄 하나만 보여요
   for (const e of enrolls.filter((x) => x.status !== 'extended')) {
@@ -37,11 +37,13 @@ async function read(env, store) {
     const i = row.courses.findIndex((y) => y.id === c.id); if (i < 0) row.courses.push(x); else if (RANK.indexOf(x.st) < RANK.indexOf(row.courses[i].st)) row.courses[i] = x;
   }
   const visit = Object.fromEntries(seen.map((x) => [x.code, x.seen_at]));
-  const list = [...rows.values()].filter((r) => !r.guest || r.orders.length || r.canceled).map((r) => {
+  const list = [...rows.values()].filter((r) => !r.guest || r.orders.length || r.canceled || r.waiting).map((r) => {
     r.orders.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     const paid = r.orders.filter((o) => !o.free);
     return { ...r, seenAt: latest([visit[r.code], ...r.courses.map((c) => c.lastSeen)]), lastOrderAt: (r.orders[0] || {}).at || null, spent: paid.reduce((s, o) => s + o.amount, 0), paidCount: paid.length };
   }).sort((a, b) => Date.parse(b.joinedAt || b.lastOrderAt || 0) - Date.parse(a.joinedAt || a.lastOrderAt || 0));
+  // 탈퇴한 분의 메모는 지워요. 목록에서 빠진 것만으로는 지우지 않고 그 회원이 정말 없는지 한 번 더 물어요
+  for (const x of await store.list('crm_notes')) if (x.memo && !rows.has(x.code) && (await imweb.getMember(env, store, x.code).catch(() => 0)) === null) await store.update('crm_notes', { code: x.code }, { memo: '', updated_at: now() });
   return { at: now(), list, left, products, courses: live.map((c) => ({ id: c.id, title: c.title, cohorts: cohortsOf(c) })), warn: got.error ? '주문을 일부만 읽었습니다. 구매 금액과 횟수가 실제보다 적게 보일 수 있습니다' : '', uids: new Map(people.map((p) => [p.code, p.uid])) };
 }
 // 같은 순간에 온 요청은 한 번만 읽어요. 실패한 것은 기억하지 않아요
